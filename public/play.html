@@ -188,6 +188,13 @@
   .dancer { --s: .8; }
   .dots::after { content: ''; animation: dots 1.5s steps(4) infinite; }
   @keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+  .pot-mc { display: grid; gap: 8px; width: 100%; margin: 6px 0; }
+  .pot-opt { display: flex; align-items: center; gap: 10px; border: 0; border-radius: 14px; padding: 12px 14px; color: #fff; font: inherit; font-weight: 700; text-align: left; cursor: pointer; position: relative; }
+  .pot-opt b { background: rgba(255,255,255,.25); border-radius: 8px; padding: 2px 8px; }
+  .pot-opt.opt-0 { background: var(--a); } .pot-opt.opt-1 { background: var(--b); } .pot-opt.opt-2 { background: var(--c); } .pot-opt.opt-3 { background: var(--d); } .pot-opt.opt-4 { background: var(--e); } .pot-opt.opt-5 { background: var(--f); }
+  .pot-opt:disabled { opacity: .55; cursor: default; }
+  .pot-opt i { position: absolute; right: 12px; font-style: normal; font-size: 1.3em; }
+  .pot-mc.ro .pot-opt { opacity: .85; padding: 8px 12px; }
   #repBanner { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 60; background: #ffd93d; color: #222; font-weight: 800; padding: 8px 14px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.3); font-size: .9em; text-align: center; width: max-content; max-width: 92vw; }
   #pauseVeil { position: fixed; left: 0; right: 0; bottom: 0; height: 52vh; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 16px; background: rgba(20,10,40,.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; border-radius: 22px 22px 0 0; }
   #pauseVeil div { font-size: 3em; animation: wiggle 1.6s ease-in-out infinite; }

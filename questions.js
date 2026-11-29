@@ -150,8 +150,17 @@ function cleanQuestion(x, uid, savePhoto) {
     const qLine = l => { const [q, keys, a] = String(l).split(/\s+=\s+|\s*=\s*$/); return { q, keys: String(keys || '').split('|'), a }; };
     base.rounds = (x.rounds || []).map(r => {
       const qs = (Array.isArray(r && r.questions) ? r.questions : String((r && r.questions) || '').split('\n').filter(l => l.trim()).map(qLine))
-        .map(o => ({ q: String((o && o.q) || '').trim().slice(0, 300), keys: (Array.isArray(o && o.keys) ? o.keys : [o && o.keys]).map(k => String(k || '').trim().slice(0, 120)).filter(Boolean).slice(0, 12), a: String((o && o.a) || '').trim().slice(0, 300) }))
-        .filter(o => o.q && o.keys.length).slice(0, 60);
+        .map(o => {
+          const it = { q: String((o && o.q) || '').trim().slice(0, 300), keys: (Array.isArray(o && o.keys) ? o.keys : [o && o.keys]).map(k => String(k || '').trim().slice(0, 120)).filter(Boolean).slice(0, 12), a: String((o && o.a) || '').trim().slice(0, 300) };
+          // escolha múltipla: opções (2 a 6) e o índice da certa (no jogo aparecem baralhadas)
+          if (Array.isArray(o && o.options)) {
+            const raw = o.options.map(s => String(s || '').trim().slice(0, 120)), right = raw[Math.max(0, parseInt(o.correct, 10) || 0)];
+            const opts = raw.filter(Boolean).slice(0, 6);
+            if (opts.length >= 2) { it.options = opts; it.correct = Math.max(0, opts.indexOf(right)); }
+          }
+          return it;
+        })
+        .filter(o => o.q && (o.keys.length || o.options)).slice(0, 60);
       const words = (Array.isArray(r && r.words) ? r.words : String((r && r.words) || '').split(/[,;\n]/)).map(w => String(w).trim().slice(0, 60)).filter(Boolean).slice(0, 300);
       return qs.length ? { theme: String((r && r.theme) || '').trim().slice(0, 120), questions: qs } : { theme: String((r && r.theme) || '').trim().slice(0, 120), words };
     }).filter(r => r.theme && ((r.questions || []).length || (r.words || []).length)).slice(0, 12);
@@ -442,7 +451,9 @@ const matchOrder = q => rankOrder({ id: q.id + ':m', options: q.pairs });
 // pergunta da batata: certa se for igual a uma das respostas aceites (sem espaços, acentos nem maiúsculas: "=B3*C3",
 // "A2:A10", "62,5" — estas têm de ser iguais) ou, se a resposta aceite só tiver palavras, se as tiver todas
 // ("esquerda direita" aceita "o texto à esquerda e os números à direita"); "a/b" são alternativas
+const isPotatoMc = item => !!(item && Array.isArray(item.options) && item.options.length >= 2);
 function potatoAnswer(item, typed) {
+  if (isPotatoMc(item)) return norm(typed) === norm(item.options[item.correct]);
   const raw = t => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, '');
   const forms = t => { const n = norm(t); return n ? [n, n.replace(/es$/, ''), n.replace(/s$/, '')] : []; };
   const have = new Set(norm(typed).split(' ').filter(Boolean).flatMap(forms));
@@ -491,4 +502,4 @@ function hangMask(q, letters) {
   return String(q.answer).trim().split(/\s+/).map(w => [...cwNorm(w)].map(c => set.has(c) ? c : '_').join('')).filter(Boolean).join(' ');
 }
 const hangFrac = (q, wrong) => Math.max(0.3, 1 - 0.6 * wrong / (q.maxWrong || 7));
-module.exports = { hangShape, hangMask, hangFrac, potatoAnswer, qualOf, finalGrade, potatoCheck, zonesOf, spotCount, matchOrder, forPhone, guessColors, guessFrac, cwNorm, scrambleTiles, scrambleShape, rankOrder, cloudWords, plainCorrect, plainAnswer,  TYPES, typeOf, isGraded, blanksOf, displayText, wordBank, cleanQuestion, grade, answerText, answerShort, correctText, correctShort, publicQuestion, solutionOf, norm };
+module.exports = { isPotatoMc, hangShape, hangMask, hangFrac, potatoAnswer, qualOf, finalGrade, potatoCheck, zonesOf, spotCount, matchOrder, forPhone, guessColors, guessFrac, cwNorm, scrambleTiles, scrambleShape, rankOrder, cloudWords, plainCorrect, plainAnswer,  TYPES, typeOf, isGraded, blanksOf, displayText, wordBank, cleanQuestion, grade, answerText, answerShort, correctText, correctShort, publicQuestion, solutionOf, norm };

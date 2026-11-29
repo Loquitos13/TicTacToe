@@ -296,12 +296,22 @@ function potatoRound(k) {
   const gs = potatoGroups();
   potatoFuse(P, P.startNext || (gs.length ? gs[crypto.randomInt(gs.length)].id : null));
 }
+// escolha múltipla: as opções aparecem baralhadas (a mesma ordem para todos, durante o jogo)
+function potatoOrder(P, item) {
+  const k = P.round + ':' + P.qi, O = P.orders || (P.orders = {});
+  if (!O[k] || O[k].length !== item.options.length) {
+    const a = item.options.map((_, i) => i);
+    for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+    O[k] = a;
+  }
+  return O[k];
+}
 const potatoQs = () => { const q = currentQ(), P = session.potato; return ((q.rounds[P.round] || {}).questions) || []; };
 // rastilho novo (início da ronda, ou depois de rebentar no modo de perguntas) e a batata vai para o grupo gid
 function potatoFuse(P, gid) {
   const q = currentQ();
   clearTimeout(potatoTimer);
-  P.status = 'running';
+  P.status = 'running'; P.elim = []; P.lockUntil = 0;   // rastilho novo (outro grupo): as opções voltam todas
   const dur = (q.fuseMin + crypto.randomInt(q.fuseMax - q.fuseMin + 1)) * 1000;
   P.fuseStart = Date.now(); P.fuseEnd = P.fuseStart + dur;
   potatoGive(P, gid);
@@ -310,7 +320,7 @@ function potatoFuse(P, gid) {
 }
 // modo de perguntas: a pergunta seguinte; quando acabam, a secção termina (sem penalização) e segue a próxima ronda
 function potatoNextQ(P) {
-  P.qi++; P.reject = null;
+  P.qi++; P.reject = null; P.elim = []; P.lockUntil = 0;
   if (P.qi < potatoQs().length) return false;
   clearTimeout(potatoTimer); P.status = 'between'; P.startNext = potatoNext(P);
   persistSession(); broadcast();
@@ -364,7 +374,7 @@ function potatoAccept(word, key, by) {
   g.members.forEach(m => potatoScore(m, pts, m.studentId === rep ? word : null));
   P.log.push({ round: P.round, group: g.id, word, pts, rep });
   const item = potatoQs()[P.qi];
-  if (item) { P.last = { q: item.q, a: item.a, word, group: g.id }; if (potatoNextQ(P)) return pts; }
+  if (item) { P.last = { q: item.q, a: item.a || (Q.isPotatoMc(item) ? item.options[item.correct] : ''), word, group: g.id }; if (potatoNextQ(P)) return pts; }
   potatoGive(P, potatoNext(P));
   persistSession(); broadcast();
   return pts;
@@ -379,7 +389,13 @@ function potatoView(forHost, p) {
   const v = {
     status: P.status, round: P.round + 1, rounds: q.rounds.length, theme: (q.rounds[P.round] || {}).theme || '',
     // modo de perguntas: a pergunta em curso (nunca a resposta) e a última respondida (com a explicação)
-    question: (() => { const qs = (q.rounds[P.round] || {}).questions || []; return qs.length && P.qi < qs.length ? { text: qs[P.qi].q, n: P.qi + 1, total: qs.length } : null; })(),
+    question: (() => {
+      const qs = (q.rounds[P.round] || {}).questions || []; if (!(qs.length && P.qi < qs.length)) return null;
+      const it = qs[P.qi], o = { text: it.q, n: P.qi + 1, total: qs.length };
+      // escolha múltipla: as opções na ordem baralhada (nunca qual é a certa), as já riscadas e a espera
+      if (Q.isPotatoMc(it)) { o.options = potatoOrder(P, it).map(i => it.options[i]); o.elim = (P.elim || []).slice(); o.lockMs = Math.max(0, (P.lockUntil || 0) - Date.now()); }
+      return o;
+    })(),
     last: P.last ? { q: P.last.q, a: P.last.a, word: P.last.word, group: name(P.last.group) } : null,
     remainingMs: P.status === 'running' ? Math.max(0, P.fuseEnd - Date.now()) : P.status === 'paused' && P.paused ? P.paused.left : 0, totalMs: P.fuseEnd - P.fuseStart,
     pausedFrom: P.status === 'paused' && P.paused ? P.paused.from : null,
@@ -1789,6 +1805,18 @@ io.on('connection', socket => {
     if (!P || session.phase !== 'question' || !q || Q.typeOf(q) !== 'potato' || P.qIndex !== session.qIndex) return cb({ error: 'Agora não dá.' });
     if (P.status !== 'running') return cb({ error: 'Espera pela próxima ronda.' });
     if (!me || me.socketId !== socket.id || !potatoCanAnswer(P, me)) return cb({ error: 'Não é a tua vez.' });
+    // escolha múltipla: chega o número da opção (na ordem que aparece). Errada: fica riscada e o grupo espera 3 s.
+    const curItem = ((q.rounds[P.round] || {}).questions || [])[P.qi];
+    if (Q.isPotatoMc(curItem)) {
+      const ord = potatoOrder(P, curItem), d = parseInt(word, 10);
+      if (!(d >= 0 && d < ord.length)) return cb({ error: 'Escolhe uma opção.' });
+      if ((P.elim || []).includes(d)) return cb({ error: 'Essa já foi tentada.' });
+      if ((P.lockUntil || 0) > Date.now()) return cb({ error: 'Errado! Espera um pouco antes de tentar outra.' });
+      const real = ord[d], label = 'ABCDEF'[d] + ') ' + curItem.options[real], right = real === curItem.correct;
+      (P.attempts ||= []).push({ w: label, g: P.holder, ok: right, reason: right ? null : 'no', by: me.short || me.name }); if (P.attempts.length > 40) P.attempts.shift();
+      if (!right) { (P.elim ||= []).push(d); P.lockUntil = Date.now() + 3000; P.reject = { word: label, group: P.holder, reason: 'no', by: me.studentId }; persistSession(); broadcast(); return cb({ ok: false, reason: 'no', lock: 3000 }); }
+      return cb({ ok: true, pts: potatoAccept(label, 'q' + P.qi, me.studentId) });
+    }
     const w = String(typeof word === 'string' ? word : '').trim().replace(/\s+/g, ' ').slice(0, 60);
     if (!w) return cb({ error: 'Escreve uma palavra.' });
     const r = Q.potatoCheck(q, P.round, w, (q.rounds[P.round] || {}).questions ? [P.qi] : P.used);

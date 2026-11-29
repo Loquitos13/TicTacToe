@@ -122,7 +122,11 @@ function keyBlock(q, i) {
   } else if (t === 'hangman') {
     out.push(para([run('Palavra: ', { bold: true, color: GREEN }), run(String(q.answer).toUpperCase(), { bold: true, color: GREEN, bg: GREEN_BG }), run(`   (${q.maxWrong || 7} erros permitidos)`, { size: 17, color: '777777' })], { indent: 360 }));
   } else if (t === 'potato') {
-    q.rounds.forEach((r, k) => out.push(para([run(`Ronda ${k + 1} — ${r.theme}: `, { bold: true }), run(r.words.join(', '), { color: GREEN })], { indent: 360, after: 20 })));
+    q.rounds.forEach((r, k) => {
+      if (!(r.questions || []).length) return out.push(para([run(`Ronda ${k + 1} — ${r.theme}: `, { bold: true }), run((r.words || []).join(', '), { color: GREEN })], { indent: 360, after: 20 }));
+      out.push(para([run(`Ronda ${k + 1} — ${r.theme}`, { bold: true })], { indent: 360, after: 20 }));
+      r.questions.forEach((o, j) => out.push(para([run(`${j + 1}. ${o.q}  `), run(o.options ? o.options.map((x, n) => (n === o.correct ? '✔ ' : '') + x).join(' · ') : (o.keys || []).join(' / '), { color: GREEN }), ...(o.a ? [run(`  (${o.a})`, { size: 17, color: '777777' })] : [])], { indent: 720, after: 20 })));
+    });
     out.push(para([run(`Rastilho de ${q.fuseMin} a ${q.fuseMax} s · até ${q.pts} pontos por palavra · −${q.penalty} quando rebenta.`, { size: 17, color: '777777', italics: true })], { indent: 360 }));
   } else if (t === 'guess') {
     out.push(para([run('Palavra secreta: ', { bold: true, color: GREEN }), run(String(q.answer).toUpperCase(), { bold: true, color: GREEN, bg: GREEN_BG }), run(`   (${q.maxTries || 6} tentativas)`, { size: 17, color: '777777' })], { indent: 360 }));

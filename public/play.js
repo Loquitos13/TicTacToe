@@ -23,7 +23,7 @@ socket.on('roster', r => {
   if (r.session && me && me.sessionId === r.session.id && !state) return reclaim(me);
   if (!state) render();
 });
-socket.on('state', s => { Sound.setForcedOff(!!(s.session && s.session.settings && s.session.settings.phoneSound === false)); if (!s.session) { state = null; roster = { session: null }; stopCamera(); render(); return; } teamNotice(state, s); repNotice(state, s); if (state && state.session && !s.qNotStarted && !state.qNotStarted && !!s.qPaused !== !!state.qPaused && s.session.phase === 'question' && state.session.phase === 'question' && s.session.qIndex === state.session.qIndex) toast(s.qPaused ? '⏸ O formador parou o tempo' : '▶ O tempo voltou a contar', 2500); state = s; render(); pauseVeil(); });
+socket.on('state', s => { Sound.setForcedOff(!!(s.session && s.session.settings && s.session.settings.phoneSound === false)); if (!s.session) { state = null; roster = { session: null }; stopCamera(); render(); return; } teamNotice(state, s); repNotice(state, s); s.__at = Date.now(); if (state && state.session && !s.qNotStarted && !state.qNotStarted && !!s.qPaused !== !!state.qPaused && s.session.phase === 'question' && state.session.phase === 'question' && s.session.qIndex === state.session.qIndex) toast(s.qPaused ? '⏸ O formador parou o tempo' : '▶ O tempo voltou a contar', 2500); state = s; render(); pauseVeil(); });
 // tempo parado (a pergunta abre parada até o formador carregar em ▶ Começar): véu por cima da pergunta
 function pauseVeil() {
   const inQ = !!(state && state.session && state.session.phase === 'question' && state.question && state.question.type !== 'potato' && !state.answered);
@@ -908,10 +908,11 @@ function spotHtml(q, pts, zones, live) {
 }
 // ---------- Batata quente ----------
 let potLast = null, potEnd = 0, potTot = 1, potRaf = 0;
+let potLockT = null;
 function renderPotato(s) {
   const P = state.potato;
   if (!P) return set('potwait' + s.qIndex, header() + qmeta() + `<div class="middle"><div class="big-emoji wiggle">🥔</div><h1>A preparar a batata…</h1></div>`);
-  const sig = JSON.stringify([P.status, P.round, P.holder && P.holder.id, P.rep, P.isRep, P.mine, P.myGroup && P.myGroup.id, P.log.length, P.groups.map(g => g.score), P.question && P.question.n]);
+  const sig = JSON.stringify([P.status, P.round, P.holder && P.holder.id, P.rep, P.isRep, P.mine, P.myGroup && P.myGroup.id, P.log.length, P.groups.map(g => g.score), P.question && P.question.n, P.question && P.question.elim, P.question && P.question.lockMs > 0 && Date.now() - (state.__at || 0) < P.question.lockMs]);
   // sons e vibração quando a batata chega ao grupo, quando é a minha vez e quando rebenta
   if (potLast && potLast !== sig && P.status !== 'paused') {
     if (P.status === 'boom') { Sound.play('wrong'); navigator.vibrate && navigator.vibrate(400); }
@@ -919,12 +920,20 @@ function renderPotato(s) {
     else if (P.mine) { navigator.vibrate && navigator.vibrate(40); }
   }
   potLast = sig;
+  // escolha múltipla: quem pode responder toca numa opção; os outros veem as opções (para ajudar)
+  const mcq = P.question && P.question.options ? P.question : null, el = mcq ? mcq.elim || [] : [];
+  const lockLeft = mcq && mcq.lockMs > 0 ? mcq.lockMs - (Date.now() - (state.__at || 0)) : 0, locked = lockLeft > 0;
+  clearTimeout(potLockT); if (locked) potLockT = setTimeout(() => { lastKey = ''; render(); }, lockLeft + 60);   // acabada a espera, os botões voltam
+  const mcHtml = can => `<div class="pot-mc ${can ? '' : 'ro'}">${mcq.options.map((o, i) => `<button class="pot-opt opt-${i}" data-po="${i}" ${!can || el.includes(i) || locked ? 'disabled' : ''}><b>${LETTERS[i]}</b><span>${esc(o)}</span>${el.includes(i) ? '<i>✗</i>' : ''}</button>`).join('')}</div>`;
   let body;
   if (P.status === 'paused' && P.pausedFrom === 'start') body = `<div class="big-emoji wiggle">🥔</div><h1>A batata vai começar!</h1><p>${P.myGroup ? `Estás na <b style="color:${P.myGroup.color}">${P.myGroup.emoji} ${esc(P.myGroup.name)}</b>. ` : ''}Espera pelo formador…</p>`;
   else if (P.status === 'paused') body = `<div class="big-emoji">⏸</div><h1>Pausa</h1><p>O rastilho parou. Espera pelo formador…</p>`;
   else if (P.status === 'between') body = `<div class="big-emoji pop-in">✅</div><h1>Secção concluída!</h1><p>Vem aí a próxima…</p>`;
   else if (P.status === 'boom') body = `<div class="big-emoji wiggle">💥</div><h1>Rebentou com ${esc(P.boom.name)}!</h1>
     <p>${P.myGroup && P.boom.id === P.myGroup.id ? `O teu grupo perde ${P.boom.penalty} pontos 😬` : 'Vem aí a próxima ronda…'}</p>`;
+  else if (P.status === 'running' && mcq && P.isRep) body = `<div class="pot-me pop-in">${P.allMode ? '🥔 A batata está com a tua equipa!' : '🥔 É a TUA vez!'}</div>
+    <p style="margin:4px 0 8px">${locked ? '❌ Errado! Espera um instante…' : 'Escolhe a resposta certa e passa a batata — depressa!'}</p>${mcHtml(true)}<p id="potMsg" class="pot-msg"></p>`;
+  else if (P.status === 'running' && mcq) body = `${P.mine ? `<div class="pot-me pop-in">🥔 A batata está com o teu grupo!</div><p>É a vez de <b>${esc(P.rep || '')}</b> — ajuda a escolher!</p>` : `<p style="font-size:1.05em">A batata está com <b style="color:${P.holder ? P.holder.color : '#fff'}">${P.holder ? esc(P.holder.name) : '—'}</b></p>`}${mcHtml(false)}`;
   else if (P.isRep) body = `<div class="pot-me pop-in">${P.allMode ? '🥔 A batata está com a tua equipa!' : '🥔 É a TUA vez!'}</div><p style="margin:4px 0 10px">${P.allMode ? 'Qualquer um da equipa pode responder: a primeira resposta certa passa a batata! ' : ''}${P.question ? 'Responde à pergunta e passa a batata — depressa!' : 'Escreve uma palavra sobre o tema e passa a batata — depressa!'}</p>
     <form id="potForm" class="pot-form"><input id="potIn" class="search" maxlength="60" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="${P.question ? 'A tua resposta' : 'A tua palavra'}">
     <button class="btn primary">🔥 Passar</button></form><p id="potMsg" class="pot-msg"></p>`;
@@ -937,6 +946,14 @@ function renderPotato(s) {
     <div class="pot-body">${body}</div>
     ${P.last ? `<div class="pot-lastp">✅ «${esc(P.last.word)}»${P.last.a ? ` — ${esc(P.last.a)}` : ''}</div>` : ''}
     ${!P.question && P.log.some(l => l.word) ? `<div class="pot-log">${P.log.filter(l => l.word).map(l => `<span>${esc(l.word)}</span>`).join('')}</div>` : ''}</div>`, () => {
+    $$('[data-po]').forEach(b => b.onclick = () => {
+      $$('[data-po]').forEach(x => x.disabled = true);
+      send('player:potato', b.dataset.po, res => {
+        if (!res || res.error) { toast((res && res.error) || 'Erro', 3000); lastKey = ''; render(); return; }
+        if (res.ok) { Sound.play('correct'); toast(`+${res.pts} pontos! 🔥 A batata passou`, 2500); return; }
+        Sound.play('wrong'); navigator.vibrate && navigator.vibrate(200);
+      });
+    });
     const f = $('#potForm'); if (!f) return;
     const inp = $('#potIn'); inp.focus();
     f.onsubmit = e => {
