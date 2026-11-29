@@ -392,6 +392,13 @@ function potatoView(forHost, p) {
   return v;
 }
 
+// quantos ecrãs de projeção estão à vista (separador 📺 ou diapositivo do PowerPoint); os calados não contam
+function countScreens() {
+  const room = io && io.sockets.adapter.rooms.get('hostsLive'); if (!room) return 0;
+  let n = 0; for (const id of room) { const s = io.sockets.sockets.get(id); if (s && s.data.screen) n++; }
+  return n;
+}
+const emitHosts = () => io.to('hostsLive').emit('state', hostView());
 function hostView() {
   if (!session) return { session: null };
   const q = currentQ();
@@ -466,6 +473,7 @@ function hostView() {
       teamList: session.settings.teams ? TEAMS.slice(0, session.settings.teams) : null,
       reps: session.settings.teams ? (session.reps || {}) : null,
       roster: session.roster,
+      screens: countScreens(),
       live: q && ['question', 'closed', 'reveal', 'leaderboard'].includes(session.phase) && Q.typeOf(q) !== 'potato'
         ? Object.entries(ans).map(([sid, a]) => { const p = session.players[sid]; return { sid, name: p ? p.name : '?', text: Q.answerText(q, a), correct: a.correct ?? null, points: a.points || 0, at: a.at || 0, rep: !!a.byRep }; }).sort((x, y) => x.at - y.at)
         : null,
@@ -780,6 +788,7 @@ function gotoQuestion(k, redo) {
   if (session.phase === 'question' || session.phase === 'ready') { if (session.phase === 'ready') session.phase = 'question'; closeQuestion(); }
   clearTimeout(timer); clearTimeout(autoTimer); session.autoAt = null;
   if (session.phase === 'end') session.endedAt = null;
+  session.settings.endList = false;
   if (redo || session.asked.includes(k)) resetQuestion(k);
   startQuestion(k);
   return { ok: true };
@@ -1358,7 +1367,11 @@ io.on('connection', socket => {
     socket.on('host:quiet', guard(q => {
       if (q) socket.leave('hostsLive');
       else { socket.join('hostsLive'); socket.emit('state', hostView()); }
+      if (socket.data.screen) emitHosts();
     }));
+    // este separador / diapositivo é um ecrã de projeção (sem botões): o formador fica a saber que há um à vista
+    socket.on('host:screen', guard(on => { socket.data.screen = !!on; emitHosts(); }));
+    socket.on('disconnect', () => { if (socket.data.screen) setTimeout(emitHosts, 50); });
     // ⏸ pausar / ▶ continuar o tempo (pergunta com tempo, batata quente e, no modo automático, os ecrãs entre perguntas)
     socket.on('host:pause', guard(on => {
       if (!session) return;
@@ -1430,6 +1443,8 @@ io.on('connection', socket => {
       if ('openJoin' in s) s.openJoin = !!s.openJoin;
       if ('miniQr' in s) s.miniQr = !!s.miniQr;
       if ('phoneSound' in s) s.phoneSound = !!s.phoneSound;
+      if ('screenSound' in s) s.screenSound = !!s.screenSound;   // som nos ecrãs de projeção
+      if ('endList' in s) s.endList = !!s.endList;   // no fim: lista das respostas certas em vez do pódio (em todos os ecrãs)
       Object.assign(session.settings, s);
       persistSession();
       if ('paused' in s || 'rankEach' in s) scheduleAuto();

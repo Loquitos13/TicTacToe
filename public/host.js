@@ -6,6 +6,7 @@ const TOK = SLIDE ? localStorage : sessionStorage;
 // ecrã de projeção (separador à parte, para o projetor): só o palco, sem botões nem respostas antes do tempo.
 // Abre-se no separador do formador (📺); a chave vem no endereço (#t=…) e sai logo de lá.
 const PROJ = !SLIDE && new URLSearchParams(location.search).has('ecra');
+const isScreen = () => PROJ || document.body.classList.contains('proj');
 if (PROJ) {
   document.body.classList.add('proj');
   const m = location.hash.match(/t=([^&]+)/);
@@ -73,7 +74,7 @@ async function start() {
   socket = io({ auth: { role: 'host', token: PW }, autoConnect: !SLIDE });   // no diapositivo, liga só quando está à vista (slide.js)
   socket.on('auth_error', () => { TOK.removeItem('aq_tok'); location.reload(); });
   socket.on('disconnect', () => document.body.classList.add('offline'));
-  socket.on('connect', () => document.body.classList.remove('offline'));
+  socket.on('connect', () => { document.body.classList.remove('offline'); if (isScreen()) socket.emit('host:screen', true); });
   socket.on('state', st => { const prev = S; S = st.session; onState(prev); });
   socket.on('toast', m => toast(m));
   if (SLIDE) slideOnSocket(socket);
@@ -119,7 +120,11 @@ function onState(prev) {
   const changed = key !== lastPhaseKey;
   lastPhaseKey = key;
   if (changed) phaseSound(prev);
-  if (!S || S.phase !== 'end') showAnswersList = false;
+  const wasList = showAnswersList;
+  showAnswersList = !!(S && S.phase === 'end' && S.settings.endList);
+  if (showAnswersList && !wasList && !changed) Sound.play('revealCorrect');
+  if (PROJ) Sound.setForcedOff(!!(S && S.settings.screenSound === false));   // o formador liga/desliga o som do ecrã
+  if (!SLIDE && !PROJ) projUpdate(true);
   const pauseFlip = !changed && prev && S && S.phase === 'question' && !!prev.qPaused !== !!S.qPaused;
   if (pauseFlip) {
     clearInterval(tickTimer);
@@ -127,7 +132,7 @@ function onState(prev) {
     else { Sound.music('think'); if (timed() && !isPotatoQ()) { const end = Date.now() + S.remainingMs; tickTimer = setInterval(() => { const r = Math.ceil((end - Date.now()) / 1000); if (r <= 5 && r > 0) Sound.play(r <= 3 ? 'tock' : 'tick'); }, 1000); } }
   }
   setTimeout(renderLivePanel);
-  if (tab === 'game') renderGame(changed || pauseFlip || !!(prev && S && (prev.settings.teams || 0) !== (S.settings.teams || 0)));
+  if (tab === 'game') renderGame(changed || pauseFlip || showAnswersList !== wasList || !!(prev && S && (prev.settings.teams || 0) !== (S.settings.teams || 0)));
   runAutoInfo();
 }
 
@@ -733,6 +738,7 @@ function controlsHtml() {
     ${isExamMode() ? '' : `<label class="switch" title="Mostrar quantos escolheram cada opção"><input type="checkbox" id="setPoll" ${pollOn() ? 'checked' : ''}> Sondagem</label>`}
     ${pollOn() && !S.settings.anonymous ? `<label class="switch" title="Mostrar no ecrã as fotos de quem escolheu cada opção"><input type="checkbox" id="setWho" ${S.settings.showWho ? 'checked' : ''}> Quem respondeu</label>` : ''}
     ${S.settings.noRanking || hiddenReveal() ? '' : `<label class="switch" title="Mostrar o pódio Top 5 depois de cada pergunta"><input type="checkbox" id="setRank" ${S.settings.rankEach ? 'checked' : ''}> Ranking por pergunta</label>`}
+    ${!SLIDE && !PROJ && projOpen ? `<label class="switch" id="scrSnd" title="Som no ecrã de projeção (separador 📺 ou diapositivos do PowerPoint)"><input type="checkbox" id="setScrSnd" ${S.settings.screenSound !== false ? 'checked' : ''}> 📺 Som no ecrã</label>` : ''}
     <label class="switch" id="sndMe" title="Música e efeitos neste computador / projetor"><input type="checkbox" id="setMySnd" ${Sound.isMuted() ? '' : 'checked'}> 🔊 Aqui</label>
     <label class="switch" id="sndAll" title="Sons nos telemóveis de todos os formandos"><input type="checkbox" id="setPhSnd" ${S.settings.phoneSound !== false ? 'checked' : ''}> 📱 Som</label>
     ${isExamMode() ? '' : `<label class="switch" id="qrSw" title="QR code pequeno no canto, durante as perguntas (para quem saiu ou chegou atrasado)"><input type="checkbox" id="setMiniQr" ${S.settings.miniQr !== false ? 'checked' : ''}> QR</label>`}
@@ -778,10 +784,11 @@ function bindGame() {
     if (!res || res.error) return toast((res && res.error) || 'Erro', 4500);
     toast('🔁 A repetir a atividade: os pontos dela foram anulados');
   })));
-  on('btnAnswers', () => { showAnswersList = !showAnswersList; if (showAnswersList) Sound.play('revealCorrect'); if (projChan) projChan.postMessage({ t: 'view', showAnswersList }); renderGame(true); });
+  on('btnAnswers', () => socket.emit('host:settings', { endList: !S.settings.endList }));
   const ss = $('#setSee'); if (ss) ss.onchange = e => { seeAnswers = e.target.checked; try { localStorage.setItem('aq_see_answers', seeAnswers ? '1' : '0'); } catch {} renderGame(true); };
   const ms = $('#setMySnd'); if (ms) ms.onchange = e => { Sound.init(); Sound.setMuted(!e.target.checked); };
   const ps = $('#setPhSnd'); if (ps) ps.onchange = e => socket.emit('host:settings', { phoneSound: e.target.checked });
+  const scs = $('#setScrSnd'); if (scs) scs.onchange = e => socket.emit('host:settings', { screenSound: e.target.checked });
   const mq = $('#setMiniQr'); if (mq) mq.onchange = e => socket.emit('host:settings', { miniQr: e.target.checked });
   const so = $('#setOpen'); if (so) so.onchange = e => socket.emit('host:settings', { openJoin: e.target.checked });
   const sw = $('#setWho'); if (sw) sw.onchange = e => socket.emit('host:settings', { showWho: e.target.checked });
@@ -880,25 +887,31 @@ function updateLive() {
 const qLabel = q => q.poll ? '📊 Votação' : (QTYPE_LABEL[q.type] || q.type);
 // ---------- dois separadores: formador + ecrã de projeção (no mesmo browser) ----------
 const projChan = !SLIDE && 'BroadcastChannel' in window ? new BroadcastChannel('aq_proj') : null;
-let projOpen = false, projSeenAt = 0, liveOpen = null;
+let projOpen = false, projSeenAt = 0, screensSeenAt = 0, projToasted = false, liveOpen = null;
 try { const v = sessionStorage.getItem('aq_live'); if (v) liveOpen = v === '1'; } catch {}
 if (projChan && PROJ) {
-  // o ecrã de projeção avisa que está aberto; segue o que o formador escolhe mostrar (ex.: lista de respostas no fim)
+  // o ecrã de projeção avisa o separador do formador (no mesmo browser) que está aberto
   const hi = () => projChan.postMessage({ t: 'alive' });
   hi(); setInterval(hi, 2000); addEventListener('pagehide', () => projChan.postMessage({ t: 'bye' }));
-  projChan.onmessage = e => { const m = e.data || {}; if (m.t === 'view' && showAnswersList !== !!m.showAnswersList) { showAnswersList = !!m.showAnswersList; if (S) renderGame(true); } };
 } else if (projChan) {
   projChan.onmessage = e => {
     const m = e.data || {};
-    if (m.t === 'alive') { projSeenAt = Date.now(); if (!projOpen) projSet(true); projChan.postMessage({ t: 'view', showAnswersList }); }
-    if (m.t === 'bye') projSet(false);
+    if (m.t === 'alive') { projSeenAt = Date.now(); projUpdate(); }
+    if (m.t === 'bye') { projSeenAt = 0; screensSeenAt = 0; projUpdate(); }   // o separador de projeção fechou: sabe-se logo
   };
-  setInterval(() => { if (projOpen && Date.now() - projSeenAt > 6000) projSet(false); }, 2000);
+}
+if (!SLIDE && !PROJ) setInterval(() => projUpdate(), 2000);
+// há ecrã de projeção? (separador 📺 neste browser, ou um diapositivo do PowerPoint à vista, que o servidor conta).
+// Uns segundos de tolerância: ao mudar de diapositivo, o anterior cala-se antes de o seguinte aparecer.
+function projUpdate(fresh) {
+  if (fresh && S && S.screens > 0) screensSeenAt = Date.now();   // só com um estado acabado de chegar do servidor
+  const on = Date.now() - projSeenAt < 6000 || Date.now() - screensSeenAt < 8000;
+  if (on !== projOpen) projSet(on);
 }
 function projSet(on) {
   projOpen = on;
   Sound.setForcedOff(on);   // com o ecrã de projeção aberto o som sai lá (aqui ouvia-se a dobrar)
-  if (on) toast('📺 Ecrã de projeção aberto: o som sai lá. Aqui vês as respostas em direto (🔎 Respostas).', 5500);
+  if (on && !projToasted) { projToasted = true; toast('📺 Ecrã de projeção ligado: o som sai lá. Aqui vês as respostas em direto (🔎 Respostas).', 5500); }
   if (S && tab === 'game') renderGame(false);
   renderLivePanel();
 }

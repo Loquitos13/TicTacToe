@@ -6,6 +6,8 @@
 // A editar a apresentação só se vê uma pré-visualização (não mexe no quiz nem pede palavra-passe).
 // A apresentar, o computador tem de estar autorizado (uma vez, fica 180 dias).
 let slideCfg = null, slideView = 'read', officeOk = false;
+// diapositivos na apresentação: vista de projeção (sem botões; controla-se no separador do formador) ou com botões
+const slideWithControls = () => { try { return localStorage.getItem('aq_slideview') === 'ctl'; } catch { return false; } };
 const slideQ = new URLSearchParams(location.search);
 
 const slideStore = {
@@ -54,6 +56,8 @@ async function slideBoot() {
   }
   // a apresentar: ao voltar a editar, recomeça como pré-visualização
   if (officeOk) try { Office.context.document.addHandlerAsync(Office.EventType.ActiveViewChanged, () => location.reload()); } catch {}
+  // vista de projeção: só o palco (sem botões nem soluções antes da hora); o formador controla no seu separador
+  if (!slideWithControls()) { document.body.classList.add('proj'); seeAnswers = false; }
   if (!PW) return slideLogin('Para apresentar o quiz, autoriza este computador. Só é preciso uma vez.');
   start();
 }
@@ -93,7 +97,8 @@ function slidePreview() {
     : `<div class="sp-tag">🏆 Final · ${esc(c.quizTitle)}</div><h1>Pódio final</h1><p>Na apresentação mostra o pódio e termina o quiz.</p>`;
   const where = !c ? '' : c.slideId == null ? `<p class="sp-warn">⚠ Ainda não está ligado a este diapositivo: carrega em <b>⚙ Mudar → Guardar</b>.</p>`
     : `<p class="sp-where">📍 Ligado ao diapositivo ${c.slideIdx || '?'}${c.slideIdx ? '' : ''} — se não for este, carrega em ⚙ Mudar → Guardar</p>`;
-  const pv = slidePane(`<div class="sp">${body}${where}<button class="btn ${c ? 'ghost small' : 'primary'}" id="spCfg">⚙ ${c ? 'Mudar' : 'Escolher'}</button></div>`);
+  const view = !c ? '' : slideWithControls() ? `<p class="sp-where">🎮 Na apresentação aparecem os botões do formador.</p>` : `<p class="sp-where">📺 Na apresentação mostra a vista de projeção (sem botões): controlas no separador do formador, no navegador.</p>`;
+  const pv = slidePane(`<div class="sp">${body}${where}${view}<button class="btn ${c ? 'ghost small' : 'primary'}" id="spCfg">⚙ ${c ? 'Mudar' : 'Escolher'}</button></div>`);
   $('#spCfg', pv).onclick = () => PW ? slideConfigure() : slideLogin('Autoriza este computador para escolheres o quiz. Só é preciso uma vez.');
 }
 async function slideConfigure() {
@@ -113,6 +118,7 @@ async function slideConfigure() {
     </div>
     <label id="spQL">Pergunta <select id="spQ"></select></label>
     <label>Como avançam as perguntas <select id="spMode"><option value="manual">🎮 Manual: fechas tu cada pergunta</option><option value="timed" ${c.mode === 'timed' ? 'selected' : ''}>⏱ Por tempo: fecham sozinhas</option></select></label>
+    <label class="sp-chk"><input type="checkbox" id="spCtl" ${slideWithControls() ? 'checked' : ''}> 🎮 Mostrar os botões do formador nos diapositivos (para apresentar sem o separador do formador). Vale para todos os diapositivos deste computador.</label>
     <div class="row"><button class="btn primary">Guardar</button>${slideCfg ? '<button type="button" class="btn ghost" id="spCancel">Cancelar</button>' : ''}</div>
     <p class="muted">Dica: um diapositivo de entrada no início e um diapositivo por pergunta. O diapositivo de cada pergunta pode ter o teu conteúdo à volta (o quiz ocupa só a caixa).</p></form>`);
   const fillQ = () => {
@@ -126,6 +132,7 @@ async function slideConfigure() {
     e.preventDefault();
     const q = qz.find(x => x.id === $('#spQuiz', pv).value), role = $('[name=spRole]:checked', pv).value;
     const k = q.questions.findIndex(x => x.id === $('#spQ', pv).value);
+    try { localStorage.setItem('aq_slideview', $('#spCtl', pv).checked ? 'ctl' : 'proj'); } catch {}
     const cfg = { quizId: q.id, quizTitle: q.title, role, mode: $('#spMode', pv).value, qTotal: q.questions.length };
     if (role === 'question') Object.assign(cfg, { qid: q.questions[k].id, qNum: k + 1, qText: String(q.questions[k].text).replace(/\[\[|\]\]/g, '') });
     slideGetSel().then(sel => { if (sel) { cfg.slideId = sel.id; cfg.slideIdx = sel.index; } slideStore.set(cfg, () => { slideCfg = window.slideCfg = cfg; slidePreview(); }); });
@@ -183,7 +190,8 @@ function slideOnSocket(sock) {
       const near = !!(sel && slideCfg.slideIdx && sel.index + 1 === slideCfg.slideIdx);
       if (slideMine !== false || near) { wake(); quiet(slideMine === false); } else { quiet(true); sleep(); }
       // só um diapositivo toca os sons (no modo de orador o mesmo diapositivo aparece em duas janelas)
-      const audible = (now === true || (now === null && slideCfg.role === 'join')) && slideSoundLeader();
+      const scrOn = slideWithControls() || !(S && S.settings && S.settings.screenSound === false);   // 📺 Som no ecrã (no separador do formador)
+    const audible = (now === true || (now === null && slideCfg.role === 'join')) && slideSoundLeader() && scrOn;
       if (audible !== slideAudible) { slideAudible = audible; Sound.setForcedOff(!audible); }
       // arranca uma vez por "visita" ao diapositivo, e só depois de 2 s: dá tempo a todas as cópias carregadas de se
       // anunciarem, para se apanhar diapositivos repetidos antes de alguém arrancar
@@ -266,7 +274,7 @@ function slideCheck() {
   b.textContent = `▶ Começar a pergunta ${c.qNum}`;
 }
 function slideConflict(title) {
-  const d = document.createElement('div'); d.className = 'dlg';
+  const d = document.createElement('div'); d.className = 'dlg dlg-keep';
   d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:grid;place-items:center;padding:16px';
   d.innerHTML = `<div class="card center" style="max-width:520px"><h2>Está a decorrer outro quiz</h2><p>«${esc(title)}» ainda está aberto.</p>
     <div class="row" style="justify-content:center"><button class="btn primary" id="cfYes">Terminar esse e começar este</button><button class="btn ghost" id="cfNo">Manter</button></div></div>`;

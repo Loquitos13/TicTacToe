@@ -354,6 +354,12 @@ Com o endereço fixo, o quiz pode ficar **dentro de um diapositivo**, como o Sli
 
 A editar a apresentação, o diapositivo mostra só uma pré-visualização (o texto da pergunta). Não abre nada nem pede palavra-passe.
 
+**📺 Vista de projeção nos diapositivos (por omissão):** durante a apresentação, os diapositivos mostram só o palco: QR code, perguntas, resultados e pódio. Não há botões, a solução não aparece antes da hora e não se veem as palavras recusadas da batata quente.
+- **Controlas tudo no separador do formador, no navegador:** avançar, ▶ Começar, ⏸ Pausar, equipas, atividades.
+- **O separador do formador sabe que o diapositivo está à vista:** o som sai só no projetor, o painel 🔎 Respostas em direto abre sozinho e aparece **📺 Som no ecrã**, para ligar ou desligar o som do projetor.
+- **A pergunta de cada diapositivo continua a abrir sozinha** quando o diapositivo aparece. Se uma não abrir, usa 📋 Atividades no navegador.
+- **Para voltar a ter os botões no diapositivo** (por exemplo, para apresentar sem o navegador): a editar, carrega em ⚙ Mudar e marca **🎮 Mostrar os botões do formador nos diapositivos**. Vale para todos os diapositivos deste computador.
+
 **Durante a apresentação:**
 - **Só manda o diapositivo que está à vista.** Ao configurar, cada diapositivo guarda o seu identificador do PowerPoint. O PowerPoint carrega todos os diapositivos com o quiz logo no início, mas só o que está a ser mostrado abre a sala ou começa a pergunta.
 - **No diapositivo de entrada** vê-se sempre o QR code e quem entrou. Não tem botão de começar: quando todos tiverem entrado, avança no PowerPoint.
