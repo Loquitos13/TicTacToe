@@ -1,0 +1,278 @@
+{
+  "title": "Sessão 10 · Continuação de folha de cálculo e proteção",
+  "questions": [
+    {
+      "type": "mc",
+      "poll": true,
+      "text": "Já lhe aconteceu perder trabalho, ou ver uma folha estragada por outra pessoa?",
+      "options": [
+        "Sim, apagaram-me fórmulas ou dados",
+        "Sim, perdi um ficheiro que não estava guardado",
+        "Sim, enviei um ficheiro com dados que não devia",
+        "Nunca me aconteceu"
+      ],
+      "correct": [],
+      "time": 60
+    },
+    {
+      "type": "mc",
+      "text": "A tabela de preços está em D2:G20, com o código, o artigo, a categoria e o preço. Que número de coluna dá o preço no PROCV?",
+      "options": [
+        "7",
+        "4",
+        "3",
+        "Não dá"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "4: conta-se a partir da 1.ª coluna da tabela (D é a 1.ª, G é a 4.ª)."
+    },
+    {
+      "type": "mc",
+      "text": "Que gráfico para esta pergunta? O diretor quer ver como evoluíram as vendas de pneus de janeiro a dezembro.",
+      "options": [
+        "Circular com 12 fatias",
+        "Linhas",
+        "Uma tabela com os 12 números",
+        "Colunas empilhadas"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Linhas: mostram a evolução ao longo do tempo, mês a mês."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? Se restaurar uma versão antiga, as alterações feitas depois perdem-se para sempre.",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: as versões mais recentes continuam no histórico de versões e pode voltar a elas."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? Fazer «Guardar como» um ficheiro novo todos os dias é a melhor forma de guardar versões no Google Sheets.",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: o Google Sheets guarda as versões sozinho. Basta dar um nome à versão em Ficheiro › Histórico de versões."
+    },
+    {
+      "type": "hangman",
+      "text": "Em Ficheiro, é onde se encontram e restauram as versões anteriores",
+      "answer": "Histórico",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "O gráfico para as partes de um todo, com poucas fatias",
+      "answer": "Circular",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "A última parte do PROCV, que pede uma correspondência exata",
+      "answer": "Falso",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "De reserva · Diz o que representa cada cor do gráfico",
+      "answer": "Legenda",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "mc",
+      "text": "Quatro colegas preenchem a folha de inscrições. A coluna Preço tem fórmulas que só a Sofia deve mudar. O que faz?",
+      "options": [
+        "Oculta a coluna",
+        "Restringe quem pode editar F2:F13, só a Sofia",
+        "Mostra um aviso em toda a folha",
+        "Pinta a coluna de vermelho"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Restringir quem pode editar F2:F13: o aviso só pergunta se tem a certeza, e ocultar ou pintar não impedem ninguém de mudar."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? Ocultar a coluna dos telemóveis protege os dados dos clientes quando partilho o ficheiro.",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: quem recebe o ficheiro pode voltar a mostrar a coluna; os dados continuam lá."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? No Excel, as células já estão «Bloqueadas», mas isso só funciona depois de proteger a folha.",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 30,
+      "explain": "É facto: todas as células vêm com «Bloqueada» ligado, mas só ficam protegidas depois de Rever › Proteger Folha."
+    },
+    {
+      "type": "mc",
+      "text": "Quer pedir a um chatbot o total de marcações por serviço. O que cola?",
+      "options": [
+        "A folha inteira",
+        "Uma cópia só com o serviço, a data e o preço",
+        "Os nomes, mas sem os telemóveis",
+        "Uma captura de ecrã da folha inteira"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Uma cópia só com o serviço, a data e o preço: chega para o total e não leva nomes nem telemóveis dos clientes."
+    },
+    {
+      "type": "potato",
+      "text": "🥔 Batata quente por equipas",
+      "time": 30,
+      "fuseMin": 30,
+      "fuseMax": 50,
+      "pts": 100,
+      "penalty": 50,
+      "rounds": [
+        {
+          "theme": "Sessão 10 · revisão",
+          "questions": [
+            {
+              "q": "A tabela vai de B2 a E20 e o preço está na coluna E. Que número de coluna se escreve?",
+              "keys": [
+                "4",
+                "quatro",
+                "coluna 4",
+                "4ª",
+                "4.ª",
+                "quarta"
+              ],
+              "a": "4"
+            },
+            {
+              "q": "Que função troca o #N/A por uma mensagem clara?",
+              "keys": [
+                "SE.ERRO",
+                "=SE.ERRO",
+                "se erro",
+                "seerro",
+                "iferror"
+              ],
+              "a": "SE.ERRO"
+            },
+            {
+              "q": "Que gráfico mostra melhor a evolução das vendas ao longo de 12 meses?",
+              "keys": [
+                "linhas"
+              ],
+              "a": "Linhas."
+            },
+            {
+              "q": "Onde se dá um nome à versão atual?",
+              "keys": [
+                "histórico versões",
+                "nome versão",
+                "nomear versão"
+              ],
+              "a": "Ficheiro › Histórico de versões › Atribuir um nome à versão atual."
+            },
+            {
+              "q": "Qual é a diferença entre mostrar um aviso e restringir quem pode editar?",
+              "keys": [
+                "impede",
+                "impedem",
+                "impedir",
+                "bloqueia",
+                "bloquear",
+                "não deixa",
+                "proíbe",
+                "só avisa",
+                "só pergunta",
+                "não pode editar"
+              ],
+              "a": "O aviso só pergunta se a pessoa tem a certeza; a restrição impede mesmo."
+            },
+            {
+              "q": "Que ferramenta faz uma coluna só aceitar Marcado, Feito ou Cancelado?",
+              "keys": [
+                "validação",
+                "menu pendente",
+                "lista pendente",
+                "pendente",
+                "lista suspensa",
+                "dropdown"
+              ],
+              "a": "Dados › Validação de dados, com um menu pendente."
+            },
+            {
+              "q": "Desempate · Ocultar uma coluna protege os dados?",
+              "keys": [
+                "não"
+              ],
+              "a": "Não."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mc",
+      "text": "O PROCV devolve o preço de outro artigo, sem dar erro. Qual é a causa mais provável?",
+      "options": [
+        "O código não existe",
+        "Falta o FALSO no fim",
+        "A célula está formatada como moeda",
+        "O ficheiro não foi guardado"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Sem o FALSO no fim, o PROCV procura um valor aproximado e pode devolver o preço de outro artigo, sem dar erro."
+    },
+    {
+      "type": "mc",
+      "text": "Alguém apagou ontem metade da tabela. Qual é o caminho mais rápido para a recuperar?",
+      "options": [
+        "Ctrl+Z várias vezes",
+        "Ficheiro › Histórico de versões › restaurar a versão de ontem",
+        "Pedir ao chatbot que reconstrua a tabela",
+        "Não há forma de recuperar"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Ficheiro › Histórico de versões: abre a versão de ontem e restaura-a."
+    }
+  ]
+}
