@@ -153,15 +153,32 @@ function hangmanSvg(wrong, max, solved, fresh) {
 
 // ---------- Batata quente: batata desenhada com rastilho, e a explosão ----------
 // O rastilho sai do topo da batata; a parte que falta arder vai da batata até à faísca.
-const POT_FUSE_D = 'M112 60 C 116 40, 136 42, 140 27 S 160 6, 180 14';
+const POT_FUSE_D = 'M114 63 C 117 42, 136 43, 141 28 S 161 7, 181 15';
+let potUid = 0;
 function potatoSvg() {
+  const g = 'potg' + (++potUid) + Math.random().toString(36).slice(2, 6);   // um degradê por batata (vários no ecrã)
   return `<svg class="pot-svg" viewBox="0 0 200 200" aria-hidden="true">
+    <defs><radialGradient id="${g}" cx="36%" cy="30%" r="80%"><stop offset="0" stop-color="#f7d29e"/><stop offset=".5" stop-color="#dba465"/><stop offset="1" stop-color="#9c6129"/></radialGradient></defs>
+    <ellipse class="pot-ground" cx="106" cy="187" rx="60" ry="8"/>
     <path class="pot-fuse-burnt" d="${POT_FUSE_D}"/><path class="pot-fuse-cord" d="${POT_FUSE_D}"/>
     <g class="pot-body">
-      <path class="pot-skin" d="M42 122 C 34 84, 70 58, 112 62 C 152 66, 176 96, 168 134 C 160 168, 122 184, 84 178 C 54 173, 46 152, 42 122 Z"/>
-      <ellipse class="pot-shine" cx="86" cy="95" rx="24" ry="12" transform="rotate(-22 86 95)"/>
-      <ellipse class="pot-eye" cx="72" cy="126" rx="5" ry="3.5"/><ellipse class="pot-eye" cx="118" cy="150" rx="4.5" ry="3"/>
-      <ellipse class="pot-eye" cx="142" cy="108" rx="4" ry="3"/><ellipse class="pot-eye" cx="96" cy="162" rx="3.5" ry="2.5"/>
+      <path class="pot-skin" fill="url(#${g})" d="M46 116 C 40 86, 62 64, 98 62 C 124 60, 152 68, 165 90 C 177 110, 173 138, 160 156 C 146 176, 114 183, 86 177 C 60 172, 50 148, 46 116 Z"/>
+      <g class="pot-tex">
+        <path d="M60 98 q5 -4 10 0"/><path d="M150 132 q4 4 0 9"/><path d="M78 164 q5 3 10 0"/><path d="M140 80 q5 -2 9 2"/>
+        <circle cx="66" cy="140" r="2.2"/><circle cx="150" cy="110" r="1.8"/><circle cx="118" cy="168" r="2"/><circle cx="104" cy="76" r="1.6"/><circle cx="58" cy="122" r="1.4"/><circle cx="132" cy="158" r="1.5"/>
+      </g>
+      <ellipse class="pot-shine" cx="80" cy="88" rx="22" ry="10" transform="rotate(-24 80 88)"/><ellipse class="pot-shine2" cx="62" cy="108" rx="5" ry="3" transform="rotate(-50 62 108)"/>
+      <g class="pot-face">
+        <g class="pot-brows"><path d="M76 103 L94 97"/><path d="M136 101 L118 95"/></g>
+        <ellipse class="pot-eyew" cx="88" cy="117" rx="9.5" ry="11.5"/><ellipse class="pot-eyew" cx="124" cy="115" rx="9.5" ry="11.5"/>
+        <circle class="pot-pupil" cx="90" cy="119" r="4.8"/><circle class="pot-pupil" cx="126" cy="117" r="4.8"/>
+        <circle class="pot-glint" cx="92" cy="116" r="1.7"/><circle class="pot-glint" cx="128" cy="114" r="1.7"/>
+        <ellipse class="pot-cheek" cx="73" cy="137" rx="8" ry="5"/><ellipse class="pot-cheek" cx="140" cy="134" rx="8" ry="5"/>
+        <path class="pot-mouth m-calm" d="M96 139 Q106 148 117 138"/>
+        <path class="pot-mouth m-worry" d="M94 143 q5.5 -5 11 0 t11 0"/>
+        <ellipse class="pot-mouth m-panic" cx="106" cy="145" rx="7.5" ry="9.5"/>
+        <path class="pot-sweat" d="M154 90 q7 10 0 15 q-7 -5 0 -15 z"/>
+      </g>
     </g>
     <g class="pot-spark"><circle class="pot-spark-glow" r="12"/><circle class="pot-spark-core" r="5"/>
       <path class="pot-spark-rays" d="M0 -15 L1.5 -5 M13 -9 L4 -2 M14 6 L5 2 M-13 -9 L-4 -2 M-14 6 L-5 2 M0 14 L0 6"/></g>
@@ -174,7 +191,10 @@ function potatoFuseSet(root, f) {
   const L = cord.__len || (cord.__len = cord.getTotalLength()), l = f * L, p = cord.getPointAtLength(l);
   cord.style.strokeDasharray = `${l} ${L}`;
   sp.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
-  root.style.setProperty('--heat', Math.max(0, (.6 - f) / .6).toFixed(3));   // só aquece na parte final
+  const h = Math.max(0, (.6 - f) / .6);   // só aquece na parte final
+  root.style.setProperty('--heat', h.toFixed(3));
+  const mood = h < .35 ? 'calm' : h < .75 ? 'worry' : 'panic';   // tranquila → preocupada (a suar) → em pânico
+  if (root.dataset.mood !== mood) root.dataset.mood = mood;
 }
 // Rebenta: a batata vem para o centro, cresce e treme; depois clarão, onda de choque, bola de fogo, pedaços,
 // faíscas, fumo e "BUM!", com o ecrã a abanar. from = onde estava a batata (getBoundingClientRect) ou nada.

@@ -148,10 +148,30 @@ h1, h2, h3, h4, p, li, label, .intro { overflow-wrap: anywhere; }
 
 /* ---------- batata quente: batata desenhada com rastilho ---------- */
 .pot-svg { width: 100%; height: 100%; overflow: visible; display: block; }
-.pot-skin { fill: #d9a066; stroke: #7c4a1e; stroke-width: 4; }
-.pot-shine { fill: #fff; opacity: .3; }
-.pot-eye { fill: #8a5a2b; opacity: .75; }
-.pot-body { filter: hue-rotate(calc(var(--heat, 0) * -28deg)) saturate(calc(1 + var(--heat, 0) * 1.1)); }
+.pot-ground { fill: rgba(0,0,0,.22); }
+.pot-skin { stroke: #6f4019; stroke-width: 3.5; }
+.pot-tex path { fill: none; stroke: #8a5a2b; stroke-width: 2.2; stroke-linecap: round; opacity: .6; }
+.pot-tex circle { fill: #8a5a2b; opacity: .5; }
+.pot-shine { fill: #fff; opacity: .35; } .pot-shine2 { fill: #fff; opacity: .25; }
+.pot-eyew { fill: #fff; stroke: #5a3412; stroke-width: 2; }
+.pot-pupil { fill: #2a1607; }
+.pot-glint { fill: #fff; }
+.pot-cheek { fill: #ff6b6b; opacity: .33; }
+.pot-mouth { fill: none; stroke: #4a2a0e; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.pot-mouth.m-panic { fill: #4a2a0e; stroke: none; }
+.pot-brows path { stroke: #4a2a0e; stroke-width: 3.6; stroke-linecap: round; }
+.pot-sweat { fill: #a5dcff; stroke: #3b82f6; stroke-width: 1.2; opacity: 0; }
+/* o humor da batata acompanha o rastilho */
+.pot-svg .m-worry, .pot-svg .m-panic, .pot-svg .pot-brows { display: none; }
+[data-mood="worry"] .m-calm, [data-mood="panic"] .m-calm, [data-mood="panic"] .m-worry { display: none; }
+[data-mood="worry"] .m-worry, [data-mood="panic"] .m-panic, [data-mood="worry"] .pot-brows, [data-mood="panic"] .pot-brows { display: inline; }
+[data-mood="worry"] .pot-sweat { animation: potSweat 1.1s ease-in infinite; }
+[data-mood="panic"] .pot-sweat { animation: potSweat .55s ease-in infinite; }
+[data-mood="panic"] .pot-eyew { transform: scale(1.22); transform-box: fill-box; transform-origin: center; }
+[data-mood="panic"] .pot-pupil { transform: scale(.55); transform-box: fill-box; transform-origin: center; }
+[data-mood="panic"] .pot-cheek { opacity: .55; }
+@keyframes potSweat { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(5px, 24px); } }
+.pot-body { filter: hue-rotate(calc(var(--heat, 0) * -20deg)) saturate(calc(1 + var(--heat, 0) * .75)); }
 .pot-fuse-burnt { fill: none; stroke: #1f1f1f; stroke-width: 3; stroke-linecap: round; opacity: .3; stroke-dasharray: 2 6; }
 .pot-fuse-cord { fill: none; stroke: #ead7ae; stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 1px 0 #6b4a1f); }
 .pot-spark-glow { fill: #ffb000; opacity: .6; animation: potSparkGlow .11s infinite alternate; }
