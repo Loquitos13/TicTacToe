@@ -915,7 +915,7 @@ function renderPotato(s) {
   const sig = JSON.stringify([P.status, P.round, P.holder && P.holder.id, P.rep, P.isRep, P.mine, P.myGroup && P.myGroup.id, P.log.length, P.groups.map(g => g.score), P.question && P.question.n, P.question && P.question.elim, P.question && P.question.lockMs > 0 && Date.now() - (state.__at || 0) < P.question.lockMs]);
   // sons e vibração quando a batata chega ao grupo, quando é a minha vez e quando rebenta
   if (potLast && potLast !== sig && P.status !== 'paused') {
-    if (P.status === 'boom') { Sound.play('wrong'); navigator.vibrate && navigator.vibrate(400); }
+    if (P.status === 'boom') { const m = $('#potMini'); potatoExplode(m && m.getBoundingClientRect(), { small: true, shake: $('#app'), onBoom: () => Sound.play('explode') }); navigator.vibrate && navigator.vibrate([80, 40, 400]); }
     else if (P.isRep) { Sound.play('pop'); navigator.vibrate && navigator.vibrate([60, 40, 60]); }
     else if (P.mine) { navigator.vibrate && navigator.vibrate(40); }
   }
@@ -942,7 +942,7 @@ function renderPotato(s) {
   set('pot' + s.qIndex + sig, header() + qmeta() + `<div class="pot-wrap">
     <div class="pot-round">Ronda ${P.round} de ${P.rounds}${P.myGroup ? ` · ${P.myGroup.emoji} ${esc(P.myGroup.name)}` : ''}</div>
     ${P.question && P.status === 'running' ? `<div class="pot-theme pot-qq"><small>${esc(P.theme)} · pergunta ${P.question.n} de ${P.question.total}</small>${esc(P.question.text)}</div>` : `<div class="pot-theme">${esc(P.theme)}</div>`}
-    ${P.status === 'running' ? '<div class="pot-fuse"><i id="potFuse"></i></div>' : ''}
+    ${P.status === 'running' ? `<div class="pot-fuse-row"><div class="pot-mini" id="potMini">${potatoSvg()}</div><div class="pot-fuse"><i id="potFuse"></i></div></div>` : ''}
     <div class="pot-body">${body}</div>
     ${P.last ? `<div class="pot-lastp">✅ «${esc(P.last.word)}»${P.last.a ? ` — ${esc(P.last.a)}` : ''}</div>` : ''}
     ${!P.question && P.log.some(l => l.word) ? `<div class="pot-log">${P.log.filter(l => l.word).map(l => `<span>${esc(l.word)}</span>`).join('')}</div>` : ''}</div>`, () => {
@@ -971,7 +971,7 @@ function renderPotato(s) {
   // rastilho (a arder até a batata rebentar; nunca volta ao início quando a batata passa)
   potEnd = performance.now() + P.remainingMs; potTot = P.totalMs || 1;
   if (P.status === 'running' && !potRaf) {
-    const tick = () => { const el = $('#potFuse'); if (!el) { potRaf = 0; return; } const r = Math.max(0, potEnd - performance.now()); el.style.transform = `scaleX(${r / potTot})`; potRaf = r > 0 ? requestAnimationFrame(tick) : 0; };
+    const tick = () => { const el = $('#potFuse'); if (!el) { potRaf = 0; return; } const r = Math.max(0, potEnd - performance.now()); el.style.transform = `scaleX(${r / potTot})`; const m = $('#potMini'); if (m) potatoFuseSet(m, r / potTot); potRaf = r > 0 ? requestAnimationFrame(tick) : 0; };
     potRaf = requestAnimationFrame(tick);
   }
 }

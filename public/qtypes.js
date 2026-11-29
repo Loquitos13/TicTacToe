@@ -150,3 +150,51 @@ function hangmanSvg(wrong, max, solved, fresh) {
     <path d="M8 134 H122" class="hm-g"/><path d="M24 134 V10 H80 V28 M24 26 L40 10" class="hm-g"/><circle cx="80" cy="31" r="3" class="hm-rope"/>
     <g class="${solved ? 'hm-jump' : ''}">${parts}${solved ? '<text x="56" y="42" class="hm-star hm-spark">✦</text><text x="97" y="36" class="hm-star hm-spark hm-spark2">✧</text>' : ''}</g>${floor}</svg>`;
 }
+
+// ---------- Batata quente: batata desenhada com rastilho, e a explosão ----------
+// O rastilho sai do topo da batata; a parte que falta arder vai da batata até à faísca.
+const POT_FUSE_D = 'M112 60 C 116 40, 136 42, 140 27 S 160 6, 180 14';
+function potatoSvg() {
+  return `<svg class="pot-svg" viewBox="0 0 200 200" aria-hidden="true">
+    <path class="pot-fuse-burnt" d="${POT_FUSE_D}"/><path class="pot-fuse-cord" d="${POT_FUSE_D}"/>
+    <g class="pot-body">
+      <path class="pot-skin" d="M42 122 C 34 84, 70 58, 112 62 C 152 66, 176 96, 168 134 C 160 168, 122 184, 84 178 C 54 173, 46 152, 42 122 Z"/>
+      <ellipse class="pot-shine" cx="86" cy="95" rx="24" ry="12" transform="rotate(-22 86 95)"/>
+      <ellipse class="pot-eye" cx="72" cy="126" rx="5" ry="3.5"/><ellipse class="pot-eye" cx="118" cy="150" rx="4.5" ry="3"/>
+      <ellipse class="pot-eye" cx="142" cy="108" rx="4" ry="3"/><ellipse class="pot-eye" cx="96" cy="162" rx="3.5" ry="2.5"/>
+    </g>
+    <g class="pot-spark"><circle class="pot-spark-glow" r="12"/><circle class="pot-spark-core" r="5"/>
+      <path class="pot-spark-rays" d="M0 -15 L1.5 -5 M13 -9 L4 -2 M14 6 L5 2 M-13 -9 L-4 -2 M-14 6 L-5 2 M0 14 L0 6"/></g>
+  </svg>`;
+}
+// f = parte do rastilho que falta arder (1 = inteiro, 0 = a rebentar); a batata aquece (--heat) quando falta pouco
+function potatoFuseSet(root, f) {
+  const cord = root && root.querySelector('.pot-fuse-cord'), sp = root && root.querySelector('.pot-spark'); if (!cord || !sp) return;
+  f = Math.max(0, Math.min(1, f));
+  const L = cord.__len || (cord.__len = cord.getTotalLength()), l = f * L, p = cord.getPointAtLength(l);
+  cord.style.strokeDasharray = `${l} ${L}`;
+  sp.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+  root.style.setProperty('--heat', Math.max(0, (.6 - f) / .6).toFixed(3));   // só aquece na parte final
+}
+// Rebenta: a batata vem para o centro, cresce e treme; depois clarão, onda de choque, bola de fogo, pedaços,
+// faíscas, fumo e "BUM!", com o ecrã a abanar. from = onde estava a batata (getBoundingClientRect) ou nada.
+function potatoExplode(from, opts = {}) {
+  const fx = document.createElement('div'); fx.className = 'pot-fx' + (opts.small ? ' small' : '');
+  const cx = innerWidth / 2, cy = innerHeight / 2, R = (a, b) => a + Math.random() * (b - a), k = opts.small ? .6 : 1;
+  const x0 = from ? from.left + from.width / 2 - cx : 0, y0 = from ? from.top + from.height / 2 - cy : 0, s0 = from ? Math.max(.25, from.width / 200) : .3;
+  const bits = Array.from({ length: 18 }, (_, i) => { const a = i / 18 * Math.PI * 2 + R(-.25, .25), d = R(170, 430) * k;
+    return `<i class="pot-bit ${i % 3 ? 'chunk' : 'spark'}" style="--dx:${(Math.cos(a) * d).toFixed(0)}px;--dy:${(Math.sin(a) * d).toFixed(0)}px;--r:${R(-600, 600).toFixed(0)}deg;--s:${R(.6, 1.4).toFixed(2)};animation-delay:${R(0, .06).toFixed(2)}s"></i>`; }).join('');
+  const smoke = Array.from({ length: 8 }, () => `<i class="pot-smoke" style="--dx:${R(-170, 170).toFixed(0) * k}px;--dy:${R(-230, -40).toFixed(0) * k}px;--s:${R(1.3, 2.6).toFixed(2)};animation-delay:${R(.05, .35).toFixed(2)}s"></i>`).join('');
+  fx.innerHTML = `<div class="pot-fx-dim"></div>
+    <div class="pot-fx-zoom" style="--x0:${x0.toFixed(0)}px;--y0:${y0.toFixed(0)}px;--s0:${s0.toFixed(2)};--s1:${opts.small ? 1.5 : 2.4}"><div class="pot-fx-shake">${potatoSvg()}</div></div>
+    <div class="pot-fx-blast"><i class="pot-flash"></i><i class="pot-fire"></i><i class="pot-ring"></i><i class="pot-ring r2"></i>${smoke}${bits}<b class="pot-word">BUM!</b></div>`;
+  document.body.appendChild(fx);
+  potatoFuseSet(fx.querySelector('.pot-fx-shake'), .06);
+  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, T = calm ? 0 : 750;
+  setTimeout(() => {
+    fx.classList.add('boom'); if (opts.onBoom) opts.onBoom();
+    const sh = opts.shake; if (sh && !calm) { sh.classList.remove('pot-quake'); void sh.offsetWidth; sh.classList.add('pot-quake'); setTimeout(() => sh.classList.remove('pot-quake'), 650); }
+  }, T);
+  setTimeout(() => fx.classList.add('out'), T + 1500);
+  setTimeout(() => fx.parentNode && fx.parentNode.removeChild(fx), T + 2000);
+}

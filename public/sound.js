@@ -171,6 +171,20 @@ const Sound = (() => {
     gong() { const t = ctx.currentTime; [48, 55, 60, 64].forEach((n, i) => tone(sfxGain, t, n, 1.4, 'triangle', 0.18 - i * 0.03)); noise(sfxGain, t, 0.3, 0.2, 300); },
     correct() { const t = ctx.currentTime; [72, 76, 79, 84].forEach((n, i) => tone(sfxGain, t + i * 0.08, n, 0.25, 'triangle', 0.25)); },
     wrong() { const t = ctx.currentTime; tone(sfxGain, t, 52, 0.25, 'sawtooth', 0.18, 46); tone(sfxGain, t + 0.22, 46, 0.4, 'sawtooth', 0.18, 40); },
+    // batata a rebentar: pancada grave + ruído que vai abafando + pedaços a cair
+    explode() {
+      const t = ctx.currentTime;
+      if (!noiseBuf) noise(sfxGain, t, 0.001, 0.0001);
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noiseBuf; s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(5000, t); f.frequency.exponentialRampToValueAtTime(110, t + 1.5);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.7);
+      s.connect(f); f.connect(g); g.connect(sfxGain); s.start(t); s.stop(t + 1.8);
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.7);
+      og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.95, t + 0.01); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      o.connect(og); og.connect(sfxGain); o.start(t); o.stop(t + 0.95);
+      for (let i = 0; i < 20; i++) { const d = 0.15 + Math.random() * 1.2; bandNoise(sfxGain, t + d, 0.03 + Math.random() * 0.05, 0.13 * (1 - d / 1.5), 1200 + Math.random() * 3200, 3); }
+    },
     sent() { const t = ctx.currentTime; tone(sfxGain, t, 79, 0.1, 'sine', 0.25); tone(sfxGain, t + 0.07, 86, 0.15, 'sine', 0.2); },
     fanfare() {
       const t = ctx.currentTime; const seq = [[67, 0, .15], [67, .15, .15], [67, .3, .15], [72, .45, .7], [76, 1.2, .2], [79, 1.4, .9]];

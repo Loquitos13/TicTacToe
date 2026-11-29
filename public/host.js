@@ -401,9 +401,8 @@ function potatoBoxHtml() {
     <p>${P.round < P.rounds ? 'Vem aí a próxima secção…' : 'Fim do jogo'}</p></div>${last}${potatoGroupsHtml(P)}`;
   return `<div class="pot-head"><span>Ronda ${P.round} de ${P.rounds}${P.question ? ` · ${esc(P.theme)} · pergunta ${P.question.n} de ${P.question.total}` : ''}</span>
       ${P.question ? `<div class="pot-q">${esc(P.question.text)}</div>${P.question.options ? `<div class="pot-mcq">${P.question.options.map((o, i) => `<span class="opt-${i} ${(P.question.elim || []).includes(i) ? 'out' : ''}"><b>${LETTERS[i]}</b> ${esc(o)}</span>`).join('')}</div>` : ''}` : `<div class="pot-theme">${esc(P.theme)}</div>`}</div>
-    <div class="pot-mid"><div class="pot-potato" id="potPotato">🥔</div>
+    <div class="pot-mid"><div class="pot-potato" id="potPotato">${potatoSvg()}</div>
       <div class="pot-holder" style="background:${P.holder ? P.holder.color : '#555'}">${P.holder ? `${P.holder.emoji} ${esc(P.holder.name)}` : '—'}${P.rep ? `<small>vez de ${esc(P.rep)}</small>` : P.allMode && P.holder ? '<small>toda a equipa pode responder</small>' : ''}</div></div>
-    <div class="pot-fuse"><i id="potFuse"></i></div>
     ${P.reject ? `<div class="pot-rej">${P.reject.reason === 'used' ? '🔁 Já dita' : '✗ Não aceite'}: «${esc(P.reject.word)}» ${P.reject.reason === 'used' ? '' : '<button class="btn small go" id="potAcc">✔ Aceitar</button>'}</div>` : ''}
     ${P.question ? `<div class="pot-rej"><button class="btn small ghost" id="potSkip">⏭ Outra pergunta</button></div>` : ''}
     ${last}
@@ -412,18 +411,25 @@ function potatoBoxHtml() {
 }
 const potatoGroupsHtml = P => `<div class="pot-groups">${P.groups.map(g => `<div class="${P.holder && g.id === P.holder.id ? 'on' : ''}" style="border-color:${g.color}">${g.emoji} ${esc(g.name)} <b>${g.score}</b></div>`).join('')}</div>`;
 let potRaf = 0, potEndT = 0, potTotT = 1, potSig = '';
+let potPrev = null, potRect = null, potFrames = 0;
 function potatoRun() {
   const P = S && S.potato; if (!P) return;
   const sig = JSON.stringify([P.status, P.round, P.holder && P.holder.id, P.log.length, P.question && P.question.n]);
-  if (potSig && sig !== potSig && P.status !== 'paused') Sound.play(P.status === 'boom' ? 'wrong' : P.status === 'between' ? 'correct' : 'pop');
-  potSig = sig;
+  if (potSig && sig !== potSig && P.status !== 'paused') {
+    // rebentou: a batata vem para o centro, cresce e explode (com estrondo)
+    if (P.status === 'boom' && potPrev === 'running') potatoExplode(potRect, { shake: $('#tab-game'), onBoom: () => Sound.play('explode') });
+    else Sound.play(P.status === 'boom' ? 'explode' : P.status === 'between' ? 'correct' : 'pop');
+  }
+  potSig = sig; potPrev = P.status;
   potEndT = performance.now() + (P.remainingMs || 0); potTotT = P.totalMs || 1;
+  const pt0 = $('#potPotato'); if (pt0) potatoFuseSet(pt0, (P.remainingMs || 0) / potTotT);
   if (P.status !== 'running' || potRaf) return;
   const tick = () => {
-    const el = $('#potFuse'), pt = $('#potPotato'); if (!el) { potRaf = 0; return; }
+    const pt = $('#potPotato'); if (!pt) { potRaf = 0; return; }
     const r = Math.max(0, potEndT - performance.now()), f = r / potTotT;
-    el.style.transform = `scaleX(${f})`;
-    if (pt) pt.className = 'pot-potato' + (f < .2 ? ' hot3' : f < .45 ? ' hot2' : ' hot1');   // treme mais quando está quase a rebentar
+    potatoFuseSet(pt, f);   // o rastilho encurta e a faísca desce até à batata
+    pt.className = 'pot-potato' + (f < .2 ? ' hot3' : f < .45 ? ' hot2' : ' hot1');   // treme mais quando está quase a rebentar
+    if (++potFrames % 12 === 0) potRect = pt.getBoundingClientRect();   // de onde parte a explosão
     potRaf = r > 0 ? requestAnimationFrame(tick) : 0;
   };
   potRaf = requestAnimationFrame(tick);
