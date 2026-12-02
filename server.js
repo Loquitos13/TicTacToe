@@ -1054,8 +1054,41 @@ app.post('/api/quizzes', auth, bigJson, (req, res) => {
   const q = cleanQuiz(req.body);
   const i = db.quizzes.findIndex(x => x.id === q.id);
   if (i >= 0) db.quizzes[i] = q; else db.quizzes.push(q);
-  saveDb(); res.json(q);
+  saveDb();
+  const sync = i >= 0 ? syncSessionQuiz(q) : null;   // a sessão aberta deste questionário passa a ter as alterações
+  res.json(sync ? { ...q, sessionSync: sync } : q);
 });
+// O formador guardou o questionário da sessão que está aberta: a sessão passa a ter as alterações sem ninguém sair.
+// As já feitas guardam as respostas e os pontos; a que está a decorrer fica como estava até fechar; as novas entram
+// pela ordem do questionário (numa sessão baralhada, no fim); uma apagada só sai se ainda não tiver sido feita.
+function syncSessionQuiz(quiz) {
+  if (!session || session.quizId !== quiz.id) return null;
+  if (session.settings.mode === 'exam') return { skipped: 'exam' };
+  const old = session.questions, fresh = JSON.parse(JSON.stringify(quiz.questions));
+  const freshIds = new Set(fresh.map(q => q.id)), oldIdx = new Map(old.map((q, i) => [q.id, i]));
+  const used = i => i === session.qIndex || session.asked.includes(i) || Object.keys(session.answers[i] || {}).length > 0;
+  let order;
+  if (session.settings.shuffle) {
+    order = old.map((q, i) => ({ q: fresh.find(f => f.id === q.id) || q, oldIdx: i })).filter(o => freshIds.has(old[o.oldIdx].id) || used(o.oldIdx));
+    for (const f of fresh) if (!oldIdx.has(f.id)) order.push({ q: f, oldIdx: -1 });
+  } else {
+    order = fresh.map(f => ({ q: f, oldIdx: oldIdx.has(f.id) ? oldIdx.get(f.id) : -1 }));
+    old.forEach((q, i) => { if (!freshIds.has(q.id) && used(i)) order.push({ q, oldIdx: i }); });
+  }
+  // a que está a decorrer (os telemóveis já a mostram) fica como estava
+  if (['ready', 'question'].includes(session.phase)) order.forEach(o => { if (o.oldIdx === session.qIndex) o.q = old[o.oldIdx]; });
+  if (Q.typeOf(session.questions[session.qIndex] || {}) === 'potato') order.forEach(o => { if (o.oldIdx === session.qIndex) o.q = old[o.oldIdx]; });
+  const to = i => order.findIndex(o => o.oldIdx === i);
+  const pick = src => { const out = {}; order.forEach((o, k) => { if (o.oldIdx >= 0 && src && src[o.oldIdx]) out[k] = src[o.oldIdx]; }); return out; };
+  const answers = pick(session.answers), guesses = pick(session.guesses), hangs = pick(session.hangs);
+  session.asked = session.asked.map(to).filter(k => k >= 0);
+  if (session.qIndex >= 0) session.qIndex = to(session.qIndex);
+  if (session.potato) session.potato.qIndex = to(session.potato.qIndex);
+  session.questions = order.map(o => o.q); session.answers = answers; session.guesses = guesses; session.hangs = hangs;
+  session.quizTitle = quiz.title;
+  persistSession(); broadcast();
+  return { added: order.filter(o => o.oldIdx < 0).length, removed: old.length - order.filter(o => o.oldIdx >= 0).length, total: order.length };
+}
 // Lista de soluções em Word (todas as perguntas com a resposta correta destacada)
 const safe = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 app.get('/api/quizzes/:id/docx', auth, safe(async (req, res) => {

@@ -1489,7 +1489,11 @@ function renderEditor(el) {
     q.questions.filter(x => qType(x) === 'rank').forEach(x => { x.options = x.options.filter(o => o.trim()); });
     q.questions.filter(x => qType(x) === 'mc').forEach(x => { const map = []; const opts = []; x.options.forEach((o, k) => { if (o.trim()) { map[k] = opts.length; opts.push(o); } }); x.correct = x.correct.map(k => map[k]); x.options = opts; });
     let saved; try { saved = await api('POST', '/api/quizzes', q); } catch (e) { return toast('Não foi guardado: ' + e.message, 5000); }
-    await reloadCQ(); editing = null; toast('Guardado: ' + saved.title); renderQuizzes();
+    await reloadCQ(); editing = null; renderQuizzes();
+    const sy = saved.sessionSync;
+    if (sy && sy.skipped) toast('Guardado: ' + saved.title + '. A sessão aberta é de tempo total: as alterações só contam na próxima.', 7000);
+    else if (sy) toast(`Guardado: ${saved.title}. 🔄 A sessão aberta foi atualizada${sy.added ? ` (+${sy.added} atividade${sy.added > 1 ? 's' : ''})` : ''}: os formandos não precisam de voltar a entrar.`, 7000);
+    else toast('Guardado: ' + saved.title);
   };
   $$('.qedit').forEach((box, i) => {
     $('.qDel', box).onclick = () => { sync(); q.questions.splice(i, 1); renderQuizzes(); };
