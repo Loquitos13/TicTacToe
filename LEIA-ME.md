@@ -372,7 +372,10 @@ A editar a apresentação, o diapositivo mostra só uma pré-visualização (o t
 - **Terminar, no diapositivo:** carregue duas vezes (o PowerPoint não mostra caixas de confirmação).
 - **🔄 Recomeçar o quiz, no diapositivo de entrada:** se a sessão de um ensaio ficou a meio, este botão abre uma nova (dois cliques).
 - **Os formandos entram pelo nome**, sem precisares de escolher alunos.
-- **Voltar a um diapositivo de uma pergunta já feita** não a repete. Depois do pódio, só o diapositivo de entrada começa uma sessão nova.
+- **Voltar a um diapositivo de uma atividade já feita** mostra essa atividade (e não a seguinte), com a resposta certa; as respostas e os pontos ficam como estavam. Se a atividade tinha ficado **a meio** (avançaste de diapositivo com ela aberta), volta a abrir e quem ainda não respondeu pode responder (com tempo, fica parada até ▶ Começar). Para a fazer outra vez do zero, usa 🔁 Repetir.
+- **Depois do pódio, a sessão continua a ser a mesma:** voltar à entrada ou a uma pergunta não obriga ninguém a entrar outra vez. Só passadas 3 horas (outra aula) é que o diapositivo de entrada abre uma sessão nova; antes disso, para recomeçar, fecha a sessão no navegador (ou usa 🔄 Recomeçar o quiz, com os botões do formador).
+- **Ao escolher a pergunta de um diapositivo** (⚙ Mudar), cada pergunta da lista diz o tipo (escolha múltipla, votação, mito ou facto, forca, adivinha, batata quente…), e a pré-visualização também.
+- **Se um diapositivo ficar em «A ligar ao quiz…»** mais de 8 segundos, volta a tentar sozinho (não é preciso reiniciar o PowerPoint).
 - **Se uma pergunta não começar sozinha**, aparece no topo o botão **▶ Começar a pergunta N**.
 - **Se estiver aberto outro quiz com respostas**, o diapositivo pergunta antes de o terminar.
 - **O PowerPoint guarda o papel de cada diapositivo dentro do ficheiro .pptx.** Num computador ainda não autorizado, só pede a palavra-passe ao começar a apresentar.

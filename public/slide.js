@@ -92,7 +92,7 @@ function slidePreview() {
   const body = !c ? `<div class="sp-emoji">🎯</div><h1>Quiz ao vivo</h1><p>Escolhe o que este diapositivo mostra na apresentação:<br>a <b>entrada</b> (QR code), uma <b>pergunta</b> ou o <b>pódio final</b>.</p>`
     : c.role === 'join' ? `<div class="sp-tag">📱 Entrada no quiz</div><h1>${esc(c.quizTitle)}</h1>
         <div class="sp-qr">QR code</div><p>Na apresentação aparece aqui o <b>QR code</b> e quem já entrou. Põe este diapositivo no início.</p>`
-    : c.role === 'question' ? `<div class="sp-tag">❓ Pergunta ${c.qNum} de ${c.qTotal} · ${esc(c.quizTitle)}</div><h1>${esc(c.qText)}</h1>
+    : c.role === 'question' ? `<div class="sp-tag">❓ Pergunta ${c.qNum} de ${c.qTotal}${c.qKind ? ` · ${esc(c.qKind)}` : ''} · ${esc(c.quizTitle)}</div><h1>${esc(c.qText)}</h1>
         <p>Na apresentação, esta pergunta <b>começa sozinha</b> quando o diapositivo aparecer.</p>`
     : `<div class="sp-tag">🏆 Final · ${esc(c.quizTitle)}</div><h1>Pódio final</h1><p>Na apresentação mostra o pódio e termina o quiz.</p>`;
   const where = !c ? '' : c.slideId == null ? `<p class="sp-warn">⚠ Ainda não está ligado a este diapositivo: carrega em <b>⚙ Mudar → Guardar</b>.</p>`
@@ -123,7 +123,7 @@ async function slideConfigure() {
     <p class="muted">Dica: um diapositivo de entrada no início e um diapositivo por pergunta. O diapositivo de cada pergunta pode ter o teu conteúdo à volta (o quiz ocupa só a caixa).</p></form>`);
   const fillQ = () => {
     const q = qz.find(x => x.id === $('#spQuiz', pv).value);
-    $('#spQ', pv).innerHTML = q.questions.map((x, i) => `<option value="${x.id}" ${x.id === c.qid ? 'selected' : ''}>${i + 1}. ${esc(String(x.text).replace(/\[\[|\]\]/g, '').slice(0, 80))}</option>`).join('');
+    $('#spQ', pv).innerHTML = q.questions.map((x, i) => `<option value="${x.id}" ${x.id === c.qid ? 'selected' : ''}>${i + 1}. ${esc(slideKind(x))} · ${esc(String(x.text).replace(/\[\[|\]\]/g, '').slice(0, 70))}</option>`).join('');
   };
   const syncRole = () => { $('#spQL', pv).hidden = $('[name=spRole]:checked', pv).value !== 'question'; };
   $('#spQuiz', pv).onchange = fillQ; $$('[name=spRole]', pv).forEach(r => r.onchange = syncRole); fillQ(); syncRole();
@@ -134,13 +134,15 @@ async function slideConfigure() {
     const k = q.questions.findIndex(x => x.id === $('#spQ', pv).value);
     try { localStorage.setItem('aq_slideview', $('#spCtl', pv).checked ? 'ctl' : 'proj'); } catch {}
     const cfg = { quizId: q.id, quizTitle: q.title, role, mode: $('#spMode', pv).value, qTotal: q.questions.length };
-    if (role === 'question') Object.assign(cfg, { qid: q.questions[k].id, qNum: k + 1, qText: String(q.questions[k].text).replace(/\[\[|\]\]/g, '') });
+    if (role === 'question') Object.assign(cfg, { qid: q.questions[k].id, qNum: k + 1, qKind: slideKind(q.questions[k]), qText: String(q.questions[k].text).replace(/\[\[|\]\]/g, '') });
     slideGetSel().then(sel => { if (sel) { cfg.slideId = sel.id; cfg.slideIdx = sel.index; } slideStore.set(cfg, () => { slideCfg = window.slideCfg = cfg; slidePreview(); }); });
   };
 }
 
+// nome do tipo de atividade (para saber o que é cada pergunta ao escolher)
+const slideKind = x => x.poll ? '📊 Votação' : x.type === 'mc' && /^Mito ou facto/i.test(x.text || '') ? '🤔 Mito ou facto' : (typeof QTYPE_LABEL !== 'undefined' && QTYPE_LABEL[qType(x)]) || 'Pergunta';
 // ---------- a apresentar ----------
-let slideT = null, slideMine = null, slideKnown = false, slideFired = false, slideAsleep = false, slideSleepT = null, slideAudible = null, slideQuiet = null;
+let slideT = null, slideMine = null, slideKnown = false, slideFired = false, slideAsleep = false, slideSleepT = null, slideAudible = null, slideQuiet = null, slideWaitSince = 0;
 const slideT0 = Date.now();
 const slideTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(undefined), ms))]);
 function slideOnSocket(sock) {
@@ -193,6 +195,14 @@ function slideOnSocket(sock) {
       const scrOn = slideWithControls() || !(S && S.settings && S.settings.screenSound === false);   // 📺 Som no ecrã (no separador do formador)
     const audible = (now === true || (now === null && slideCfg.role === 'join')) && slideSoundLeader() && scrOn;
       if (audible !== slideAudible) { slideAudible = audible; Sound.setForcedOff(!audible); }
+      // à vista mas preso em «A ligar ao quiz…» há mais de 8 s: volta a pedir o estado e, se preciso, volta a ligar
+      const waiting = document.body.classList.contains('slide-wait') && slideMine !== false && !slideQuiet;
+      if (!waiting) slideWaitSince = 0;
+      else if (!slideWaitSince) slideWaitSince = Date.now();
+      else if (Date.now() - slideWaitSince > 8000) {
+        slideWaitSince = Date.now();
+        if (sock.connected) sock.emit('host:quiet', false); else { try { sock.disconnect(); } catch {} sock.connect(); }
+      }
       // arranca uma vez por "visita" ao diapositivo, e só depois de 2 s: dá tempo a todas as cópias carregadas de se
       // anunciarem, para se apanhar diapositivos repetidos antes de alguém arrancar
       if (!slideFired && sock.connected && Date.now() - slideT0 > 2000 && auto()) { slideFired = true; fire(); }

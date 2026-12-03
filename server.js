@@ -146,6 +146,7 @@ function persistSession() {
     answers: session.answers,
     asked: session.asked,
     reps: session.reps || null,
+    interrupted: session.interrupted || null,
   };
   fs.writeFileSync(resultFile(session.id) + '.tmp', JSON.stringify(out, null, 2));
   fs.renameSync(resultFile(session.id) + '.tmp', resultFile(session.id));
@@ -806,6 +807,7 @@ function resetQuestion(i) {
   if (session.guesses) delete session.guesses[i];
   if (session.hangs) delete session.hangs[i];
   if (session.potato && session.potato.qIndex === i) { clearTimeout(potatoTimer); session.potato = null; }
+  if (session.interrupted) delete session.interrupted[i];
   session.asked = session.asked.filter(k => k !== i);
 }
 // ir para qualquer atividade do questionário (redo = repetir, anulando os pontos dessa atividade)
@@ -818,6 +820,34 @@ function gotoQuestion(k, redo) {
   if (redo || session.asked.includes(k)) resetQuestion(k);
   startQuestion(k);
   return { ok: true };
+}
+// Mudou-se de diapositivo com uma atividade aberta: fica "a meio" (ao voltar ao diapositivo dela, reabre e quem ainda
+// não respondeu pode responder). A que estava só no "prepara-te" volta a contar como não feita.
+function leaveCurrent() {
+  if (session.phase === 'ready') { session.asked = session.asked.filter(i => i !== session.qIndex); clearTimeout(timer); timer = null; return; }
+  if (session.phase !== 'question') return;
+  if (Q.typeOf(currentQ()) === 'potato') return closeQuestion();   // a batata acaba (não se retoma a meio)
+  (session.interrupted ||= {})[session.qIndex] = true;
+  clearTimeout(timer); timer = null; session.qPausedLeft = null; session.qNotStarted = false; session.deadline = null;
+  session.phase = 'closed';
+}
+// Voltar ao diapositivo de uma atividade já feita: a sessão passa para essa atividade. Feita até ao fim: mostra a
+// resposta certa (respostas e pontos ficam como estavam). A meio: reabre (com tempo, fica parada até ▶ Começar).
+function showAskedQuestion(k) {
+  leaveCurrent();
+  clearTimeout(timer); timer = null; clearTimeout(autoTimer); session.autoAt = null;
+  if (session.phase === 'end') session.endedAt = null;
+  session.qIndex = k; session.qPausedLeft = null; session.qNotStarted = false; session.deadline = null;
+  const q = currentQ(), half = !!(session.interrupted && session.interrupted[k]);
+  if (session.interrupted) delete session.interrupted[k];
+  if (half && Q.typeOf(q) !== 'potato') {
+    session.phase = 'question'; session.questionStartedAt = Date.now();
+    if (timedMode()) { session.qPausedLeft = q.time * 1000; session.qPausedAt = Date.now(); session.qNotStarted = true; }
+  } else {
+    finalizeGuesses(k);
+    session.phase = 'reveal';
+  }
+  persistSession(); scheduleAuto(); broadcast();
 }
 function startQuestion(i) {
   session.qIndex = i; session.qPausedLeft = null; session.qNotStarted = false;
@@ -1090,11 +1120,11 @@ function syncSessionQuiz(quiz) {
   if (Q.typeOf(session.questions[session.qIndex] || {}) === 'potato') order.forEach(o => { if (o.oldIdx === session.qIndex) o.q = old[o.oldIdx]; });
   const to = i => order.findIndex(o => o.oldIdx === i);
   const pick = src => { const out = {}; order.forEach((o, k) => { if (o.oldIdx >= 0 && src && src[o.oldIdx]) out[k] = src[o.oldIdx]; }); return out; };
-  const answers = pick(session.answers), guesses = pick(session.guesses), hangs = pick(session.hangs);
+  const answers = pick(session.answers), guesses = pick(session.guesses), hangs = pick(session.hangs), interrupted = pick(session.interrupted);
   session.asked = session.asked.map(to).filter(k => k >= 0);
   if (session.qIndex >= 0) session.qIndex = to(session.qIndex);
   if (session.potato) session.potato.qIndex = to(session.potato.qIndex);
-  session.questions = order.map(o => o.q); session.answers = answers; session.guesses = guesses; session.hangs = hangs;
+  session.questions = order.map(o => o.q); session.answers = answers; session.guesses = guesses; session.hangs = hangs; session.interrupted = interrupted;
   session.quizTitle = quiz.title;
   persistSession(); broadcast();
   return { added: order.filter(o => o.oldIdx < 0).length, removed: old.length - order.filter(o => o.oldIdx >= 0).length, total: order.length };
@@ -1381,23 +1411,26 @@ io.on('connection', socket => {
       // outra sessão a decorrer (com respostas): não se estraga sem o formador confirmar
       const other = session && session.quizId !== quizId && session.phase !== 'end' && session.phase !== 'lobby';
       if (other && !force) return cb({ conflict: session.quizTitle });
-      // quiz deste diapositivo já terminou: voltar atrás numa pergunta ou no pódio não abre outra sessão (só a entrada recomeça)
-      if (session && session.quizId === quizId && session.phase === 'end' && role !== 'join') return cb({ ok: true });
+      const same = !!(session && session.quizId === quizId);
+      if (same && session.phase === 'end' && role === 'final') return cb({ ok: true });
+      // A sessão deste questionário chegou ao fim há pouco: continua a ser a mesma (voltar atrás num diapositivo, ou à
+      // entrada, não obriga os formandos a entrar outra vez). Passadas 3 h (outra aula), a entrada abre uma sessão nova.
+      const stale = same && session.phase === 'end' && now - (session.endedAt || 0) > 3 * 3600e3;
       // "Recomeçar o quiz" no diapositivo de entrada: a sessão de um ensaio anterior fica guardada e abre-se outra
-      const again = role === 'join' && restart && session && session.quizId === quizId && session.phase !== 'lobby';
-      if (again) { session.endedAt = session.endedAt || Date.now(); persistSession(); }
-      if (!session || session.quizId !== quizId || session.phase === 'end' || other || again) {
+      const again = role === 'join' && restart && same && session.phase !== 'lobby';
+      if (again) { session.endedAt = session.endedAt || now; persistSession(); }
+      if (!session || !same || other || again || (stale && role === 'join')) {
         if (role === 'final') return cb({ ok: true });
         doStart({ quizId, studentIds: [], settings: { mode: mode === 'timed' ? 'timed' : 'manual', openJoin: true, rankEach: true, finalPodium: true, showPoll: true, speedPoints: true, revealMode: 'each' } });
       }
       if (role === 'question') {
         const k = session.questions.findIndex(q => q.id === qid);
         if (k < 0) return cb({ error: 'Esta pergunta já não existe no questionário.' });
-        // voltar a um diapositivo de uma pergunta já feita não a repete
-        if (k === session.qIndex || session.asked.includes(k) || session.phase === 'exam') return cb({ ok: true });
+        if (session.phase === 'exam' || (k === session.qIndex && session.phase !== 'end')) return cb({ ok: true });
         lastSlide = { key, t: now };
-        if (session.phase === 'question') closeQuestion();
-        startQuestion(k);
+        // diapositivo de uma atividade já feita: mostra ESSA atividade (e não a seguinte); se tinha ficado a meio, reabre
+        if (session.asked.includes(k)) showAskedQuestion(k);
+        else { leaveCurrent(); startQuestion(k); }
       }
       if (role === 'final' && session.phase !== 'end') {
         lastSlide = { key, t: now };
