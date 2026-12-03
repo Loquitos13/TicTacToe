@@ -5,7 +5,9 @@
 //   final    → pódio final
 // A editar a apresentação só se vê uma pré-visualização (não mexe no quiz nem pede palavra-passe).
 // A apresentar, o computador tem de estar autorizado (uma vez, fica 180 dias).
+// A mesma página passa da edição para a apresentação e volta sem recarregar (o PowerPoint avisa quando muda).
 let slideCfg = null, slideView = 'read', officeOk = false, slideBooted = false;
+let slideLive = false, slideStarted = false, slideLiveAt = 0, slideLoginFor = '';
 // diapositivos na apresentação: vista de projeção (sem botões; controla-se no separador do formador) ou com botões
 const slideWithControls = () => { try { return localStorage.getItem('aq_slideview') === 'ctl'; } catch { return false; } };
 const slideQ = new URLSearchParams(location.search);
@@ -21,12 +23,20 @@ const slideStore = {
     done();
   },
 };
-// 'edit' (a editar a apresentação) ou 'read' (a apresentar)
-const slideGetView = () => new Promise(res => {
+// 'edit' (a editar a apresentação) ou 'read' (a apresentar). O PowerPoint às vezes demora: cada pedido tem limite de
+// 2,5 s e tenta-se duas vezes. Sem resposta fica a pré-visualização, que nunca começa perguntas por engano; quando a
+// apresentação começa, o PowerPoint avisa e o diapositivo passa para o quiz.
+const slideAskView = () => new Promise(res => {
   if (slideQ.get('view')) return res(slideQ.get('view'));
   if (!officeOk) return res('read');
-  try { Office.context.document.getActiveViewAsync(r => res(r.status === 'succeeded' ? r.value : 'read')); } catch { res('read'); }
+  let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+  setTimeout(() => fin(null), 2500);
+  try { Office.context.document.getActiveViewAsync(r => fin(r.status === 'succeeded' ? r.value : null)); } catch { fin(null); }
 });
+async function slideGetView() {
+  for (let i = 0; i < 2; i++) { const v = await slideAskView(); if (v === 'edit' || v === 'read') return v; }
+  return 'edit';
+}
 
 // diapositivo que o PowerPoint tem selecionado (a editar) ou à vista (a apresentar): { id, index }; null se não souber
 const slideGetSel = () => new Promise(res => {
@@ -45,42 +55,72 @@ async function slideBoot() {
   if (slideBooted) return; slideBooted = true;
   slideCfg = window.slideCfg = slideStore.get();
   slideView = await slideGetView();
-  document.body.classList.remove('booting');   // já se sabe o que mostrar: pré-visualização, quiz ou (só se faltar) a autorização
-  // a editar só se mostra a pré-visualização. O id do diapositivo só muda no "Guardar": o PowerPoint carrega os
-  // diapositivos todos ao mesmo tempo e só quando o formador carrega em Guardar se sabe ao certo qual é este.
-  if (slideView === 'edit') {
-    // Ao começar a apresentação, o PowerPoint abre outra cópia de cada diapositivo na janela da apresentação. Esta cópia
-    // (a da janela de edição, que fica por trás) NÃO liga ao quiz: antes recarregava como se estivesse a apresentar,
-    // gastava ligações e pedidos a cada entrada na apresentação e podia arrancar a pergunta do diapositivo que estava
-    // selecionado a editar. Só se for mesmo ela a aparecer na apresentação (fica maior) é que passa a apresentar.
-    if (officeOk) try { Office.context.document.addHandlerAsync(Office.EventType.ActiveViewChanged, slideViewChanged); } catch {}
-    return slidePreview();
+  document.body.classList.remove('booting', 'slow');   // já se sabe o que mostrar: pré-visualização, quiz ou (só se faltar) a autorização
+  // O PowerPoint avisa quando se entra e sai da apresentação: a mesma página passa de uma para a outra, sem recarregar.
+  // Antes, cada diapositivo pedia «Mostrar o quiz aqui» (ou recarregava); recarregar todos os diapositivos ao entrar e
+  // sair deixava o PowerPoint lento e podia arrancar um diapositivo sem saber o seu papel («Abrir sala», botões).
+  if (officeOk) try { Office.context.document.addHandlerAsync(Office.EventType.ActiveViewChanged, slideViewChanged); } catch {}
+  slideApplyView();
+}
+function slideViewChanged(ev) {
+  const v = ev && ev.activeView;
+  (v === 'edit' || v === 'read' ? Promise.resolve(v) : slideGetView()).then(v => { slideView = v; slideApplyView(); });
+}
+function slideApplyView() { if (slideView === 'edit') slideToEdit(); else slideToLive(); }
+// a editar: só a pré-visualização. Se estava a apresentar, desliga-se do quiz (sem sons nem pedidos ao PowerPoint).
+function slideToEdit() {
+  if (slideLive) {
+    slideLive = false;
+    if (window.slidePause) window.slidePause();
+    try { Sound.stopMusic(0.2); } catch {}
+    Sound.setForcedOff(true);
+    $$('.dlg, #slideGo').forEach(d => d.remove());
   }
-  // a apresentar: ao voltar a editar, recomeça como pré-visualização
-  if (officeOk) try { Office.context.document.addHandlerAsync(Office.EventType.ActiveViewChanged, () => location.reload()); } catch {}
-  // vista de projeção: só o palco (sem botões nem soluções antes da hora); o formador controla no seu separador
-  if (!slideWithControls()) { document.body.classList.add('proj'); seeAnswers = false; }
-  if (!PW) return slideLogin('Para apresentar o quiz, autoriza este computador. Só é preciso uma vez.');
-  start();
-}
-let slidePassT = null;
-async function slideViewChanged(ev) {
-  const v = (ev && ev.activeView) || await slideGetView();
-  clearTimeout(slidePassT);
-  if (v !== 'read') return slidePreview();
+  slideLoginFor = '';
+  document.body.classList.remove('proj', 'slide-wait', 'offline');
   slidePreview();
-  const pv = $('#slidePrev');
-  if (pv) pv.insertAdjacentHTML('beforeend', `<p class="sp-where">▶ A apresentação está aberta na janela da apresentação. <button class="btn small" id="spLive">Mostrar o quiz aqui</button></p>`);
-  const b = $('#spLive'); if (b) b.onclick = () => location.reload();
-  const w0 = innerWidth, h0 = innerHeight;
-  slidePassT = setTimeout(() => { if (innerWidth > w0 * 1.25 || innerHeight > h0 * 1.25) location.reload(); }, 1500);
 }
-function slideAfterLogin() { $('#login').classList.add('hidden'); if (slideView === 'edit') return slideConfigure(); start(); }
+// a apresentar: o quiz deste diapositivo, logo (sem botão para carregar). Vista de projeção: só o palco, sem botões nem
+// soluções antes da hora (o formador controla no seu separador), a não ser que tenha pedido os botões nos diapositivos.
+function slideToLive() {
+  const pv = $('#slidePrev'); if (pv) pv.remove();
+  const proj = !slideWithControls();
+  document.body.classList.toggle('proj', proj);
+  try { seeAnswers = !proj && localStorage.getItem('aq_see_answers') === '1'; } catch { seeAnswers = false; }
+  // diapositivo sem atividade escolhida: diz o que fazer (nunca o formulário de abrir a sala)
+  if (!slideCfg) return slidePane(`<div class="sp"><div class="sp-emoji">🎯</div><h1>Quiz ao vivo</h1><p>Este diapositivo ainda não tem atividade escolhida.</p>
+    <p class="sp-where">Para escolher: sai da apresentação e, neste diapositivo, carrega em <b>⚙ Escolher</b>.</p></div>`);
+  if (!PW) { slideLoginFor = 'live'; return slideLogin('Para apresentar o quiz, autoriza este computador. Só é preciso uma vez.'); }
+  $('#login').classList.add('hidden'); $('#main').classList.remove('hidden');
+  if (slideLive) return;
+  slideLive = true; slideLiveAt = Date.now();
+  if (!slideStarted) {
+    slideStarted = true;
+    return start().catch(() => {   // sem ligação ao quiz: tenta outra vez daqui a pouco
+      slideStarted = false; slideLive = false; document.body.classList.add('slide-wait');
+      setTimeout(() => { if (slideView !== 'edit') slideToLive(); }, 4000);
+    });
+  }
+  document.body.classList.add('slide-wait');   // até chegar o estado fresco, não mostra o ecrã de antes
+  if (window.slideResume) window.slideResume();
+}
+// depois de autorizar o computador, segue para onde ia: escolher a atividade (a editar) ou o quiz (a apresentar)
+function slideAfterLogin() {
+  $('#login').classList.add('hidden');
+  const why = slideLoginFor; slideLoginFor = '';
+  if (slideView === 'edit') return why === 'cfg' ? slideConfigure() : slidePreview();
+  slideToLive();
+}
 function slideLogin(msg) {
   $('#main').classList.add('hidden'); const pv = $('#slidePrev'); if (pv) pv.remove();
   $('#login').classList.remove('hidden');
   let m = $('#loginMsg'); if (!m) { m = document.createElement('p'); m.id = 'loginMsg'; m.className = 'muted'; $('#loginForm').before(m); }
-  m.textContent = msg; $('#pw').focus();
+  m.textContent = msg;
+  // a editar, pode-se desistir e voltar à pré-visualização
+  let b = $('#loginBack');
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'loginBack'; b.className = 'btn ghost small'; b.textContent = '← Voltar'; b.style.marginTop = '10px'; b.onclick = () => { slideLoginFor = ''; slidePreview(); }; $('#loginForm').after(b); }
+  b.hidden = slideView !== 'edit';
+  $('#pw').focus();
 }
 
 // ---------- a editar: pré-visualização e configuração ----------
@@ -101,7 +141,7 @@ function slidePreview() {
     : `<p class="sp-where">📍 Ligado ao diapositivo ${c.slideIdx || '?'}${c.slideIdx ? '' : ''} — se não for este, carrega em ⚙ Mudar → Guardar</p>`;
   const view = !c ? '' : slideWithControls() ? `<p class="sp-where">🎮 Na apresentação aparecem os botões do formador.</p>` : `<p class="sp-where">📺 Na apresentação mostra a vista de projeção (sem botões): controlas no separador do formador, no navegador.</p>`;
   const pv = slidePane(`<div class="sp">${body}${where}${view}<button class="btn ${c ? 'ghost small' : 'primary'}" id="spCfg">⚙ ${c ? 'Mudar' : 'Escolher'}</button></div>`);
-  $('#spCfg', pv).onclick = () => PW ? slideConfigure() : slideLogin('Autoriza este computador para escolheres o quiz. Só é preciso uma vez.');
+  $('#spCfg', pv).onclick = () => { if (PW) return slideConfigure(); slideLoginFor = 'cfg'; slideLogin('Autoriza este computador para escolheres o quiz. Só é preciso uma vez.'); };
 }
 async function slideConfigure() {
   let qz, cs;
@@ -145,10 +185,8 @@ async function slideConfigure() {
 const slideKind = x => x.poll ? '📊 Votação' : x.type === 'mc' && /^Mito ou facto/i.test(x.text || '') ? '🤔 Mito ou facto' : (typeof QTYPE_LABEL !== 'undefined' && QTYPE_LABEL[qType(x)]) || 'Pergunta';
 // ---------- a apresentar ----------
 let slideT = null, slideMine = null, slideKnown = false, slideFired = false, slideAsleep = false, slideSleepT = null, slideAudible = null, slideQuiet = null, slideWaitSince = 0;
-const slideT0 = Date.now();
 const slideTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(undefined), ms))]);
 function slideOnSocket(sock) {
-  if (!slideCfg) { sock.connect(); return; }
   // A apresentação pode ter dezenas de diapositivos com o suplemento, todos carregados ao mesmo tempo. Só liga ao quiz
   // o diapositivo que está à vista e o seguinte (já ligado mas calado, para arrancar logo quando lá se chegar).
   // Fora de vista fica calado (não recebe o estado a cada resposta dos formandos) e ao fim de 2 min desliga.
@@ -175,13 +213,20 @@ function slideOnSocket(sock) {
       else if (r && r.ignored) setTimeout(() => { if (slideMine === true) slideFired = false; }, 3000);   // outro diapositivo pediu há instantes: tenta outra vez
     }), 400);
   };
-  window.slideFire = force => { wake(); quiet(false); fire(force, true); };
+  window.slideFire = force => { if (!slideLive) return; wake(); quiet(false); fire(force, true); };
+  // voltou-se a editar: desliga-se do quiz (ao voltar à apresentação, liga outra vez só se estiver à vista)
+  window.slidePause = () => {
+    clearTimeout(slideT); clearTimeout(slideSleepT); slideSleepT = null;
+    slideFired = false; slideQuiet = null; slideWaitSince = 0; slideAudible = null;
+    if (sock.connected || sock.active) { slideAsleep = true; sock.disconnect(); }
+  };
+  window.slideResume = () => { slideFired = false; slideQuiet = null; slideWaitSince = 0; slideAudible = null; check().catch(() => {}); };
   document.addEventListener('visibilitychange', () => { slideFired = false; });
   // este diapositivo está à vista? (de 0,7 em 0,7 s quando está ou pode estar; de 1 em 1 s quando não está).
   // Um pedido de cada vez ao PowerPoint, com limite de 3 s: muitos pedidos acumulados deixavam o PowerPoint lento.
   let busy = false;
   const check = async () => {
-    if (busy) return; busy = true;
+    if (busy || !slideLive) return; busy = true;   // a editar não pergunta nada ao PowerPoint
     try {
       slideBeat();
       const sel = await slideTimeout(slideGetSel(), 3000);
@@ -205,13 +250,16 @@ function slideOnSocket(sock) {
         slideWaitSince = Date.now();
         if (sock.connected) sock.emit('host:quiet', false); else { try { sock.disconnect(); } catch {} sock.connect(); }
       }
-      // arranca uma vez por "visita" ao diapositivo, e só depois de 2 s: dá tempo a todas as cópias carregadas de se
-      // anunciarem, para se apanhar diapositivos repetidos antes de alguém arrancar
-      if (!slideFired && sock.connected && Date.now() - slideT0 > 2000 && auto()) { slideFired = true; fire(); }
+      // arranca uma vez por "visita" ao diapositivo, e só 2 s depois de a apresentação começar: dá tempo a todas as
+      // cópias carregadas de se anunciarem, para se apanhar diapositivos repetidos antes de alguém arrancar
+      if (!slideFired && sock.connected && Date.now() - slideLiveAt > 2000 && auto()) { slideFired = true; fire(); }
     } finally { busy = false; }
   };
-  sock.on('connect', () => { slideAsleep = false; slideFired = false; if (slideQuiet) sock.emit('host:quiet', true); check().catch(() => {}); });
-  const loop = async () => { try { await check(); } catch {} setTimeout(loop, slideMine === false ? 1000 : 700); };
+  sock.on('connect', () => {
+    if (!slideLive) { slideAsleep = true; sock.disconnect(); return; }   // entretanto voltou-se a editar
+    slideAsleep = false; slideFired = false; if (slideQuiet) sock.emit('host:quiet', true); check().catch(() => {});
+  });
+  const loop = async () => { try { await check(); } catch {} setTimeout(loop, !slideLive ? 1500 : slideMine === false ? 1000 : 700); };
   loop();
   if (officeOk) try { Office.context.document.addHandlerAsync(Office.EventType.DocumentSelectionChanged, () => check().catch(() => {})); } catch {}
   sock.on('state', () => { if (!slideQuiet) document.body.classList.remove('slide-wait'); setTimeout(slideCheck, 50); });
@@ -279,7 +327,7 @@ function slideTweak() {
 // a pergunta deste diapositivo não começou sozinha (ex.: o PowerPoint não avisou): botão para a começar
 function slideCheck() {
   let b = $('#slideGo');
-  const c = slideCfg, need = slideMine !== false && c && c.role === 'question' && (!S || S.phase !== 'end' && S.phase !== 'exam'
+  const c = slideCfg, need = slideLive && slideMine !== false && c && c.role === 'question' && (!S || S.phase !== 'end' && S.phase !== 'exam'
     && !(S.question && S.question.id === c.qid) && !(S.askedIds || []).includes(c.qid));
   if (!need) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement('button'); b.id = 'slideGo'; b.className = 'btn primary'; document.body.appendChild(b); b.onclick = () => window.slideFire && window.slideFire(); }
@@ -295,8 +343,12 @@ function slideConflict(title) {
   $('#cfNo', d).onclick = () => d.remove();
 }
 
-// arranque: espera pelo Office (se estiver dentro do PowerPoint)
+// arranque: espera pelo Office (dentro do PowerPoint é ele que diz o papel do diapositivo e se se está a apresentar;
+// sem ele o diapositivo não sabe o que mostrar, por isso não se arranca sem ele)
 if (window.Office && Office.onReady) {
-  Office.onReady(info => { officeOk = !!(info && info.host); slideBoot(); });
-  setTimeout(() => { if (!slideBooted) slideBoot(); }, 8000);   // o Office não respondeu: arranca na mesma
+  Office.onReady(info => {
+    officeOk = !!(info && info.host) || !!(Office.context && Office.context.document && typeof Office.context.document.getActiveViewAsync === 'function');
+    slideBoot();
+  });
+  setTimeout(() => { if (!slideBooted) document.body.classList.add('slow'); }, 10000);   // está a demorar: avisa
 } else slideBoot();

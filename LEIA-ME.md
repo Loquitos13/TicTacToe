@@ -349,11 +349,13 @@ Com o endereço fixo, o quiz pode ficar **dentro de um diapositivo**, como o Sli
 **Preparar a apresentação:**
 1. **Inserir → Suplementos → Os meus suplementos → Quiz ao vivo**, num diapositivo.
 2. Carrega em **⚙ Escolher**: o questionário, o papel e, se for uma pergunta, qual.
-   - Da primeira vez pede a palavra-passe para **autorizar este computador**. Fica autorizado 180 dias e os outros diapositivos já não pedem.
+   - Da primeira vez pede a palavra-passe para **autorizar este computador**. Fica autorizado 180 dias e os outros diapositivos já não pedem. Depois da palavra-passe segue logo para a escolha do questionário e da pergunta (dentro do PowerPoint nunca aparece o «Abrir sala»).
    - Na entrada escolhes também se as perguntas avançam à mão ou por tempo.
 3. Repete para cada pergunta. O quiz ocupa só a caixa, por isso podes pôr o teu conteúdo à volta.
 
 A editar a apresentação, o diapositivo mostra só uma pré-visualização (o texto da pergunta). Não abre nada nem pede palavra-passe.
+
+**Ao começar a apresentação, cada diapositivo passa sozinho para o quiz**: não há nenhum botão para carregar em cada diapositivo e nada recarrega. Ao voltar a editar, volta à pré-visualização e desliga-se do quiz (a sessão continua aberta, e os formandos não têm de entrar outra vez). Um diapositivo com o suplemento mas sem atividade escolhida diz, na apresentação, como a escolher.
 
 **📺 Vista de projeção nos diapositivos (por omissão):** durante a apresentação, os diapositivos mostram só o palco: QR code, perguntas, resultados e pódio. Não há botões, a solução não aparece antes da hora e não se veem as palavras recusadas da batata quente.
 - **Controlas tudo no separador do formador, no navegador:** avançar, ▶ Começar, ⏸ Pausar, equipas, atividades.
@@ -376,11 +378,11 @@ A editar a apresentação, o diapositivo mostra só uma pré-visualização (o t
 - **Depois do pódio, a sessão continua a ser a mesma:** voltar à entrada ou a uma pergunta não obriga ninguém a entrar outra vez. Só passadas 3 horas (outra aula) é que o diapositivo de entrada abre uma sessão nova; antes disso, para recomeçar, fecha a sessão no navegador (ou usa 🔄 Recomeçar o quiz, com os botões do formador).
 - **Ao escolher a pergunta de um diapositivo** (⚙ Mudar), cada pergunta da lista diz o tipo (escolha múltipla, votação, mito ou facto, forca, adivinha, batata quente…), e a pré-visualização também.
 - **Se um diapositivo ficar em «A ligar ao quiz…»** mais de 8 segundos, volta a tentar sozinho (não é preciso reiniciar o PowerPoint).
-- **Ao abrir (a editar ou a apresentar) aparece «A preparar o quiz…»** enquanto o PowerPoint carrega o Office (1 a 3 segundos). A palavra-passe só é pedida num computador ainda não autorizado, uma vez (fica 180 dias). O PowerPoint usa um navegador próprio, por isso a sessão iniciada no Chrome/Edge não passa para ele.
+- **Ao abrir (a editar ou a apresentar) aparece «A preparar o quiz…»** enquanto o PowerPoint carrega o Office (1 a 3 segundos). Se passar de 10 segundos, aparece um aviso (o diapositivo espera pelo PowerPoint, porque sem ele não sabe o que mostrar). A palavra-passe só é pedida num computador ainda não autorizado, uma vez (fica 180 dias). O PowerPoint usa um navegador próprio, por isso a sessão iniciada no Chrome/Edge não passa para ele. Depois da palavra-passe, a apresentar, aparece logo o QR code ou a pergunta desse diapositivo.
 - **Se uma pergunta não começar sozinha**, aparece no topo o botão **▶ Começar a pergunta N**.
 - **Se estiver aberto outro quiz com respostas**, o diapositivo pergunta antes de o terminar.
 - **O PowerPoint guarda o papel de cada diapositivo dentro do ficheiro .pptx.** Num computador ainda não autorizado, só pede a palavra-passe ao começar a apresentar.
-- **Entrar e sair da apresentação muitas vezes (para editar) já não bloqueia.** Só ficam ligados ao quiz o diapositivo à vista e o seguinte (este calado, para arrancar logo); os outros não recebem nada e, ao fim de 2 minutos fora de vista, desligam. As cópias que ficam na janela de edição durante a apresentação não se ligam nem arrancam perguntas (antes podiam arrancar a pergunta do diapositivo que estava selecionado a editar). Cada diapositivo arranca com um só pedido ao quiz, e o computador autorizado não conta para os limites de pedidos e de ligações da turma. Se o mesmo diapositivo aparecer em duas janelas (modo de orador), só uma toca os sons.
+- **Entrar e sair da apresentação muitas vezes (para editar) já não bloqueia.** Só ficam ligados ao quiz o diapositivo à vista e o seguinte (este calado, para arrancar logo); os outros não recebem nada e, ao fim de 2 minutos fora de vista, desligam. Ao entrar e sair da apresentação nenhum diapositivo recarrega: passa da pré-visualização para o quiz e volta (a editar não está ligado nem pergunta nada ao PowerPoint). Cada diapositivo arranca com um só pedido ao quiz, e o computador autorizado não conta para os limites de pedidos e de ligações da turma. Se o mesmo diapositivo aparecer em duas janelas (modo de orador), só uma toca os sons.
 - **Se mesmo assim um diapositivo ficar preso**, carrega em **📋 Atividades** e escolhe a atividade, ou usa o painel no navegador.
 
 ## Som

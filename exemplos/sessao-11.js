@@ -32,7 +32,7 @@ const questions = [
     ['Copiar e colar o logótipo 20 vezes', 'Pô-lo uma vez no editor de temas (Slide › Editar tema)', 'Pô-lo só no primeiro diapositivo', 'Pedir à IA que o desenhe'], 1,
     'No editor de temas (Slide › Editar tema): põe-se uma vez e aparece em todos os diapositivos.'),
   // jogo antes da Atividade 1 · opção A: palavras cruzadas por equipas (cerca de 8 min)
-  { type: 'cross', text: 'Palavras cruzadas por equipas: à vez, cada equipa escolhe uma pista e responde no chat em 20 s (errada: a outra pode roubar o ponto)', time: 480,
+  { type: 'cross', text: 'Palavras cruzadas por equipas: preencham a grelha no telemóvel (cada palavra certa dá pontos)', time: 480,
     entries: [
       ['TÍTULO', 'Deve dizer a ideia do diapositivo, e não só o tema'],
       ['IDEIA', 'Lendo só os títulos, percebe-se a … da apresentação'],

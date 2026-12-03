@@ -16,7 +16,6 @@ if (PROJ) {
   const hint = document.createElement('div'); hint.id = 'projHint'; hint.textContent = '🖱 Duplo clique aqui: ecrã inteiro e som'; document.body.appendChild(hint);
   document.addEventListener('pointerdown', () => { Sound.init(); if (hint.parentNode) hint.parentNode.removeChild(hint); }, { once: true });
 }
-let slideSetup = false;   // no diapositivo, o formulário de abrir a sala só aparece se o formador pedir
 // encolhe o palco (1280 de largura) para caber inteiro no diapositivo, centrado
 function fitSlide() {
   const m = $('#main'); if (!SLIDE || !m || m.classList.contains('hidden')) return;
@@ -64,7 +63,7 @@ async function start() {
   $('#login').classList.add('hidden'); $('#main').classList.remove('hidden');
   muteButton();
   // no PowerPoint cada diapositivo é uma página: só se pede o endereço do QR code (guardado 5 min, para não o pedirem
-  // todas ao mesmo tempo); as listas de alunos e questionários só vêm se o formador abrir a sala no diapositivo
+  // todas ao mesmo tempo); as listas de alunos e questionários não fazem falta (a sala abre-se pelo diapositivo)
   if (!SLIDE) [students, quizzes, courses] = await Promise.all([api('GET', '/api/students'), api('GET', '/api/quizzes'), api('GET', '/api/courses')]);
   const info = SLIDE ? await slideJoinInfo() : await api('GET', '/api/joininfo');
   // o túnel da Cloudflare (npm run online) ganha sempre; um endereço trycloudflare antigo guardado já não serve
@@ -179,7 +178,7 @@ function runAutoInfo() {
 
 function renderGame(full) {
   const el = $('#tab-game');
-  if (!S) return full ? (PROJ ? renderProjIdle(el) : SLIDE && !slideSetup ? renderSlideIdle(el) : renderSetup(el)) : undefined;
+  if (!S) return full ? (PROJ ? renderProjIdle(el) : SLIDE ? renderSlideIdle(el) : renderSetup(el)) : undefined;
   if (!full) return updateLive();
   const ph = S.phase;
   let html = `<div id="stage"><div class="stage-top"><span>${S.courseName ? '🎓 ' + esc(S.courseName) + ' · ' : ''}📝 ${esc(S.quizTitle)}</span>
@@ -213,13 +212,12 @@ function renderGame(full) {
   else if (vph === 'closed' || vph === 'reveal') $$('.opt .fill').forEach(f => { f.style.transition = 'none'; f.style.width = f.dataset.w; });
 }
 
-// diapositivo sem sessão aberta: um ecrã de espera em vez do formulário inteiro
+// diapositivo sem sessão aberta: um ecrã de espera (nunca o formulário de abrir a sala: quem abre a sala é o
+// diapositivo de entrada ou o de uma pergunta, sozinhos, ou o formador no navegador)
 function renderSlideIdle(el) {
-  if (window.slideCfg) { el.innerHTML = `<div id="stage" class="slide-idle"><div class="big-emoji wiggle">🎯</div><h1>A preparar o quiz…</h1></div>`; return; }
-  el.innerHTML = `<div id="stage" class="slide-idle"><div class="big-emoji">🎯</div><h1>Quiz ao vivo</h1>
-    <p>Quando abrires a sala (aqui ou no painel do formador), este diapositivo mostra o QR code, as perguntas e os resultados em direto.</p>
-    <button class="btn primary" id="slideOpen">▶ Abrir a sala aqui</button></div>`;
-  $('#slideOpen').onclick = async () => { if (!quizzes.length) try { [students, quizzes, courses] = await Promise.all([api('GET', '/api/students'), api('GET', '/api/quizzes'), api('GET', '/api/courses')]); } catch (e) { return toast(e.message, 5000); } slideSetup = true; renderGame(true); };
+  const fin = window.slideCfg && window.slideCfg.role === 'final';
+  el.innerHTML = fin ? `<div id="stage" class="slide-idle"><div class="big-emoji">🏆</div><h1>Pódio final</h1><p>Ainda não há nenhuma sessão aberta deste quiz.</p></div>`
+    : `<div id="stage" class="slide-idle"><div class="big-emoji wiggle">🎯</div><h1>A preparar o quiz…</h1></div>`;
 }
 // o QR code leva o código único desta sessão
 const sessionUrl = () => joinUrl.replace(/\/$/, '') + '/?c=' + encodeURIComponent(S.code);
