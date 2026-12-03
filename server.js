@@ -945,7 +945,7 @@ const OFFICE_JS = 'https://appsforoffice.microsoft.com/lib/1/hosted/office.js';
 const OFFICE_FRAMES = 'https://*.officeapps.live.com https://*.office.com https://*.office365.com https://*.microsoft365.com https://*.sharepoint.com https://*.live.com https://*.cloud.microsoft';
 app.get('/slide.html', (req, res) => {
   const html = versioned(fs.readFileSync(path.join(__dirname, 'public', 'host.html'), 'utf8'))
-    .replace('<body>', '<body class="slide">')
+    .replace('<body>', '<body class="slide booting">')
     .replace('<script src="/socket.io/socket.io.js"></script>', `<script src="${OFFICE_JS}"></script>\n<script src="/socket.io/socket.io.js"></script>`)
     .replace(`<script src="host.js?v=${BUILD}"></script>`, `<script src="host.js?v=${BUILD}"></script>\n<script src="slide.js?v=${BUILD}"></script>`);
   res.removeHeader('X-Frame-Options');

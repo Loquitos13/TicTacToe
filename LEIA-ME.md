@@ -376,6 +376,7 @@ A editar a apresentação, o diapositivo mostra só uma pré-visualização (o t
 - **Depois do pódio, a sessão continua a ser a mesma:** voltar à entrada ou a uma pergunta não obriga ninguém a entrar outra vez. Só passadas 3 horas (outra aula) é que o diapositivo de entrada abre uma sessão nova; antes disso, para recomeçar, fecha a sessão no navegador (ou usa 🔄 Recomeçar o quiz, com os botões do formador).
 - **Ao escolher a pergunta de um diapositivo** (⚙ Mudar), cada pergunta da lista diz o tipo (escolha múltipla, votação, mito ou facto, forca, adivinha, batata quente…), e a pré-visualização também.
 - **Se um diapositivo ficar em «A ligar ao quiz…»** mais de 8 segundos, volta a tentar sozinho (não é preciso reiniciar o PowerPoint).
+- **Ao abrir (a editar ou a apresentar) aparece «A preparar o quiz…»** enquanto o PowerPoint carrega o Office (1 a 3 segundos). A palavra-passe só é pedida num computador ainda não autorizado, uma vez (fica 180 dias). O PowerPoint usa um navegador próprio, por isso a sessão iniciada no Chrome/Edge não passa para ele.
 - **Se uma pergunta não começar sozinha**, aparece no topo o botão **▶ Começar a pergunta N**.
 - **Se estiver aberto outro quiz com respostas**, o diapositivo pergunta antes de o terminar.
 - **O PowerPoint guarda o papel de cada diapositivo dentro do ficheiro .pptx.** Num computador ainda não autorizado, só pede a palavra-passe ao começar a apresentar.

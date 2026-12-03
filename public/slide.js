@@ -5,7 +5,7 @@
 //   final    → pódio final
 // A editar a apresentação só se vê uma pré-visualização (não mexe no quiz nem pede palavra-passe).
 // A apresentar, o computador tem de estar autorizado (uma vez, fica 180 dias).
-let slideCfg = null, slideView = 'read', officeOk = false;
+let slideCfg = null, slideView = 'read', officeOk = false, slideBooted = false;
 // diapositivos na apresentação: vista de projeção (sem botões; controla-se no separador do formador) ou com botões
 const slideWithControls = () => { try { return localStorage.getItem('aq_slideview') === 'ctl'; } catch { return false; } };
 const slideQ = new URLSearchParams(location.search);
@@ -42,8 +42,10 @@ const slideGetId = () => slideGetSel().then(s => s ? s.id : null);
 const slideInst = Math.random().toString(36).slice(2);   // esta cópia do suplemento (cada diapositivo tem a sua)
 
 async function slideBoot() {
+  if (slideBooted) return; slideBooted = true;
   slideCfg = window.slideCfg = slideStore.get();
   slideView = await slideGetView();
+  document.body.classList.remove('booting');   // já se sabe o que mostrar: pré-visualização, quiz ou (só se faltar) a autorização
   // a editar só se mostra a pré-visualização. O id do diapositivo só muda no "Guardar": o PowerPoint carrega os
   // diapositivos todos ao mesmo tempo e só quando o formador carrega em Guardar se sabe ao certo qual é este.
   if (slideView === 'edit') {
@@ -294,5 +296,7 @@ function slideConflict(title) {
 }
 
 // arranque: espera pelo Office (se estiver dentro do PowerPoint)
-if (window.Office && Office.onReady) Office.onReady(info => { officeOk = !!(info && info.host); slideBoot(); });
-else slideBoot();
+if (window.Office && Office.onReady) {
+  Office.onReady(info => { officeOk = !!(info && info.host); slideBoot(); });
+  setTimeout(() => { if (!slideBooted) slideBoot(); }, 8000);   // o Office não respondeu: arranca na mesma
+} else slideBoot();
