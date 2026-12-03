@@ -325,6 +325,8 @@ function runReady() {
   f();
 }
 
+// "de N ligados" (palavras cruzadas: também quantos ainda estão a preencher a grelha)
+const ansOfText = () => { const of = connectedN(), w = qType(S.question) === 'cross' ? (S.crossStarted || 0) - S.answeredIds.length : 0; return 'de ' + of + (w > 0 ? ` · ${w} a preencher` : ''); };
 function questionHtml() {
   const q = S.question, n = S.answeredIds.length, of = connectedN();
   if (qType(q) === 'potato') return `<div class="question-title slide-up" style="font-size:clamp(1.2em,2.2vw,1.8em);padding:10px 20px">${esc(q.text)}</div>${questionBodyHtml(q)}`;
@@ -338,7 +340,7 @@ function questionHtml() {
     <div class="qmid">${left}
       <div class="progress-wrap"><div class="progress"><div id="ansBar" style="width:${of ? n / of * 100 : 0}%"></div></div>
         <div id="allDone" class="all-done ${of && n >= of ? '' : 'hidden'}">✅ Todos responderam!</div></div>
-      <div class="answered-box"><b id="ansN">${n}</b>respostas<br><small id="ansOf">de ${of}</small></div>
+      <div class="answered-box"><b id="ansN">${n}</b>${qType(q) === 'cross' ? 'grelhas completas' : 'respostas'}<br><small id="ansOf">${ansOfText()}</small></div>
     </div>
     ${questionBodyHtml(q)}`;
 }
@@ -872,7 +874,7 @@ function updateLive() {
   if (S.phase === 'question') {
     const n = $('#ansN'), cnt = S.answeredIds.length, of = connectedN();
     if (n && n.textContent != cnt) { n.textContent = cnt; n.classList.remove('pop-in'); void n.offsetWidth; n.classList.add('pop-in'); Sound.play('pop'); }
-    const o = $('#ansOf'); if (o) o.textContent = 'de ' + of;
+    const o = $('#ansOf'); if (o) o.textContent = ansOfText();
     const bar = $('#ansBar'); if (bar) bar.style.width = (of ? Math.min(100, cnt / of * 100) : 0) + '%';
     const done = $('#allDone'); if (done) { const was = !done.classList.contains('hidden'); const now = of && cnt >= of; done.classList.toggle('hidden', !now); if (now && !was) Sound.play('softEnd'); }
     const gbx = $('#guessBoards'); if (gbx) { const h = guessBoardsHtml(); if (gbx.dataset.sig !== h) { gbx.dataset.sig = h; gbx.innerHTML = h; } }

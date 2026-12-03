@@ -248,8 +248,12 @@ function repBlock(p) {
 function shareTeamAnswer(i, rp) {
   if (!repMode() || rp.team == null || (session.reps || {})[rp.team] !== rp.studentId) return false;
   const ans = answersFor(i), a = ans[rp.studentId]; if (!a) return false;
+  // palavras cruzadas: o representante vai guardando a grelha e os colegas recebem sempre a versão mais recente
+  const upd = Q.typeOf(session.questions[i] || {}) === 'cross';
   for (const m of teamMembers(rp.team)) {
-    if (m === rp || ans[m.studentId]) continue;
+    const old = ans[m.studentId];
+    if (m === rp || (old && !(upd && old.byRep))) continue;
+    if (old) m.score -= old.points || 0;
     ans[m.studentId] = { ...a, byRep: rp.studentId };
     m.score += a.points || 0;
   }
@@ -469,8 +473,12 @@ function hostView() {
     const inZ = (x, y, z) => x >= z.x - m && x <= z.x + z.w + m && y >= z.y - m && y <= z.y + z.h + m;
     extra.spotFound = [...gm.values()].map(gz => Object.values(ans).filter(a => { const v = a.value || []; for (let k = 0; k + 1 < v.length; k += 2) if (gz.some(z => inZ(v[k], v[k + 1], z))) return true; return false; }).length);
   }
-  // palavras cruzadas: quantos acertaram em cada palavra
-  if (qt === 'cross') extra.crossStats = q.cross.words.map((w, k) => Object.values(ans).filter(a => (a.value || [])[k] === w.word).length);
+  // palavras cruzadas: quantos acertaram em cada palavra; com a pergunta aberta, "respondeu" é quem já preencheu a
+  // grelha toda (guardam palavra a palavra) — substitui answeredIds — e crossStarted é quem já guardou alguma
+  if (qt === 'cross') {
+    extra.crossStats = q.cross.words.map((w, k) => Object.values(ans).filter(a => (a.value || [])[k] === w.word).length);
+    if (session.phase === 'question') { extra.crossStarted = Object.keys(ans).length; extra.answeredIds = Object.keys(ans).filter(id => crossFull(q, ans[id])); }
+  }
   // ranking: posição média de cada opção (1 = primeiro lugar) e quantos a puseram em 1º
   if (qt === 'rank') {
     const list = Object.values(ans);
@@ -776,6 +784,17 @@ function pointsFor(q, entry, timeMs, speed) {
   const base = speed ? Math.round(1000 * (1 - Math.min(timeMs, q.time * 1000) / (q.time * 1000) / 2)) : 1000;
   return Math.round(base * entry.frac);
 }
+// palavras cruzadas: cada palavra certa vale a sua parte; com pontos por rapidez conta a 1.ª vez que ficou certa
+// (okAt guarda essa hora mesmo que a apaguem e voltem a escrever: guardar mais palavras ou reescrever uma
+// palavra certa nunca baixa os pontos; uma palavra que deixou de estar certa deixa de contar)
+function crossPoints(q, entry, prev, timeMs, speed) {
+  const ws = q.cross.words, T = q.time * 1000, po = (prev && prev.okAt) || [];
+  entry.okAt = ws.map((w, k) => po[k] != null ? po[k] : entry.value[k] === w.word ? timeMs : null);
+  const base = t => speed ? 1000 * (1 - Math.min(t, T) / T / 2) : 1000;
+  return Math.round(ws.reduce((s, w, k) => entry.value[k] === w.word ? s + base(entry.okAt[k]) / ws.length : s, 0));
+}
+// a grelha está toda preenchida (certa ou não)
+const crossFull = (q, a) => !!a && q.cross.words.every((w, k) => ((a.value || [])[k] || '').length === w.len);
 function examRecompute(p) { p.score = session.questions.reduce((t, _, i) => t + (((session.answers[i] || {})[p.studentId] || {}).points || 0), 0); }
 
 function advance() {
@@ -890,8 +909,10 @@ function openQuestion() {
 
 function allAnswered() {
   const ids = Object.values(session.players).filter(p => p.socketId).map(p => p.studentId);
-  const ans = answersFor(session.qIndex);
-  return ids.length > 0 && ids.every(id => ans[id]);
+  const ans = answersFor(session.qIndex), q = currentQ();
+  // palavras cruzadas: só conta quem já preencheu a grelha toda (guardam palavra a palavra)
+  const done = a => a && (Q.typeOf(q) !== 'cross' || crossFull(q, a));
+  return ids.length > 0 && ids.every(id => done(ans[id]));
 }
 
 // ---------- HTTP ----------
@@ -1908,15 +1929,19 @@ io.on('connection', socket => {
     if (session.qPausedLeft) return cb && cb({ error: '⏸ Espera: o formador ainda não pôs o tempo a contar.' });
     const q = currentQ();
     const ans = answersFor(session.qIndex);
-    if (ans[me.studentId]) return cb && cb({ error: 'Já respondeste' });
+    // palavras cruzadas: a grelha vai sendo guardada à medida que escrevem e pode mudar até a pergunta fechar
+    const prog = Q.typeOf(q) === 'cross', prev = ans[me.studentId];
+    if (prev && !prog) return cb && cb({ error: 'Já respondeste' });
     const rb = repBlock(me); if (rb) return cb({ error: rb });
     // resposta: número (escolha múltipla, V/F, escala), lista de palavras (completar) ou texto (livre)
     const raw = option && typeof option === 'object' && !Array.isArray(option) ? option.value : option;
     const g = Q.grade(q, raw);
     if (g.error) return cb({ error: g.error });
     const timeMs = Date.now() - session.questionStartedAt;
-    const points = pointsFor(q, g.entry, timeMs, session.settings.speedPoints);
-    ans[me.studentId] = { ...g.entry, timeMs, points, at: Date.now() };
+    const points = prog ? crossPoints(q, g.entry, prev, timeMs, session.settings.speedPoints) : pointsFor(q, g.entry, timeMs, session.settings.speedPoints);
+    if (prev) me.score -= prev.points || 0;
+    // "at" fica com a hora da 1.ª resposta (a lista do formador não salta a cada palavra guardada)
+    ans[me.studentId] = { ...g.entry, timeMs, points, at: prev ? prev.at : Date.now() };
     if (Q.typeOf(q) === 'open') { const mm = cleanMeta(option && option.meta) || {}; mm.invisible = invisibleCount(raw); ans[me.studentId].meta = mm; }
     me.score += points;
     const shared = shareTeamAnswer(session.qIndex, me);   // modo do representante: a equipa toda fica com esta resposta

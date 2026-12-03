@@ -26,9 +26,11 @@ socket.on('roster', r => {
 socket.on('state', s => { Sound.setForcedOff(!!(s.session && s.session.settings && s.session.settings.phoneSound === false)); if (!s.session) { state = null; roster = { session: null }; stopCamera(); render(); return; } teamNotice(state, s); repNotice(state, s); s.__at = Date.now(); if (state && state.session && !s.qNotStarted && !state.qNotStarted && !!s.qPaused !== !!state.qPaused && s.session.phase === 'question' && state.session.phase === 'question' && s.session.qIndex === state.session.qIndex) toast(s.qPaused ? '⏸ O formador parou o tempo' : '▶ O tempo voltou a contar', 2500); state = s; render(); pauseVeil(); });
 // tempo parado (a pergunta abre parada até o formador carregar em ▶ Começar): véu por cima da pergunta
 function pauseVeil() {
-  const inQ = !!(state && state.session && state.session.phase === 'question' && state.question && state.question.type !== 'potato' && !state.answered);
+  // palavras cruzadas: vão guardando palavra a palavra, por isso a pergunta continua "aberta" depois de guardar
+  const cw = !!(state && state.question && state.question.type === 'cross');
+  const inQ = !!(state && state.session && state.session.phase === 'question' && state.question && state.question.type !== 'potato' && (!state.answered || cw));
   const html = !inQ ? '' : state.qPaused ? (state.qNotStarted ? '<div>⏳</div><b>Lê a pergunta…</b><span>O formador ainda não pôs o tempo a contar.</span>' : '<div>⏸</div><b>Tempo parado</b><span>Espera pelo formador…</span>')
-    : state.rep && !state.rep.me ? `<div>🎤</div><b>Responde ${esc(state.rep.name)}</b><span>É quem responde pela tua equipa nesta atividade. Discutam e ajudem a escolher!</span>` : '';
+    : state.rep && !state.rep.me && !cw ? `<div>🎤</div><b>Responde ${esc(state.rep.name)}</b><span>É quem responde pela tua equipa nesta atividade. Discutam e ajudem a escolher!</span>` : '';
   let v = document.getElementById('pauseVeil');
   if (!html) { if (v) v.parentNode.removeChild(v); }
   else { if (!v) { v = document.createElement('div'); v.id = 'pauseVeil'; document.body.appendChild(v); } if (v.dataset.h !== html) { v.dataset.h = html; v.innerHTML = html; } }
@@ -42,7 +44,8 @@ function pauseVeil() {
 function repNotice(old, s) {
   if (!s.session) return;
   const same = !!(old && old.session && old.session.qIndex === s.session.qIndex);
-  if (same && !old.answered && s.answered && s.byRep) toast(`🎤 ${s.byRep} respondeu pela equipa`, 3500);
+  // (nas palavras cruzadas o representante vai guardando palavra a palavra: os colegas veem a grelha a encher)
+  if (same && !old.answered && s.answered && s.byRep && !(s.question && s.question.type === 'cross')) toast(`🎤 ${s.byRep} respondeu pela equipa`, 3500);
   const ph = s.session.phase;
   if (s.rep && s.rep.me && (ph === 'ready' || ph === 'question') && !(same && old.rep && old.rep.me)) { toast('🎤 É a tua vez: respondes pela tua equipa!', 4000); navigator.vibrate && navigator.vibrate([80, 50, 80]); }
 }
@@ -221,20 +224,27 @@ function renderGameInner() {
         <h1>${g.solved ? `Acertaste à ${g.tries.length}ª!` : 'Não foi desta…'}</h1>${guessBoardHtml(q, g.tries, '', false, g.tries.length - 1)}
         <p>${g.solved ? 'Boa! Aguarda pelos outros' : 'Olha para o ecrã: a palavra vai ser revelada'}<span class="dots"></span></p></div>`);
     }
-    if (state.answered) {
+    if (state.answered && q.type !== 'cross') {
       const revealLater = (s.settings.revealMode || 'each') !== 'each';
       const t = q.type || 'mc', mineV = t === 'mc' || t === 'tf' ? state.myOption : state.myValue;
       return set('sent' + s.qIndex, header() + qmeta() + `<div class="middle"><div class="big-emoji pop-in">${revealLater || isOpinion(q) ? '✅' : '🤞'}</div><h1>Resposta enviada!</h1>
         ${t === 'mc' || t === 'tf' ? `<div class="ans opt-${state.myOption}" style="min-height:auto;width:100%"><span class="letter">${LETTERS[state.myOption]}</span>${esc(q.options[state.myOption] || '')}</div>` : `<div class="correct-box" style="width:100%">${answerSummary(q, mineV)}</div>`}
         <p>${revealLater || isOpinion(q) || t === 'open' ? 'Aguarda a próxima pergunta' : 'Vamos ver se acertaste'}<span class="dots"></span></p></div>`);
     }
-    const w = answerWidget(q, null, false), t = q.type || 'mc';
+    const t = q.type || 'mc';
+    // palavras cruzadas no modo do representante: os colegas veem a grelha da equipa a ser preenchida (só ver)
+    const cwTeam = t === 'cross' && state.rep && !state.rep.me;
+    const w = cwTeam ? null : answerWidget(q, t === 'cross' ? state.myValue : null, false);
     const hint = { mc: '👆 Escolhe a tua resposta', tf: '👆 Verdadeiro ou falso?', scale: '👆 Escolhe de 1 a 5', fill: '✏️ Completa os espaços', open: '✍️ Escreve a tua resposta',
       cloud: `☁️ Escreve até ${q.words || 3} palavra${(q.words || 3) > 1 ? 's' : ''}`, rank: '🔢 Toca nas opções pela ordem: 1º, 2º, 3º…', scramble: '🔤 Toca nas letras pela ordem para formar a palavra', guess: `🟩 Adivinha a palavra de ${q.len} letras`, hangman: '🪢 Escolhe letras — cada erro e o boneco perde uma peça!', cross: '✏️ Toca numa pista (ou numa casa) e escreve a palavra', number: '🔢 Escolhe o número', match: '🔗 Para cada item, toca na letra certa', spot: (q.spots || 1) > 1 ? `🎯 Encontra os ${q.spots} sítios na imagem` : '🎯 Toca no sítio certo da imagem' }[t];
-    set('q' + s.qIndex, header() + qmeta() + `${q.hidden ? onScreenNote : t === 'fill' && q.parts ? '' : `<div class="qtext slide-up">${esc(q.text)}</div>`}${q.image && t !== 'spot' ? `<img class="qimg" src="${esc(q.image)}">` : ''}
+    if (cwTeam) set('cwt' + s.qIndex + JSON.stringify([state.myValue, state.rep.name]), header() + qmeta() + `${q.hidden ? onScreenNote : `<div class="qtext">${esc(q.text)}</div>`}
+      ${timedMode ? '<div class="timebar"><div id="tb"></div></div>' : ''}${crossTeamHtml(q, state.myValue, state.rep.name)}`);
+    else set('q' + s.qIndex, header() + qmeta() + `${q.hidden ? onScreenNote : t === 'fill' && q.parts ? '' : `<div class="qtext slide-up">${esc(q.text)}</div>`}${q.image && t !== 'spot' ? `<img class="qimg" src="${esc(q.image)}">` : ''}
       ${timedMode ? '<div class="timebar"><div id="tb"></div></div>' : `<p class="center" style="margin:10px 0;opacity:.85">${hint}</p>`}
       ${w.html}`, () => {
-      w.bind((value, btn, meta) => {
+      w.bind((value, btn, meta, done) => {
+        // palavras cruzadas: guarda sem sair da grelha (o widget mostra o estado e continua a deixar escrever)
+        if (done) return send('player:answer', { value, meta }, res => { if (!(res && res.error) && state) { state.answered = true; state.myValue = value; } done(res || {}); });
         $$('#app button').forEach(x => x.disabled = true);
         send('player:answer', { value, meta }, res => {
           if (res && res.error) { toast(res.error); $$('#app button').forEach(x => x.disabled = false); return; }
@@ -698,35 +708,73 @@ function answerWidget(q, cur, exam) {
     const cluesHtml = () => cw.words.map((w, k) => `<div class="cw-q ${k === active ? 'on' : ''} ${vals[k].length === w.len ? 'done' : ''}" data-k="${k}">
       <div class="cw-q-t"><b>${w.n}${w.dir === 'a' ? ' ➡' : ' ⬇'}</b> ${w.clue ? esc(w.clue) : 'Pista no ecrã do formador'} <small>(${w.len} letras)</small></div>
       <input class="cw-in" data-k="${k}" maxlength="${w.len}" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" value="${esc(vals[k])}" placeholder="${'·'.repeat(w.len)}"></div>`).join('');
+    const full = v => v.filter((x, k) => x.length === cw.words[k].len).length;
+    const savedTxt = v => `✅ Guardado: ${full(v)} de ${cw.words.length} palavras. Podes continuar e mudar palavras até as respostas fecharem.`;
+    const hasCur = !exam && Array.isArray(cur) && cur.some(Boolean);
     return {
       draft: () => vals.some(Boolean) ? vals.slice() : null,
-      html: `<div class="cw-wrap" id="cwGrid" style="--cols:${cw.cols}">${gridHtml()}</div><div class="cw-list">${cluesHtml()}</div>
-        <button class="btn primary" id="cwSend" style="width:100%;margin-top:12px">${exam ? '💾 Guardar' : '📨 Enviar palavras'}</button>`,
+      html: `<div class="cw-wrap" id="cwGrid" style="--cols:${cw.cols}">${gridHtml()}</div>${exam ? '' : `<p class="cw-status" id="cwStatus">${hasCur ? savedTxt(vals) : '💾 Cada palavra fica guardada assim que a completas. Para mudar uma palavra, toca nela e escreve por cima.'}</p>`}<div class="cw-list">${cluesHtml()}</div>
+        <button class="btn primary" id="cwSend" style="width:100%;margin-top:12px">${exam ? '💾 Guardar' : '💾 Guardar palavras'}</button>`,
       bind: on => {
+        // guardar (fora da avaliação final): sem confirmar nem bloquear; repete sozinho se falhar (rede, tempo parado)
+        let lastSent = JSON.stringify(vals), busy = false, again = false, saveT = null, fails = 0;
+        const box = $('#cwGrid'), alive = () => document.body.contains(box);
+        const status = h => { const el = $('#cwStatus'); if (el) el.innerHTML = h; };
+        const save = force => {
+          clearTimeout(saveT); saveT = null;
+          if (exam || !alive()) return;
+          if (!vals.some(Boolean)) { if (force) toast('Escreve pelo menos uma palavra.'); return; }
+          const sig = JSON.stringify(vals);
+          if (sig === lastSent) { if (force) { status(savedTxt(vals)); toast('✅ Está tudo guardado'); } return; }
+          if (busy) { again = true; return; }
+          busy = true; status('⏳ A guardar…');
+          const sent = vals.slice();
+          on(sent, $('#cwSend'), null, res => {
+            busy = false;
+            if (!alive()) return;
+            if (res.error) {
+              status('⚠️ ' + esc(res.error) + (fails < 40 ? ' — volto a tentar sozinho.' : ''));
+              if (force) toast(res.error);
+              if (fails++ < 40) saveT = setTimeout(save, 3000);
+              return;
+            }
+            fails = 0; lastSent = JSON.stringify(sent);
+            if (force) { Sound.play('sent'); navigator.vibrate && navigator.vibrate(40); }
+            status(savedTxt(sent));
+            if (again) { again = false; save(); }
+          });
+        };
         const paint = () => { $('#cwGrid').innerHTML = gridHtml(); $$('.cw-q').forEach(d => { const k = +d.dataset.k; d.classList.toggle('on', k === active); d.classList.toggle('done', vals[k].length === cw.words[k].len); }); bindGrid(); };
+        // voltar a uma palavra: se já está completa fica toda selecionada, e o que escreverem substitui-a
+        const selAll = inp => { try { inp.setSelectionRange(0, inp.value.length); } catch {} };
+        const go = k => { const inp = $(`.cw-in[data-k="${k}"]`); if (!inp) return; inp.focus(); if (vals[k].length === cw.words[k].len) selAll(inp); };
         const bindGrid = () => $$('#cwGrid .cw-cell').forEach(c => c.onclick = () => {
           // casa da grelha: vai para a palavra que passa por ela (se houver duas, alterna)
           const ws = cw.words.map((w, k) => crossCellsOf(w).includes(c.dataset.rc) ? k : -1).filter(k => k >= 0);
           const k = ws.length > 1 && ws.includes(active) ? ws[(ws.indexOf(active) + 1) % ws.length] : ws[0];
-          if (k != null) { active = k; paint(); const inp = $(`.cw-in[data-k="${k}"]`); inp.focus(); }
+          if (k != null) { active = k; paint(); go(k); }
         });
         $$('.cw-in').forEach(inp => {
           const k = +inp.dataset.k;
           inp.onfocus = () => { if (active !== k) { active = k; paint(); } };
+          // 1.º toque numa palavra completa: seleciona-a toda (o 2.º toque já põe o cursor onde tocarem)
+          inp.onpointerdown = () => { inp._had = document.activeElement === inp; };
+          inp.onclick = () => { if (!inp._had && vals[k].length === cw.words[k].len) selAll(inp); inp._had = true; };
           inp.oninput = () => {
             const v = cwNorm(inp.value).slice(0, cw.words[k].len);
             if (inp.value !== v) inp.value = v;
             vals[k] = v; paint();
             if (v.length === cw.words[k].len) { const nx = vals.findIndex((x, j) => j > k && x.length < cw.words[j].len); if (nx >= 0) $(`.cw-in[data-k="${nx}"]`).focus(); }
+            // palavra completa: guarda já; a meio de uma palavra (ou ao apagar), guarda quando pararem de escrever
+            if (!exam) { if (v.length === cw.words[k].len) save(); else { clearTimeout(saveT); saveT = setTimeout(save, 1500); } }
           };
-          inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const nx = $(`.cw-in[data-k="${k + 1}"]`); if (nx) nx.focus(); else inp.blur(); } };
+          inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (k + 1 < cw.words.length) go(k + 1); else inp.blur(); } };
         });
-        $$('.cw-q').forEach(d => d.onclick = e => { if (e.target.tagName !== 'INPUT') $(`.cw-in[data-k="${d.dataset.k}"]`).focus(); });
+        $$('.cw-q').forEach(d => d.onclick = e => { if (e.target.tagName !== 'INPUT') go(+d.dataset.k); });
         bindGrid();
         $('#cwSend').onclick = () => {
+          if (!exam) return save(true);
           if (!vals.some(Boolean)) return toast('Escreve pelo menos uma palavra.');
-          const miss = vals.filter((v, k) => v.length < cw.words[k].len).length;
-          if (miss && !exam && !confirm(`Ainda há ${miss} palavra(s) por completar. Enviar assim?`)) return;
           on(vals.slice(), $('#cwSend'));
         };
       },
@@ -997,5 +1045,14 @@ function answerSummary(q, v) {
   return optLabel(q.options, v);
 }
 
+// palavras cruzadas no modo do representante: os colegas acompanham a grelha da equipa (não escrevem)
+function crossTeamHtml(q, v, repName) {
+  const cw = q.cross, vals = cw.words.map((w, k) => (Array.isArray(v) && v[k]) || ''), n = vals.filter((x, k) => x.length === cw.words[k].len).length;
+  return `<div class="cw-team">🎤 <b>${esc(repName)}</b> escreve pela equipa. Ajudem a descobrir as palavras!</div>
+    <div class="cw-wrap" style="--cols:${cw.cols}">${crossGridHtml(cw, crossLetters(cw, vals), {}, 'phone')}</div>
+    <p class="cw-status">✍️ ${n} de ${cw.words.length} palavras preenchidas</p>
+    <div class="cw-list">${cw.words.map((w, k) => `<div class="cw-q ${vals[k].length === w.len ? 'done' : ''}"><div class="cw-q-t"><b>${w.n}${w.dir === 'a' ? ' ➡' : ' ⬇'}</b> ${w.clue ? esc(w.clue) : 'Pista no ecrã do formador'} <small>(${w.len} letras)</small></div>
+      <div class="cw-ro">${vals[k] ? esc(vals[k]) : '·'.repeat(w.len)}</div></div>`).join('')}</div>`;
+}
 function qmeta() { const s = state.session; return `<div class="qmeta"><span>Pergunta ${s.qIndex + 1} de ${s.total}</span><span>${esc(s.quizTitle)}</span></div>`; }
 render();
