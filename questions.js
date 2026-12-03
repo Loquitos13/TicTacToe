@@ -177,6 +177,9 @@ function cleanQuestion(x, uid, savePhoto) {
     base.maxTries = Math.max(3, Math.min(8, parseInt(x.maxTries, 10) || 6));
     const n = cwNorm(base.answer).length;
     if (n < 3 || n > 14) return null;
+    // dica escondida: no telemóvel aparece depois de N tentativas falhadas; no projetor quando ninguém acertou ao fim de N
+    const hint = String(x.hint || '').trim().slice(0, 200);
+    if (hint) { base.hint = hint; base.hintAfter = Math.max(1, Math.min(base.maxTries - 1, parseInt(x.hintAfter, 10) || 3)); }
   } else if (type === 'cross') {
     base.entries = (x.entries || []).map(e => ({ word: String(e.word || '').trim().slice(0, 30), clue: String(e.clue || '').trim().slice(0, 200) }))
       .filter(e => cwNorm(e.word).length >= 2 && e.clue).slice(0, 15);

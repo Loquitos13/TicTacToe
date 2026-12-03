@@ -446,6 +446,11 @@ function hostView() {
     extra.guessBoards = Object.entries(g).map(([sid, tries]) => ({ studentId: sid, colors: tries.map(t => t.colors), solved: !!(ans[sid] && ans[sid].correct), done: !!ans[sid] }));
     extra.guessDist = Array.from({ length: q.maxTries || 6 }, (_, k) => Object.values(ans).filter(a => a.correct && a.tries === k + 1).length);
     extra.guessSolved = Object.values(ans).filter(a => a.correct).length;
+    if (q.hint) {
+      const n = q.hintAfter || 3, playing = Object.values(session.players).filter(pl => (pl.socketId && !repBlock(pl)) || (g[pl.studentId] || []).length);
+      const tried = playing.length > 0 && playing.every(pl => (g[pl.studentId] || []).length >= n || ans[pl.studentId]);
+      extra.guessHint = { text: q.hint, after: n, shown: !extra.guessSolved && tried };
+    }
   }
   // número: quantos escolheram cada valor e a média
   if (qt === 'number') { const vals = Object.values(ans).map(a => a.value), m = new Map(); vals.forEach(v => m.set(v, (m.get(v) || 0) + 1));
@@ -458,6 +463,10 @@ function hostView() {
     // cada toque, com a indicação de ter caído numa zona certa (sem nomes)
     const zs = Q.zonesOf(q), m = 0.01, inAny = (x, y) => zs.some(z => x >= z.x - m && x <= z.x + z.w + m && y >= z.y - m && y <= z.y + z.h + m);
     extra.spotHits = Object.values(ans).slice(0, 300).flatMap(a => { const v = a.value || [], o = []; for (let k = 0; k + 1 < v.length; k += 2) o.push([v[k], v[k + 1], inAny(v[k], v[k + 1])]); return o; });
+    // quantos encontraram cada sítio (pela ordem dos números das zonas): o projetor mostra isto em vez dos toques
+    const gm = new Map(); zs.forEach((z, k) => { const g = z.g != null ? 'g' + z.g : 'z' + k; gm.set(g, [...(gm.get(g) || []), z]); });
+    const inZ = (x, y, z) => x >= z.x - m && x <= z.x + z.w + m && y >= z.y - m && y <= z.y + z.h + m;
+    extra.spotFound = [...gm.values()].map(gz => Object.values(ans).filter(a => { const v = a.value || []; for (let k = 0; k + 1 < v.length; k += 2) if (gz.some(z => inZ(v[k], v[k + 1], z))) return true; return false; }).length);
   }
   // palavras cruzadas: quantos acertaram em cada palavra
   if (qt === 'cross') extra.crossStats = q.cross.words.map((w, k) => Object.values(ans).filter(a => (a.value || [])[k] === w.word).length);
@@ -547,8 +556,9 @@ function playerView(p) {
   // modo do representante: os colegas acompanham o jogo do representante (forca, adivinha)
   const repOf = p.team != null && session.reps ? session.reps[p.team] : null;
   const viewSid = (mine && mine.byRep) || (repMode() && repOf && repOf !== p.studentId ? repOf : p.studentId);
-  const myGuess = (i, sid = p.studentId) => { const tries = ((session.guesses || {})[i] || {})[sid] || [], a = (session.answers[i] || {})[p.studentId];
-    return { tries: tries.map(t => ({ word: t.word, colors: t.colors })), done: !!a, solved: !!(a && a.correct) }; };
+  const myGuess = (i, sid = p.studentId) => { const tries = ((session.guesses || {})[i] || {})[sid] || [], a = (session.answers[i] || {})[p.studentId], qq = session.questions[i] || {};
+    const solved = !!(a && a.correct) || tries.some(t => t.colors.every(c => c === 'g'));
+    return { tries: tries.map(t => ({ word: t.word, colors: t.colors })), done: !!a, solved: !!(a && a.correct), hint: qq.hint && !solved && tries.length >= (qq.hintAfter || 3) ? qq.hint : null }; };
   if (q && Q.typeOf(q) === 'guess') v.guess = myGuess(session.qIndex, viewSid);
   const myHang = (i, sid = p.studentId) => { const qq = session.questions[i], st = ((session.hangs || {})[i] || {})[sid] || { letters: [], wrong: 0 }, a = (session.answers[i] || {})[p.studentId];
     return { letters: st.letters, wrong: st.wrong, mask: Q.hangMask(qq, st.letters), done: !!a, solved: !!(a && a.correct) }; };
@@ -1772,7 +1782,7 @@ io.on('connection', socket => {
       if (exam) examRecompute(me); else { me.score += points; shareTeamAnswer(i, me); }
     }
     persistSession();
-    cb({ ok: true, colors, solved, done: !!ans[me.studentId] });
+    cb({ ok: true, colors, solved, done: !!ans[me.studentId], hint: q.hint && !solved && tries.length >= (q.hintAfter || 3) ? q.hint : undefined });
     if (!exam && timedMode() && allAnswered()) closeQuestion(); else if (!exam && repMode()) broadcast(); else notifyAnswer(me);
   });
 

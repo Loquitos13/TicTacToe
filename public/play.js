@@ -595,7 +595,7 @@ function answerWidget(q, cur, exam) {
         const label = k === '⏎' ? 'OK' : k, cls = k === '⏎' ? 'wide go' : k === '⌫' ? 'wide' : (st[k] || '');
         return `<button class="kb-k ${cls}" data-k="${k}" ${done ? 'disabled' : ''}>${label}</button>`; }).join('')}</div>`).join(''); };
     return {
-      html: `<div id="gw">${guessBoardHtml(q, tries, typed, !done)}</div><p class="gw-msg" id="gwMsg">${msg()}</p><div class="kb" id="kb">${kb()}</div>`,
+      html: `<div id="gwHint" class="gw-hint" ${g0.hint ? '' : 'hidden'}>💡 Dica: ${esc(g0.hint || '')}</div><div id="gw">${guessBoardHtml(q, tries, typed, !done)}</div><p class="gw-msg" id="gwMsg">${msg()}</p><div class="kb" id="kb">${kb()}</div>`,
       bind: () => {
         let flipRow = -1;   // linha a animar (só a que acabou de ser enviada, uma vez)
         const paint = () => { const b = $('#gw'); if (!b) return; b.innerHTML = guessBoardHtml(q, tries, typed, !done, flipRow); flipRow = -1; $('#kb').innerHTML = kb(); $('#gwMsg').textContent = msg(); bindKeys(); };
@@ -608,6 +608,7 @@ function answerWidget(q, cur, exam) {
             tries.push({ word: typed, colors: res.colors }); typed = ''; done = res.done; solved = res.solved; flipRow = tries.length - 1;
             Sound.play(res.solved ? 'correct' : res.done ? 'wrong' : 'pop'); navigator.vibrate && navigator.vibrate(res.solved ? [40, 60, 40] : 30);
             if (res.solved) Confetti.burst(80);
+            const hb = $('#gwHint'); if (hb && res.hint && hb.hidden) { hb.textContent = '💡 Dica: ' + res.hint; hb.hidden = false; hb.classList.add('pop-in'); toast('💡 Apareceu uma dica!', 2500); }
             paint();
             if (!done) return;
             if (exam) {

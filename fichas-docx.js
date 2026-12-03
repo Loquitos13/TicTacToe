@@ -130,6 +130,7 @@ function keyBlock(q, i) {
     out.push(para([run(`Rastilho de ${q.fuseMin} a ${q.fuseMax} s · até ${q.pts} pontos por palavra · −${q.penalty} quando rebenta.`, { size: 17, color: '777777', italics: true })], { indent: 360 }));
   } else if (t === 'guess') {
     out.push(para([run('Palavra secreta: ', { bold: true, color: GREEN }), run(String(q.answer).toUpperCase(), { bold: true, color: GREEN, bg: GREEN_BG }), run(`   (${q.maxTries || 6} tentativas)`, { size: 17, color: '777777' })], { indent: 360 }));
+    if (q.hint) out.push(para([run('Dica: ', { bold: true }), run(q.hint), run(`   (aparece ao fim de ${q.hintAfter || 3} tentativas falhadas)`, { size: 17, color: '777777' })], { indent: 360 }));
     out.push(para([run('Cada letra fica verde (sítio certo), laranja (existe noutro sítio) ou vermelha (não existe). Mais pontos com menos tentativas.', { size: 17, color: '777777', italics: true })], { indent: 360 }));
   } else if (t === 'scramble') {
     out.push(para([run('Palavra: ', { bold: true, color: GREEN }), run(String(q.answer).toUpperCase(), { bold: true, color: GREEN, bg: GREEN_BG })], { indent: 360 }));

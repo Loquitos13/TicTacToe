@@ -370,6 +370,7 @@ function questionBodyHtml(q) {
   if (t === 'spot') return `${spotStageHtml(q, false)}<p class="cloud-hint">🎯 ${spotCountQ(q) > 1 ? `Encontra os <b>${spotCountQ(q)}</b> sítios na imagem, no telemóvel` : 'Toca no sítio certo da imagem, no telemóvel'}</p>`;
   if (t === 'guess') return `<div class="scr-board">${Array.from({ length: cwNorm(q.answer).length }, (_, i) => `<span class="scr-tile gq pop-in" style="animation-delay:${i * 60}ms">?</span>`).join('')}</div>
     <p class="cloud-hint">🟩 letra no sítio certo · 🟧 existe noutro sítio · 🟥 não existe — ${q.maxTries || 6} tentativas</p>
+    <div id="guessHintBox">${guessHintHtml()}</div>
     <div class="gb-wrap" id="guessBoards">${guessBoardsHtml()}</div>`;
   if (t === 'cloud') return `<div class="cloud-hint">☁️ Cada formando escreve até ${q.words || 3} palavra${(q.words || 3) > 1 ? 's' : ''} no telemóvel — a nuvem cresce em direto</div><div class="cloud" id="liveCloud"></div>`;
   if (t === 'rank') return `<div class="cloud-hint">🔢 Ordena no telemóvel: toca nas opções pela ordem, da 1ª à última${q.ordered ? '' : ' (não há ordem certa: é a tua opinião)'}</div>
@@ -448,10 +449,12 @@ function matchStageHtml(q, showSol) {
     <div class="match-col">${order.map((i, k) => right(i, k, k * 80 + 200)).join('')}</div></div>`;
 }
 // encontrar na imagem no projetor: a imagem; nos resultados, os toques da turma e (com solução) a zona certa
-function spotStageHtml(q, showSol, hits) {
-  const pc = x => (x * 100).toFixed(1) + '%';
+function spotStageHtml(q, showSol, hits, found) {
+  const pc = x => (x * 100).toFixed(1) + '%', nums = spotNumOf(q), first = new Set();
+  // na solução: as zonas certas, numeradas, e quantos encontraram cada uma (só na primeira zona de cada sítio)
   return `<div class="spot-stage"><img src="${esc(q.image || '')}" alt="">
-    ${showSol ? zonesOfQ(q).map((z, k) => `<div class="spot-zone" style="left:${pc(z.x)};top:${pc(z.y)};width:${pc(z.w)};height:${pc(z.h)}">${spotCountQ(q) > 1 ? `<b>${spotNumOf(q)[k]}</b>` : ''}</div>`).join('') : ''}
+    ${showSol ? zonesOfQ(q).map((z, k) => { const n = nums[k], lab = !first.has(n); first.add(n);
+      return `<div class="spot-zone" style="left:${pc(z.x)};top:${pc(z.y)};width:${pc(z.w)};height:${pc(z.h)}">${spotCountQ(q) > 1 && lab ? `<b>${n}</b>` : ''}${found && lab && found[n - 1] != null ? `<small class="spot-cnt">${found[n - 1]} ✓</small>` : ''}</div>`; }).join('') : ''}
     ${(hits || []).map(([x, y, ok], k) => `<i class="spot-dot pop-in ${showSol ? (ok ? 'ok' : 'bad') : ''}" style="left:${pc(x)};top:${pc(y)};animation-delay:${Math.min(k, 40) * 30}ms"></i>`).join('')}</div>`;
 }
 // nuvem de palavras espalhada: a palavra mais escrita fica ao centro e maior; as outras procuram lugar
@@ -528,6 +531,8 @@ function crossStageHtml(q, showSol) {
     <div class="cw-clues">${cw.words.some(w => w.dir === 'a') ? `<h4>➡ Horizontais</h4><ul>${clues('a')}</ul>` : ''}${cw.words.some(w => w.dir === 'd') ? `<h4>⬇ Verticais</h4><ul>${clues('d')}</ul>` : ''}</div></div>`;
 }
 // adivinha a palavra: o quadro de cada um, só com as cores (sem letras)
+// dica do adivinha: só aparece quando ninguém acertou e todos já fizeram as tentativas combinadas (por omissão 3)
+const guessHintHtml = () => S.guessHint ? (S.guessHint.shown ? `<div class="gw-hint pop-in">💡 Dica: ${esc(S.guessHint.text)}</div>` : `<p class="gw-hint-wait">💡 A dica aparece se ninguém acertar ao fim de ${S.guessHint.after} tentativas</p>`) : '';
 function guessBoardsHtml() {
   const bs = S.guessBoards || [];
   if (!bs.length) return '<p class="cloud-empty" style="font-size:1.2em">À espera das primeiras tentativas<span class="dots"></span></p>';
@@ -650,7 +655,7 @@ function resultsOtherHtml(withAnswer, animate) {
     body = matchStageHtml(q, showSol);
     if (showSol) { const order = S.matchOrder || q.pairs.map((_, i) => i); body += `<div class="accepted">✅ Resposta: <b style="font-size:1.3em;letter-spacing:.04em">${q.pairs.map((_, i) => `${i}-${LETTERS[order.indexOf(i)]}`.replace(/^\d+/, n => +n + 1)).join(' · ')}</b></div>`; }
   } else if (t === 'spot') {
-    body = spotStageHtml(q, showSol, poll || showSol ? S.spotHits : []);
+    body = spotStageHtml(q, showSol, [], showSol ? S.spotFound : null);
     if (showSol && q.explain) body = body.replace('class="spot-stage"', 'class="spot-stage compact"');   // cabe também a explicação
   } else if (t === 'rank') {
     // posição média: quanto mais perto de 1, mais vezes ficou nos primeiros lugares
@@ -873,6 +878,7 @@ function updateLive() {
     const bar = $('#ansBar'); if (bar) bar.style.width = (of ? Math.min(100, cnt / of * 100) : 0) + '%';
     const done = $('#allDone'); if (done) { const was = !done.classList.contains('hidden'); const now = of && cnt >= of; done.classList.toggle('hidden', !now); if (now && !was) Sound.play('softEnd'); }
     const gbx = $('#guessBoards'); if (gbx) { const h = guessBoardsHtml(); if (gbx.dataset.sig !== h) { gbx.dataset.sig = h; gbx.innerHTML = h; } }
+    const ghb = $('#guessHintBox'); if (ghb) { const h = guessHintHtml(); if (ghb.dataset.sig !== h) { ghb.dataset.sig = h; ghb.innerHTML = h; if (S.guessHint && S.guessHint.shown) Sound.play('pop'); } }
     const lc = $('#liveCloud');
     if (lc) { const sig = JSON.stringify(S.cloud || []); if (lc.dataset.sig !== sig) { lc.dataset.sig = sig; renderCloud(lc, S.cloud); } }
   }
@@ -946,7 +952,7 @@ function renderLivePanel() {
   } else {
     const L = S.live || [], done = new Set(L.map(x => x.sid));
     const missing = S.players.filter(p => p.connected && !done.has(p.studentId)).map(p => p.name.split(' ')[0]);
-    body = `${graded && !q.poll ? `<div class="lv-sol">✅ <b>Certa:</b> ${esc(solutionText(q))}</div>` : ''}
+    body = `${graded && !q.poll ? `<div class="lv-sol">✅ <b>Certa:</b> ${esc(solutionText(q))}</div>` : ''}${t === 'guess' && S.guessHint ? `<div class="lv-sol" style="background:#fff7d6">💡 <b>Dica</b> (${S.guessHint.shown ? 'já à vista' : `aparece ao fim de ${S.guessHint.after} tentativas`}): ${esc(S.guessHint.text)}</div>` : ''}
       ${L.map(x => `<div class="lv-row ${x.correct === true ? 'ok' : x.correct === false ? 'no' : ''}"><b>${x.correct === true ? '✓' : x.correct === false ? '✗' : '•'}</b><span class="lv-txt">${esc(x.text || '—')}<small>${esc(x.name)}${x.rep ? ' · 🎤 pela equipa' : ''}${x.points ? ` · +${x.points}` : ''}</small></span></div>`).join('') || '<p class="muted">Ainda ninguém respondeu.</p>'}
       ${missing.length ? `<p class="lv-miss">⏳ Ainda não responderam: ${missing.map(esc).join(', ')}</p>` : ''}`;
   }
@@ -1375,7 +1381,7 @@ function renderEditor(el) {
         <li><b>Completar espaços:</b> põe cada palavra certa entre <code>[[ ]]</code> na frase; na linha seguinte, palavras extra separadas por vírgulas (opcional).</li>
         <li><b>Resposta livre:</b> acaba a pergunta com <code>[livre]</code>; na linha seguinte, com <b>*</b>, a resposta de referência (obrigatória).</li>
         <li><b>Escala 1–5:</b> acaba a pergunta com <code>[escala]</code>; opcional <code>1=Nada</code> e <code>5=Muito</code> nas linhas seguintes.</li>
-        <li><b>Adivinha a palavra:</b> a pista acaba com <code>[adivinha]</code>; na linha seguinte, a palavra secreta.</li>
+        <li><b>Adivinha a palavra:</b> a pista acaba com <code>[adivinha]</code>; na linha seguinte, a palavra secreta; opcional <code>dica: …</code> numa 3.ª linha (só aparece ao fim de 3 tentativas falhadas).</li>
         <li><b>Letras baralhadas:</b> a pergunta é a pista e acaba com <code>[letras]</code>; na linha seguinte, a palavra.</li>
         <li><b>Palavras cruzadas:</b> título acabado em <code>[cruzadas]</code>; depois uma linha por palavra: <code>palavra = pista</code>.</li>
         <li><b>Nuvem de palavras:</b> acaba a pergunta com <code>[nuvem]</code> (até 3 palavras) ou <code>[nuvem:1]</code> (só uma).</li>
@@ -1401,7 +1407,7 @@ function renderEditor(el) {
       if (t === 'cloud') { x.words = +$('.qWords', box).value || 3; x.options = []; x.correct = []; }
       if (t === 'scramble') { x.answer = $('.qAnswer', box).value; x.options = []; x.correct = []; }
       if (t === 'hangman') { x.answer = $('.qAnswer', box).value; x.maxWrong = +$('.qWrong', box).value || 7; x.options = []; x.correct = []; }
-      if (t === 'guess') { x.answer = $('.qAnswer', box).value; x.maxTries = +$('.qTries', box).value || 6; x.options = []; x.correct = []; }
+      if (t === 'guess') { x.answer = $('.qAnswer', box).value; x.maxTries = +$('.qTries', box).value || 6; x.hint = $('.qHint', box).value; x.hintAfter = +$('.qHintAfter', box).value || 3; x.options = []; x.correct = []; }
       if (t === 'cross') { x.entries = $$('.cw-row', box).map(r => ({ word: $('.cwWord', r).value, clue: $('.cwClue', r).value })); x.options = []; x.correct = []; }
       if (t === 'rank') { x.options = $$('.qOpt', box).map(o => o.value); x.ordered = $('.qOrdered', box).checked; x.correct = []; }
       if (t === 'number') { ['min', 'max', 'answer', 'step'].forEach(k => { const v = $('.qN-' + k, box).value; x[k] = v === '' ? null : Number(v.replace(',', '.')); }); x.options = []; x.correct = []; }
@@ -1425,7 +1431,7 @@ function renderEditor(el) {
       let text = b[0], time = 20; const m = /\[(\d+)\s*s?\]\s*$/.exec(text); if (m) { time = +m[1]; text = text.replace(m[0], '').trim(); }
       const rest = b.slice(1);
       let x = null;
-      if (/\[adivinha\]\s*$/i.test(text)) { x = { type: 'guess', text: text.replace(/\[adivinha\]\s*$/i, '').trim() || 'Adivinha a palavra', answer: (rest[0] || '').replace(/^\*\s*/, ''), maxTries: 6 }; time = Math.max(time, 120); }
+      if (/\[adivinha\]\s*$/i.test(text)) { const hl = rest.find(l => /^dica\s*:/i.test(l)); x = { type: 'guess', text: text.replace(/\[adivinha\]\s*$/i, '').trim() || 'Adivinha a palavra', answer: (rest[0] || '').replace(/^\*\s*/, ''), maxTries: 6, ...(hl ? { hint: hl.replace(/^dica\s*:\s*/i, ''), hintAfter: 3 } : {}) }; time = Math.max(time, 120); }
       else if (/\[(baralhada|letras)\]\s*$/i.test(text)) x = { type: 'scramble', text: text.replace(/\[(baralhada|letras)\]\s*$/i, '').trim(), answer: (rest[0] || '').replace(/^\*\s*/, '') };
       else if (/\[cruzadas\]\s*$/i.test(text)) { x = { type: 'cross', text: text.replace(/\[cruzadas\]\s*$/i, '').trim(), entries: rest.map(l => { const m = /^(.+?)\s*[=:]\s*(.+)$/.exec(l); return m ? { word: m[1].replace(/^\*\s*/, '').trim(), clue: m[2].trim() } : null; }).filter(Boolean) }; time = Math.max(time, 120); }
       else if (/\[nuvem(?::\s*(\d))?\]\s*$/i.test(text)) { const w = /\[nuvem(?::\s*(\d))?\]/i.exec(text)[1]; x = { type: 'cloud', text: text.replace(/\[nuvem[^\]]*\]\s*$/i, '').trim(), words: +w || 3 }; }
@@ -1585,6 +1591,8 @@ function qEditHtml(x, i) {
       <p class="muted" style="margin:6px 0 0">🪢 A pergunta é a <b>pista</b>. Cada formando escolhe letras no telemóvel; a cada letra errada o boneco perde uma peça (chapéu, braços, pernas…) — tudo em versão divertida. Acentos e maiúsculas não contam; pode ter duas palavras. Mais pontos com menos erros.</p>`;
   if (t === 'guess') body = `<div class="row" style="margin-top:8px"><label class="muted"><b>Palavra secreta</b></label><input type="text" class="qAnswer grow" maxlength="20" value="${esc(x.answer || '')}" placeholder="ex.: Valor">
       <label class="muted">Tentativas <select class="qTries">${[3, 4, 5, 6, 7, 8].map(n => `<option ${(x.maxTries || 6) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <div class="row" style="margin-top:6px"><label class="muted"><b>💡 Dica escondida</b></label><input type="text" class="qHint grow" maxlength="200" value="${esc(x.hint || '')}" placeholder="opcional: aparece só se não acertarem ao fim de N tentativas">
+      <label class="muted">ao fim de <select class="qHintAfter">${[1, 2, 3, 4, 5].map(n => `<option ${(x.hintAfter || 3) === n ? 'selected' : ''}>${n}</option>`).join('')}</select> tentativas</label></div>
       <p class="muted" style="margin:6px 0 0">🟩 A pergunta é a <b>pista</b> (opcional, ex.: "Benefício que o cliente percebe"). Os formandos escrevem palavras com o mesmo nº de letras; cada letra fica <b style="color:#16a34a">verde</b> (sítio certo), <b style="color:#ea580c">laranja</b> (existe noutro sítio) ou <b style="color:#dc2626">vermelha</b> (não existe). 3 a 14 letras, uma só palavra; acentos não contam. Mais pontos com menos tentativas.</p>`;
   if (t === 'scramble') body = `<div class="row" style="margin-top:8px"><label class="muted"><b>Palavra a adivinhar</b></label><input type="text" class="qAnswer grow" maxlength="30" value="${esc(x.answer || '')}" placeholder="ex.: Cliente"></div>
       <p class="muted" style="margin:6px 0 0">🔤 A pergunta é a <b>pista</b> (ex.: "Quem compra o produto?"). Os formandos veem as letras baralhadas e tocam nelas pela ordem. Acentos e maiúsculas não contam. Pode ter duas palavras (ex.: "pós venda").</p>`;
