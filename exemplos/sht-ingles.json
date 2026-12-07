@@ -13,7 +13,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Yellow triangles with a black border are warning signs: they tell you there is a danger, for example electricity or a slippery floor."
     },
     {
       "type": "mc",
@@ -27,7 +28,8 @@
       "correct": [
         2
       ],
-      "time": 45
+      "time": 45,
+      "explain": "112 is the European emergency number. It works in Portugal and in all EU countries, and the call is free."
     },
     {
       "type": "mc",
@@ -41,7 +43,8 @@
       "correct": [
         2
       ],
-      "time": 45
+      "time": 45,
+      "explain": "S3 footwear has everything S2 has (toe cap, water-resistant upper) plus a midsole that stops nails and sharp objects from going through."
     },
     {
       "type": "mc",
@@ -55,7 +58,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "First make sure the place is safe for you and for the victim (for example, stop the machine). Then call 112 and give first aid."
     },
     {
       "type": "mc",
@@ -69,7 +73,8 @@
       "correct": [
         2
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Psychosocial risks come from how work is organised: constant time pressure, stress, conflicts. A slippery floor, fumes and noise are safety, chemical and physical risks."
     },
     {
       "type": "mc",
@@ -83,7 +88,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Collective protection comes first: reduce the noise at the source (quieter machines, maintenance, insulation). Ear plugs are the last line of protection."
     },
     {
       "type": "mc",
@@ -97,7 +103,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Breathing in (inhalation) is the most common way at work: vapours, fumes and dust go into the lungs. Chemicals can also enter through the skin and the mouth."
     },
     {
       "type": "mc",
@@ -111,7 +118,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "The employer must give PPE to workers free of charge and replace it when it is damaged. Workers must use it correctly and look after it."
     },
     {
       "type": "mc",
@@ -125,7 +133,8 @@
       "correct": [
         2
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Without a label you cannot know what was inside or how dangerous it is. Never reuse it: put it aside and tell your supervisor."
     },
     {
       "type": "mc",
@@ -139,7 +148,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Keep the load close to your body, with your back straight, and lift with your legs. A load far from your body puts much more strain on your back."
     },
     {
       "type": "mc",
@@ -153,7 +163,8 @@
       "correct": [
         2
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Green signs show safe conditions: emergency exits, escape routes and first aid. Red is for prohibition and fire equipment, yellow for danger, blue for obligation."
     },
     {
       "type": "mc",
@@ -167,7 +178,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Sewing means fast, repetitive hand and arm movements for many hours. This can cause tendinitis and other muscle and joint problems."
     },
     {
       "type": "mc",
@@ -181,7 +193,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Law 102/2009 is the general framework for safety and health at work in Portugal. Law 98/2009 is about compensation for work accidents and occupational diseases."
     },
     {
       "type": "mc",
@@ -195,7 +208,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Risk = how likely the harm is (probability) × how serious the harm would be (severity). The higher both are, the higher the risk."
     },
     {
       "type": "mc",
@@ -209,7 +223,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Homeothermy is the body's ability to keep its inside temperature stable, at about 37 °C, when it is hot or cold around us."
     },
     {
       "type": "mc",
@@ -223,7 +238,8 @@
       "correct": [
         2
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Chilblains are painful, itchy red swellings on fingers and toes caused by cold. Heavy sweating, dizziness and red, hot skin are signs of too much heat."
     },
     {
       "type": "mc",
@@ -237,7 +253,8 @@
       "correct": [
         2
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Electrocution means death caused by an electric current. If the person survives, we call it an electric shock."
     },
     {
       "type": "mc",
@@ -251,7 +268,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Using vibrating tools (drills, grinders, chainsaws) for a long time can damage the blood vessels, nerves and joints of the hands and arms."
     },
     {
       "type": "mc",
@@ -265,7 +283,8 @@
       "correct": [
         2
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Signs for fire-fighting equipment (extinguishers, fire hoses, alarm buttons) are red squares or rectangles with a white symbol."
     },
     {
       "type": "mc",
@@ -279,7 +298,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "The first aid kit must always be complete: replace each item as soon as it is used and check the expiry dates."
     },
     {
       "type": "mc",
@@ -293,7 +313,8 @@
       "correct": [
         3
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Chemicals enter the body by inhalation (lungs), through the skin, by ingestion (mouth) and through wounds. Hearing is not a route of entry."
     },
     {
       "type": "mc",
@@ -307,7 +328,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "Ergonomics adapts the work to the person: chair, table height, tools, lighting and breaks are adjusted to the worker, not the other way round."
     },
     {
       "type": "mc",
@@ -321,7 +343,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "\"In itinere\" is Latin for \"on the way\". In Portugal, an accident on the usual way between home and work also counts as a work accident."
     },
     {
       "type": "mc",
@@ -335,7 +358,8 @@
       "correct": [
         1
       ],
-      "time": 45
+      "time": 45,
+      "explain": "The flame pictogram means flammable. Skull and crossbones = toxic, exclamation mark = harmful or irritant, dead tree and fish = dangerous for the environment."
     },
     {
       "type": "cross",
