@@ -379,7 +379,8 @@ function questionBodyHtml(q) {
 }
 const fmtN = n => Number(n).toLocaleString('pt-PT');
 // ---------- Jogo da forca no projetor: a palavra (só com a solução) e o boneco de cada formando, sem letras ----------
-const hangBlanksHtml = (q, show) => `<div class="scr-board">${String(q.answer).trim().split(/\s+/).map(w => [...cwNorm(w)].map((ch, i) => `<span class="scr-tile ${show ? 'ok pop-in' : 'gq'}" style="animation-delay:${i * 60}ms">${show ? esc(ch) : '?'}</span>`).join('')).join('<span class="scr-gap"></span>')}</div>`;
+// cada palavra fica junta na mesma linha (só parte a meio se sozinha não couber): «HEARING / PROTECTION», nunca «HEARING PROTEC / TION»
+const hangBlanksHtml = (q, show) => `<div class="scr-board words">${String(q.answer).trim().split(/\s+/).map(w => `<span class="scr-word">${[...cwNorm(w)].map((ch, i) => `<span class="scr-tile ${show ? 'ok pop-in' : 'gq'}" style="animation-delay:${i * 60}ms">${show ? esc(ch) : '?'}</span>`).join('')}</span>`).join('')}</div>`;
 function hangBoardsHtml() {
   const bs = (S.hangBoards || []).slice().sort((a, b) => (b.solved - a.solved) || (b.found / b.total - a.found / a.total) || a.wrong - b.wrong).slice(0, 48);
   const max = (S.question || {}).maxWrong || 7;
@@ -633,11 +634,12 @@ function resultsOtherHtml(withAnswer, animate) {
     body = crossStageHtml(q, showSol);
   } else if (t === 'guess') {
     const word = cwNorm(q.answer), dist = S.guessDist || [], mx = Math.max(1, ...dist);
-    body = `<div class="scr-board">${[...word].map((ch, i) => `<span class="scr-tile ${showSol ? 'ok pop-in' : 'gq'}" style="animation-delay:${i * 80}ms">${showSol ? esc(ch) : '?'}</span>`).join('')}</div>`;
+    // a explicação vem logo a seguir à palavra (antes dos quadros dos formandos, para não ficar escondida atrás dos botões)
+    body = `<div class="scr-board">${[...word].map((ch, i) => `<span class="scr-tile ${showSol ? 'ok pop-in' : 'gq'}" style="animation-delay:${i * 80}ms">${showSol ? esc(ch) : '?'}</span>`).join('')}</div>${showSol ? explainHtml(q) : ''}`;
     if (poll) body += `<div class="gd">${dist.map((n, k) => `<div class="gd-row"><span>${k + 1}ª</span><div class="gd-bar"><div class="fill" data-w="${Math.round(n / mx * 100)}%" style="width:${Math.round(n / mx * 100)}%"></div><b>${n}</b></div></div>`).join('')}</div>
       <p class="center" style="opacity:.85;margin:4px 0 8px">Em que tentativa acertaram</p><div class="gb-wrap">${guessBoardsHtml()}</div>`;
   } else if (t === 'hangman') {
-    body = hangBlanksHtml(q, showSol) + (poll || showSol ? `<div class="hm-boards">${hangBoardsHtml()}</div>` : '');
+    body = hangBlanksHtml(q, showSol) + (showSol ? explainHtml(q) : '') + (poll || showSol ? `<div class="hm-boards">${hangBoardsHtml()}</div>` : '');
   } else if (t === 'potato') {
     const P = S.potato || { groups: [], all: [] };
     body = `<div class="big-msg" style="font-size:1.8em;margin:6px 0">🥔 Fim da batata quente!</div>${potatoGroupsHtml({ ...P, holder: null })}
@@ -678,7 +680,7 @@ function resultsOtherHtml(withAnswer, animate) {
     ${!withAnswer && timed() && !closedShown.has(S.id + ':' + S.qIndex) ? `<div class="timeup">⏰ Tempo esgotado!</div>` : ''}
     <div class="question-title" style="font-size:clamp(1.3em,2.6vw,2.2em);margin-top:6px">${t === 'fill' ? '✏️ Completa os espaços' : esc(q.text)}</div>
     ${body}
-    ${showSol ? explainHtml(q) : ''}
+    ${showSol && t !== 'guess' && t !== 'hangman' ? explainHtml(q) : ''}
     ${!withAnswer && hiddenReveal() && seeAnswers ? `<p class="center private-note">👁 Só neste ecrã: a solução está visível. Os formandos não a veem.</p>` : ''}
     <p class="center" style="font-size:1.3em;margin-top:16px">${withAnswer && t === 'fill' ? `✅ ${Object.keys(S.lastPoints || {}).filter(id => (S.lastPoints[id] || 0) > 0).length} com pelo menos uma certa · ` : ''}${showSol && t === 'rank' && q.ordered ? `✅ ${S.rankPerfect || 0} acertaram a ordem toda · ` : ''}${t === 'guess' ? `🟩 ${S.guessSolved || 0} adivinharam · ` : ''}${t === 'hangman' ? `🪢 ${S.hangSolved || 0} acertaram · ` : ''}${showSol && t === 'scramble' ? `✅ ${(S.attempts || []).filter(a => a.correct).reduce((n, a) => n + a.count, 0)} acertaram · ` : ''}${showSol && t === 'cross' ? `✅ ${Object.values(S.lastPoints || {}).filter(v => v > 0).length} com pelo menos uma palavra certa · ` : ''}${showSol && t === 'number' ? `🎯 ${(S.numberStats || {}).exact || 0} em cheio · ` : ''}${showSol && t === 'spot' ? (spotCountQ(q) > 1 ? `🎯 ${Object.values(S.lastPoints || {}).filter(v => v > 0).length} encontraram pelo menos um · ` : `🎯 ${(S.spotHits || []).filter(h => h[2]).length} acertaram · `) : ''}${showSol && t === 'match' ? `✅ ${Object.values(S.lastPoints || {}).filter(v => v > 0).length} com pelo menos uma ligação certa · ` : ''}${total} responderam · ${S.players.length - total} sem resposta</p>`;
 }

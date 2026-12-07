@@ -1,5 +1,5 @@
 // SHT em inglês (Health and Safety at Work): quiz de 24 perguntas + jogos com 16 palavras
-// (palavras cruzadas e adivinha a palavra).
+// (palavras cruzadas e adivinha a palavra) + jogo da forca com 18 palavras.
 // node exemplos/sht-ingles.js  → cria exemplos/sht-ingles.json (um só questionário, pronto a importar)
 // A app aceita até 15 palavras e 5 min por grelha: nas palavras cruzadas, as 16 palavras ficam em duas grelhas de 8, por tema.
 const fs = require('fs'), path = require('path');
@@ -8,8 +8,11 @@ const fs = require('fs'), path = require('path');
 const mc = (text, options, c, explain, time = 45) => ({ type: 'mc', text, options, correct: [c], time, explain });
 const cross = (text, words) => ({ type: 'cross', text, time: 300, entries: words.map(word => ({ word, clue: CLUE[word] })) });
 // adivinha a palavra com cores: verde = letra certa no sítio certo, laranja = a letra existe mas noutro sítio,
-// vermelho = não existe; a pista fica escondida e só aparece se não acertarem ao fim de 3 tentativas
-const guess = (answer, hint, k, n) => ({ type: 'guess', text: `Guess the word: ${answer.length} letters (${k} of ${n})`, answer, maxTries: 6, hint, hintAfter: 3, time: 120 });
+// vermelho = não existe; a pista fica escondida e só aparece se não acertarem ao fim de 3 tentativas.
+// Quando se revela a palavra, a explicação mostra a pista (quem acerta cedo não chegou a vê-la).
+const guess = (answer, hint, k, n) => ({ type: 'guess', text: `Guess the word: ${answer.length} letters (${k} of ${n})`, answer, maxTries: 6, hint, hintAfter: 3, time: 120, explain: `${answer}: ${hint}.` });
+// forca: a pista é a pergunta (fica à vista durante o jogo); quando se revela a palavra aparece a explicação (uma dica de segurança)
+const forca = (answer, clue, explain, k, n) => ({ type: 'hangman', text: `Hangman (${k} of ${n}): ${clue}`, answer, maxWrong: 7, time: 120, explain });
 
 // as palavras e as pistas, pela ordem da lista do formador
 const WORDS = [
@@ -31,6 +34,28 @@ const WORDS = [
   ['SIGNS', 'Their shape and colour tell you the message'],
 ];
 const CLUE = Object.fromEntries(WORDS);
+
+// jogo da forca: palavra, pista (do formador) e explicação, pela ordem da lista do formador
+const HANG = [
+  ['PROTECTION', 'What PPE gives you', 'PPE means personal protective equipment: gloves, goggles, earmuffs, safety footwear. Use it when the risk cannot be removed in other ways.'],
+  ['ERGONOMICS', 'The science of fitting work to people', 'Ergonomics adapts chairs, tables, tools and tasks to the worker, to avoid back pain and injuries caused by bad posture and repetitive work.'],
+  ['EXTINGUISHER', 'Equipment to put out a fire', 'Use an extinguisher only on a small fire and only if you know how. Aim at the base of the flames. Red signs show where extinguishers are.'],
+  ['DEFIBRILLATOR', 'Device that gives an electric shock to restart the heart', "An automatic defibrillator (AED) is used when a person's heart stops. It tells you what to do, step by step. Always call 112."],
+  ['VENTILATION', 'Fresh air that removes fumes', 'Ventilation brings in fresh air and takes away fumes, dust and heat. Keep it on when you work with glues and solvents.'],
+  ['PICTOGRAM', 'Symbol on a chemical label', 'Hazard pictograms are red diamonds with a black symbol on a white background. Each one shows a type of danger: flame, skull, exclamation mark…'],
+  ['VIBRATION', 'Shaking that comes from tools and machines', 'Long exposure to vibration can damage your hands, arms and back. Use low-vibration tools, take breaks and keep your hands warm.'],
+  ['BANDAGE', 'Used to cover and hold a wound', 'A bandage holds a dressing on a wound and helps to stop bleeding. Wear gloves when you help someone who is bleeding.'],
+  ['SOLVENT', 'Chemical used with glues in shoe factories', 'Many solvents are flammable and give off vapours that cause headaches and dizziness. Keep containers closed and the area well ventilated.'],
+  ['ACCIDENT', 'An unexpected event that causes injury', 'Report every accident at work to your supervisor, even a small one, so that the cause can be found and fixed.'],
+  ['EMERGENCY', 'A situation where you call 112', "In an emergency, stay calm, call 112, say what happened and where, and follow your company's emergency plan."],
+  ['POSTURE', 'The position of your body while working', 'Good posture: back straight, shoulders relaxed, feet flat on the floor. Change position often and take short breaks.'],
+  ['DECIBEL', 'Unit used to measure noise', 'Noise is measured in decibels, dB(A). From 80 dB(A) the employer must give hearing protection; from 85 dB(A) workers must wear it.'],
+  ['SUPERVISOR', 'The person you notify after an accident', 'Tell your supervisor about every accident or near miss straight away. Reporting helps to prevent the next accident.'],
+  ['WAREHOUSE', 'Place where boxes and loads are stored', 'In a warehouse, keep the aisles clear, put heavy loads on the lower shelves and never climb on the shelves.'],
+  ['FIRST AID KIT', 'Green box with plasters and gloves', 'A workplace should have a complete first aid kit in an easy-to-reach place. Know where it is and who is trained in first aid.'],
+  ['SAFETY FOOTWEAR', 'Boots with a toe cap', 'Safety footwear has a toe cap that protects your toes from falling objects. S3 footwear also stops nails from going through the sole.'],
+  ['HEARING PROTECTION', 'Earmuffs or ear plugs', 'Wear hearing protection all the time in noisy areas. Taking it off, even for a short time, greatly reduces the protection.'],
+];
 
 const questions = [
   // ---------- Quiz: 24 perguntas (respostas do formador: 1 B, 2 C, 3 C, 4 B, 5 C, 6 B, 7 B, 8 B, 9 C, 10 B, 11 C, 12 B,
@@ -91,6 +116,9 @@ const questions = [
 
   // ---------- Jogo 2: adivinha a palavra (as mesmas 16 palavras; 2 min cada; o formador escolhe quantas faz) ----------
   ...WORDS.map(([w, h], k) => guess(w, h, k + 1, WORDS.length)),
+
+  // ---------- Jogo 3: forca (18 palavras novas; 7 erros, 2 min cada) ----------
+  ...HANG.map(([w, clue, ex], k) => forca(w, clue, ex, k + 1, HANG.length)),
 ];
 fs.writeFileSync(path.join(__dirname, 'sht-ingles.json'), JSON.stringify({ title: 'Health and Safety at Work · Extra quiz and word games', questions }, null, 2));
 console.log('ok', questions.length);

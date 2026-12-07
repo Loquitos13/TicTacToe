@@ -446,7 +446,8 @@
       "maxTries": 6,
       "hint": "Unwanted sound, measured in decibels",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "NOISE: Unwanted sound, measured in decibels."
     },
     {
       "type": "guess",
@@ -455,7 +456,8 @@
       "maxTries": 6,
       "hint": "Safety footwear with a toe cap",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "BOOTS: Safety footwear with a toe cap."
     },
     {
       "type": "guess",
@@ -464,7 +466,8 @@
       "maxTries": 6,
       "hint": "They protect your hands from cuts and chemicals",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "GLOVES: They protect your hands from cuts and chemicals."
     },
     {
       "type": "guess",
@@ -473,7 +476,8 @@
       "maxTries": 6,
       "hint": "A source or situation that can cause harm",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "HAZARD: A source or situation that can cause harm."
     },
     {
       "type": "guess",
@@ -482,7 +486,8 @@
       "maxTries": 6,
       "hint": "The probability that harm will happen",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "RISK: The probability that harm will happen."
     },
     {
       "type": "guess",
@@ -491,7 +496,8 @@
       "maxTries": 6,
       "hint": "Always read it before using a chemical",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "LABEL: Always read it before using a chemical."
     },
     {
       "type": "guess",
@@ -500,7 +506,8 @@
       "maxTries": 6,
       "hint": "Keep it straight when you lift",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "SPINE: Keep it straight when you lift."
     },
     {
       "type": "guess",
@@ -509,7 +516,8 @@
       "maxTries": 6,
       "hint": "A green sign shows where it is",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "EXIT: A green sign shows where it is."
     },
     {
       "type": "guess",
@@ -518,7 +526,8 @@
       "maxTries": 6,
       "hint": "Solvents and glues release them into the air",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "FUMES: Solvents and glues release them into the air."
     },
     {
       "type": "guess",
@@ -527,7 +536,8 @@
       "maxTries": 6,
       "hint": "A wet floor can make you do this",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "SLIP: A wet floor can make you do this."
     },
     {
       "type": "guess",
@@ -536,7 +546,8 @@
       "maxTries": 6,
       "hint": "What electricity can give you",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "SHOCK: What electricity can give you."
     },
     {
       "type": "guess",
@@ -545,7 +556,8 @@
       "maxTries": 6,
       "hint": "Physical harm caused by an accident",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "INJURY: Physical harm caused by an accident."
     },
     {
       "type": "guess",
@@ -554,7 +566,8 @@
       "maxTries": 6,
       "hint": "Hearing protection worn over the ears",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "EARMUFF: Hearing protection worn over the ears."
     },
     {
       "type": "guess",
@@ -563,7 +576,8 @@
       "maxTries": 6,
       "hint": "Keeps workplaces clean and stops micro-organisms",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "HYGIENE: Keeps workplaces clean and stops micro-organisms."
     },
     {
       "type": "guess",
@@ -572,7 +586,8 @@
       "maxTries": 6,
       "hint": "The part of a safety boot that protects your toes",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "TOECAP: The part of a safety boot that protects your toes."
     },
     {
       "type": "guess",
@@ -581,7 +596,152 @@
       "maxTries": 6,
       "hint": "Their shape and colour tell you the message",
       "hintAfter": 3,
-      "time": 120
+      "time": 120,
+      "explain": "SIGNS: Their shape and colour tell you the message."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (1 of 18): What PPE gives you",
+      "answer": "PROTECTION",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "PPE means personal protective equipment: gloves, goggles, earmuffs, safety footwear. Use it when the risk cannot be removed in other ways."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (2 of 18): The science of fitting work to people",
+      "answer": "ERGONOMICS",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "Ergonomics adapts chairs, tables, tools and tasks to the worker, to avoid back pain and injuries caused by bad posture and repetitive work."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (3 of 18): Equipment to put out a fire",
+      "answer": "EXTINGUISHER",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "Use an extinguisher only on a small fire and only if you know how. Aim at the base of the flames. Red signs show where extinguishers are."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (4 of 18): Device that gives an electric shock to restart the heart",
+      "answer": "DEFIBRILLATOR",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "An automatic defibrillator (AED) is used when a person's heart stops. It tells you what to do, step by step. Always call 112."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (5 of 18): Fresh air that removes fumes",
+      "answer": "VENTILATION",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "Ventilation brings in fresh air and takes away fumes, dust and heat. Keep it on when you work with glues and solvents."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (6 of 18): Symbol on a chemical label",
+      "answer": "PICTOGRAM",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "Hazard pictograms are red diamonds with a black symbol on a white background. Each one shows a type of danger: flame, skull, exclamation mark…"
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (7 of 18): Shaking that comes from tools and machines",
+      "answer": "VIBRATION",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "Long exposure to vibration can damage your hands, arms and back. Use low-vibration tools, take breaks and keep your hands warm."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (8 of 18): Used to cover and hold a wound",
+      "answer": "BANDAGE",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "A bandage holds a dressing on a wound and helps to stop bleeding. Wear gloves when you help someone who is bleeding."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (9 of 18): Chemical used with glues in shoe factories",
+      "answer": "SOLVENT",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "Many solvents are flammable and give off vapours that cause headaches and dizziness. Keep containers closed and the area well ventilated."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (10 of 18): An unexpected event that causes injury",
+      "answer": "ACCIDENT",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "Report every accident at work to your supervisor, even a small one, so that the cause can be found and fixed."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (11 of 18): A situation where you call 112",
+      "answer": "EMERGENCY",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "In an emergency, stay calm, call 112, say what happened and where, and follow your company's emergency plan."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (12 of 18): The position of your body while working",
+      "answer": "POSTURE",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "Good posture: back straight, shoulders relaxed, feet flat on the floor. Change position often and take short breaks."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (13 of 18): Unit used to measure noise",
+      "answer": "DECIBEL",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "Noise is measured in decibels, dB(A). From 80 dB(A) the employer must give hearing protection; from 85 dB(A) workers must wear it."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (14 of 18): The person you notify after an accident",
+      "answer": "SUPERVISOR",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "Tell your supervisor about every accident or near miss straight away. Reporting helps to prevent the next accident."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (15 of 18): Place where boxes and loads are stored",
+      "answer": "WAREHOUSE",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "In a warehouse, keep the aisles clear, put heavy loads on the lower shelves and never climb on the shelves."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (16 of 18): Green box with plasters and gloves",
+      "answer": "FIRST AID KIT",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "A workplace should have a complete first aid kit in an easy-to-reach place. Know where it is and who is trained in first aid."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (17 of 18): Boots with a toe cap",
+      "answer": "SAFETY FOOTWEAR",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "Safety footwear has a toe cap that protects your toes from falling objects. S3 footwear also stops nails from going through the sole."
+    },
+    {
+      "type": "hangman",
+      "text": "Hangman (18 of 18): Earmuffs or ear plugs",
+      "answer": "HEARING PROTECTION",
+      "maxWrong": 7,
+      "time": 120,
+      "explain": "Wear hearing protection all the time in noisy areas. Taking it off, even for a short time, greatly reduces the protection."
     }
   ]
 }
