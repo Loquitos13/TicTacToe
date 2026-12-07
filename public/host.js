@@ -336,7 +336,7 @@ function questionHtml() {
        <div class="n" id="ringN">${Math.ceil(S.remainingMs / 1000)}</div></div>`
     : `<div class="live-pill"><span class="dot"></span> Pergunta aberta</div>`;
   return phonesNote() + repsLine() + `<div class="question-title slide-up ${qType(q) === 'fill' ? '' : lenCls(q.text)}">${qType(q) === 'fill' ? '✏️ Completa os espaços' : esc(q.text)}</div>
-    ${q.image && qType(q) !== 'spot' ? `<img class="qimage" src="${esc(q.image)}">` : ''}
+    ${q.image && qType(q) !== 'spot' && qType(q) !== 'hangman' ? `<img class="qimage" src="${esc(q.image)}">` : ''}
     <div class="qmid">${left}
       <div class="progress-wrap"><div class="progress"><div id="ansBar" style="width:${of ? n / of * 100 : 0}%"></div></div>
         <div id="allDone" class="all-done ${of && n >= of ? '' : 'hidden'}">✅ Todos responderam!</div></div>
@@ -359,7 +359,7 @@ function questionBodyHtml(q) {
       <p class="cloud-hint">🔤 Forma a palavra no telemóvel, tocando nas letras pela ordem</p>`; }
   if (t === 'cross') return crossStageHtml(q, false);
   if (t === 'potato') return `<div id="potBox">${potatoBoxHtml()}</div>`;
-  if (t === 'hangman') return `${hangBlanksHtml(q, false)}<p class="cloud-hint">🪢 Escolham letras no telemóvel — cada erro e o boneco perde uma peça! (${q.maxWrong || 7} erros)</p>
+  if (t === 'hangman') return `${hangClueHtml(q, false)}<p class="cloud-hint">🪢 Escolham letras no telemóvel — cada erro e o boneco perde uma peça! (${q.maxWrong || 7} erros)</p>
     <div class="hm-boards" id="hangBoards">${hangBoardsHtml()}</div>`;
   if (t === 'number') { const st = q.step || 1, n = Math.round((q.max - q.min) / st), few = n <= 20;
     const ticks = few ? Array.from({ length: n + 1 }, (_, k) => Math.round((q.min + k * st) * 1e6) / 1e6) : [q.min, q.max];
@@ -374,13 +374,15 @@ function questionBodyHtml(q) {
     <div class="gb-wrap" id="guessBoards">${guessBoardsHtml()}</div>`;
   if (t === 'cloud') return `<div class="cloud-hint">☁️ Cada formando escreve até ${q.words || 3} palavra${(q.words || 3) > 1 ? 's' : ''} no telemóvel — a nuvem cresce em direto</div><div class="cloud" id="liveCloud"></div>`;
   if (t === 'rank') return `<div class="cloud-hint">🔢 Ordena no telemóvel: toca nas opções pela ordem, da 1ª à última${q.ordered ? '' : ' (não há ordem certa: é a tua opinião)'}</div>
-    <div class="opts rank-opts ${q.options.some(o => String(o).length > 60) ? 'long' : ''}">${(S.rankOrder || q.options.map((_, i) => i)).map((i, k) => `<div class="opt opt-${k} pop-in" style="animation-delay:${k * 90}ms"><span class="letter">${LETTERS[k]}</span><span class="txt">${esc(q.options[i])}</span></div>`).join('')}</div>`;
+    <div class="opts rank-opts ${q.options.length >= 4 ? 'two' : ''} ${q.options.some(o => String(o).length > 60) ? 'long' : ''}">${(S.rankOrder || q.options.map((_, i) => i)).map((i, k) => `<div class="opt opt-${k} pop-in" style="animation-delay:${k * 90}ms"><span class="letter">${LETTERS[k]}</span><span class="txt">${esc(q.options[i])}</span></div>`).join('')}</div>`;
   return `<div class="opts ${q.options.some(o => String(o).length > 60) ? 'long' : ''}">${q.options.map((o, i) => `<div class="opt opt-${i} pop-in" style="animation-delay:${i * 90}ms"><span class="letter">${LETTERS[i]}</span><span class="txt">${esc(o)}</span></div>`).join('')}</div>`;
 }
 const fmtN = n => Number(n).toLocaleString('pt-PT');
 // ---------- Jogo da forca no projetor: a palavra (só com a solução) e o boneco de cada formando, sem letras ----------
 // cada palavra fica junta na mesma linha (só parte a meio se sozinha não couber): «HEARING / PROTECTION», nunca «HEARING PROTEC / TION»
 const hangBlanksHtml = (q, show) => `<div class="scr-board words">${String(q.answer).trim().split(/\s+/).map(w => `<span class="scr-word">${[...cwNorm(w)].map((ch, i) => `<span class="scr-tile ${show ? 'ok pop-in' : 'gq'}" style="animation-delay:${i * 60}ms">${show ? esc(ch) : '?'}</span>`).join('')}</span>`).join('')}</div>`;
+// com imagem (ex.: um sinal de segurança como pista): a imagem fica à esquerda da palavra, para os bonecos da turma caberem no ecrã
+const hangClueHtml = (q, show) => q.image ? `<div class="hm-row"><img class="hm-sign" src="${esc(q.image)}" alt="">${hangBlanksHtml(q, show)}</div>` : hangBlanksHtml(q, show);
 function hangBoardsHtml() {
   const bs = (S.hangBoards || []).slice().sort((a, b) => (b.solved - a.solved) || (b.found / b.total - a.found / a.total) || a.wrong - b.wrong).slice(0, 48);
   const max = (S.question || {}).maxWrong || 7;
@@ -639,7 +641,7 @@ function resultsOtherHtml(withAnswer, animate) {
     if (poll) body += `<div class="gd">${dist.map((n, k) => `<div class="gd-row"><span>${k + 1}ª</span><div class="gd-bar"><div class="fill" data-w="${Math.round(n / mx * 100)}%" style="width:${Math.round(n / mx * 100)}%"></div><b>${n}</b></div></div>`).join('')}</div>
       <p class="center" style="opacity:.85;margin:4px 0 8px">Em que tentativa acertaram</p><div class="gb-wrap">${guessBoardsHtml()}</div>`;
   } else if (t === 'hangman') {
-    body = hangBlanksHtml(q, showSol) + (showSol ? explainHtml(q) : '') + (poll || showSol ? `<div class="hm-boards">${hangBoardsHtml()}</div>` : '');
+    body = hangClueHtml(q, showSol) + (showSol ? explainHtml(q) : '') + (poll || showSol ? `<div class="hm-boards">${hangBoardsHtml()}</div>` : '');
   } else if (t === 'potato') {
     const P = S.potato || { groups: [], all: [] };
     body = `<div class="big-msg" style="font-size:1.8em;margin:6px 0">🥔 Fim da batata quente!</div>${potatoGroupsHtml({ ...P, holder: null })}
@@ -662,13 +664,14 @@ function resultsOtherHtml(withAnswer, animate) {
   } else if (t === 'rank') {
     // posição média: quanto mais perto de 1, mais vezes ficou nos primeiros lugares
     const n = q.options.length, st = (S.rankStats || []).filter(x => x.avg != null).sort((a, b) => a.avg - b.avg);
-    body = !total ? '<p class="center">Ainda sem respostas.</p>' : `<div class="rank-res">${st.map((x, k) => {
+    body = !total ? '<p class="center">Ainda sem respostas.</p>' : `<div class="rank-res ${n >= 4 ? 'many' : ''} ${n >= 6 ? 'six' : ''}">${st.map((x, k) => {
       const w = Math.round((n - x.avg) / (n - 1 || 1) * 100), ok = showSol && q.ordered ? x.i === k : null;
       return `<div class="rank-row slide-up" style="animation-delay:${k * 110}ms"><span class="rank-pos">${k + 1}º</span>
         <div class="opt opt-${x.i % 6} ${ok === true ? 'right' : ''}"><div class="fill" data-w="${w}%"></div><span class="txt">${esc(x.text)}</span>
           <span class="cnt" style="font-size:.7em">média ${x.avg.toFixed(1).replace('.', ',')}º${x.first ? ` · ${x.first}× em 1º` : ''}</span>
           ${ok === true ? '<span class="tick">✔</span>' : ok === false ? `<span class="rank-good">certa: ${x.i + 1}º</span>` : ''}</div></div>`; }).join('')}</div>`;
-    if (showSol && q.ordered) body += `<div class="accepted">✅ Ordem certa: <b>${q.options.map((o, k) => `${k + 1}. ${esc(o)}`).join(' · ')}</b></div>`;
+    if (showSol) body += explainHtml(q);
+    if (showSol && q.ordered && !(total && st.length === n && st.every((x, k) => x.i === k))) body += `<div class="accepted" style="margin-top:10px">✅ Ordem certa: <b>${q.options.map((o, k) => `${k + 1}. ${esc(o)}`).join(' · ')}</b></div>`;
     body += `<p class="center" style="opacity:.85;margin:6px 0 0">Ordenado pela posição média que a turma deu a cada opção</p>`;
   } else {
     if (showSol && (q.accepted || []).length) body += `<div class="accepted">💡 Resposta modelo: <b>${q.accepted.map(esc).join(' · ')}</b></div>`;
@@ -678,9 +681,9 @@ function resultsOtherHtml(withAnswer, animate) {
   }
   return `${withAnswer ? '' : `<div class="big-msg slide-up" style="font-size:2em;margin:0 0 4px">${poll ? '📊 Sondagem' : '🔒 Respostas fechadas'} <small style="font-size:.5em;opacity:.8">· respostas fechadas</small></div>`}
     ${!withAnswer && timed() && !closedShown.has(S.id + ':' + S.qIndex) ? `<div class="timeup">⏰ Tempo esgotado!</div>` : ''}
-    <div class="question-title" style="font-size:clamp(1.3em,2.6vw,2.2em);margin-top:6px">${t === 'fill' ? '✏️ Completa os espaços' : esc(q.text)}</div>
+    <div class="question-title ${t === 'rank' && q.options.length >= 5 ? 'tight' : ''}" style="font-size:clamp(1.3em,2.6vw,2.2em);margin-top:6px">${t === 'fill' ? '✏️ Completa os espaços' : esc(q.text)}</div>
     ${body}
-    ${showSol && t !== 'guess' && t !== 'hangman' ? explainHtml(q) : ''}
+    ${showSol && t !== 'guess' && t !== 'hangman' && t !== 'rank' ? explainHtml(q) : ''}
     ${!withAnswer && hiddenReveal() && seeAnswers ? `<p class="center private-note">👁 Só neste ecrã: a solução está visível. Os formandos não a veem.</p>` : ''}
     <p class="center" style="font-size:1.3em;margin-top:16px">${withAnswer && t === 'fill' ? `✅ ${Object.keys(S.lastPoints || {}).filter(id => (S.lastPoints[id] || 0) > 0).length} com pelo menos uma certa · ` : ''}${showSol && t === 'rank' && q.ordered ? `✅ ${S.rankPerfect || 0} acertaram a ordem toda · ` : ''}${t === 'guess' ? `🟩 ${S.guessSolved || 0} adivinharam · ` : ''}${t === 'hangman' ? `🪢 ${S.hangSolved || 0} acertaram · ` : ''}${showSol && t === 'scramble' ? `✅ ${(S.attempts || []).filter(a => a.correct).reduce((n, a) => n + a.count, 0)} acertaram · ` : ''}${showSol && t === 'cross' ? `✅ ${Object.values(S.lastPoints || {}).filter(v => v > 0).length} com pelo menos uma palavra certa · ` : ''}${showSol && t === 'number' ? `🎯 ${(S.numberStats || {}).exact || 0} em cheio · ` : ''}${showSol && t === 'spot' ? (spotCountQ(q) > 1 ? `🎯 ${Object.values(S.lastPoints || {}).filter(v => v > 0).length} encontraram pelo menos um · ` : `🎯 ${(S.spotHits || []).filter(h => h[2]).length} acertaram · `) : ''}${showSol && t === 'match' ? `✅ ${Object.values(S.lastPoints || {}).filter(v => v > 0).length} com pelo menos uma ligação certa · ` : ''}${total} responderam · ${S.players.length - total} sem resposta</p>`;
 }

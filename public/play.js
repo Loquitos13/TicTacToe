@@ -239,7 +239,7 @@ function renderGameInner() {
       cloud: `☁️ Escreve até ${q.words || 3} palavra${(q.words || 3) > 1 ? 's' : ''}`, rank: '🔢 Toca nas opções pela ordem: 1º, 2º, 3º…', scramble: '🔤 Toca nas letras pela ordem para formar a palavra', guess: `🟩 Adivinha a palavra de ${q.len} letras`, hangman: '🪢 Escolhe letras — cada erro e o boneco perde uma peça!', cross: '✏️ Toca numa pista (ou numa casa) e escreve a palavra', number: '🔢 Escolhe o número', match: '🔗 Para cada item, toca na letra certa', spot: (q.spots || 1) > 1 ? `🎯 Encontra os ${q.spots} sítios na imagem` : '🎯 Toca no sítio certo da imagem' }[t];
     if (cwTeam) set('cwt' + s.qIndex + JSON.stringify([state.myValue, state.rep.name]), header() + qmeta() + `${q.hidden ? onScreenNote : `<div class="qtext">${esc(q.text)}</div>`}
       ${timedMode ? '<div class="timebar"><div id="tb"></div></div>' : ''}${crossTeamHtml(q, state.myValue, state.rep.name)}`);
-    else set('q' + s.qIndex, header() + qmeta() + `${q.hidden ? onScreenNote : t === 'fill' && q.parts ? '' : `<div class="qtext slide-up">${esc(q.text)}</div>`}${q.image && t !== 'spot' ? `<img class="qimg" src="${esc(q.image)}">` : ''}
+    else set('q' + s.qIndex, header() + qmeta() + `${q.hidden ? onScreenNote : t === 'fill' && q.parts ? '' : `<div class="qtext slide-up">${esc(q.text)}</div>`}${q.image && t !== 'spot' && t !== 'hangman' ? `<img class="qimg" src="${esc(q.image)}">` : ''}
       ${timedMode ? '<div class="timebar"><div id="tb"></div></div>' : `<p class="center" style="margin:10px 0;opacity:.85">${hint}</p>`}
       ${w.html}`, () => {
       w.bind((value, btn, meta, done) => {
@@ -521,7 +521,7 @@ function renderExam() {
   set('ex' + exIdx + JSON.stringify(ex.mine), header() + top + `
     <div class="ex-chips">${ex.questions.map((_, i) => `<button class="ex-chip ${ex.mine[i] != null ? 'done' : ''} ${i === exIdx ? 'cur' : ''}" data-go="${i}">${i + 1}</button>`).join('')}</div>
     <div class="qmeta"><span>Pergunta ${exIdx + 1} de ${n}</span><span>${mine != null ? '✅ respondida' : ''}</span></div>
-    ${(q.type === 'fill' && q.parts) ? '' : `<div class="qtext">${esc(q.text)}</div>`}${q.image && q.type !== 'spot' ? `<img class="qimg" src="${esc(q.image)}">` : ''}
+    ${(q.type === 'fill' && q.parts) ? '' : `<div class="qtext">${esc(q.text)}</div>`}${q.image && q.type !== 'spot' && q.type !== 'hangman' ? `<img class="qimg" src="${esc(q.image)}">` : ''}
     ${exW.html}
     <div class="ex-nav"><button class="btn ghost" id="exPrev" ${exIdx === 0 ? 'disabled' : ''}>← Anterior</button>
       ${exIdx < n - 1 ? `<button class="btn ghost" id="exNext">Seguinte →</button>` : `<button class="btn primary" id="exEnd">Rever e entregar ✅</button>`}</div>
@@ -651,7 +651,9 @@ function answerWidget(q, cur, exam) {
     const kb = () => ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map(row => `<div class="kb-row">${[...row].map(k => {
       const used = letters.includes(k), hit = used && mask.includes(k);
       return `<button class="kb-k ${used ? (hit ? 'g' : 'r') : ''}" data-k="${k}" ${used || done ? 'disabled' : ''}>${k}</button>`; }).join('')}</div>`).join('');
-    const box = () => `<div class="hm-wrap">${hangmanSvg(wrong, max, solved, fresh)}</div>${hangWordHtml(mask)}<p class="gw-msg">${msg()}</p><div class="kb" id="hmKb">${kb()}</div>`;
+    // com imagem (ex.: um sinal de segurança como pista), a imagem fica ao lado do boneco: o teclado continua à vista
+    const draw = () => `<div class="hm-wrap">${hangmanSvg(wrong, max, solved, fresh)}</div>`;
+    const box = () => `${q.image ? `<div class="hm-top">${draw()}<img class="hm-sign" src="${esc(q.image)}" alt=""></div>` : draw()}${hangWordHtml(mask)}<p class="gw-msg">${msg()}</p><div class="kb" id="hmKb">${kb()}</div>`;
     return {
       html: `<div id="hmBox">${box()}</div>`,
       bind: () => {
