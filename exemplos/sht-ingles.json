@@ -1,5 +1,5 @@
 {
-  "title": "Health and Safety at Work · Extra quiz and crosswords",
+  "title": "Health and Safety at Work · Extra quiz and word games",
   "questions": [
     {
       "type": "mc",
@@ -246,6 +246,150 @@
           "clue": "A wet floor can make you do this"
         }
       ]
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 5 letters (1 of 16)",
+      "answer": "NOISE",
+      "maxTries": 6,
+      "hint": "Unwanted sound, measured in decibels",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 5 letters (2 of 16)",
+      "answer": "BOOTS",
+      "maxTries": 6,
+      "hint": "Safety footwear with a toe cap",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 6 letters (3 of 16)",
+      "answer": "GLOVES",
+      "maxTries": 6,
+      "hint": "They protect your hands from cuts and chemicals",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 6 letters (4 of 16)",
+      "answer": "HAZARD",
+      "maxTries": 6,
+      "hint": "A source or situation that can cause harm",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 4 letters (5 of 16)",
+      "answer": "RISK",
+      "maxTries": 6,
+      "hint": "The probability that harm will happen",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 5 letters (6 of 16)",
+      "answer": "LABEL",
+      "maxTries": 6,
+      "hint": "Always read it before using a chemical",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 5 letters (7 of 16)",
+      "answer": "SPINE",
+      "maxTries": 6,
+      "hint": "Keep it straight when you lift",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 4 letters (8 of 16)",
+      "answer": "EXIT",
+      "maxTries": 6,
+      "hint": "A green sign shows where it is",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 5 letters (9 of 16)",
+      "answer": "FUMES",
+      "maxTries": 6,
+      "hint": "Solvents and glues release them into the air",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 4 letters (10 of 16)",
+      "answer": "SLIP",
+      "maxTries": 6,
+      "hint": "A wet floor can make you do this",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 5 letters (11 of 16)",
+      "answer": "SHOCK",
+      "maxTries": 6,
+      "hint": "What electricity can give you",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 6 letters (12 of 16)",
+      "answer": "INJURY",
+      "maxTries": 6,
+      "hint": "Physical harm caused by an accident",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 7 letters (13 of 16)",
+      "answer": "EARMUFF",
+      "maxTries": 6,
+      "hint": "Hearing protection worn over the ears",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 7 letters (14 of 16)",
+      "answer": "HYGIENE",
+      "maxTries": 6,
+      "hint": "Keeps workplaces clean and stops micro-organisms",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 6 letters (15 of 16)",
+      "answer": "TOECAP",
+      "maxTries": 6,
+      "hint": "The part of a safety boot that protects your toes",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Guess the word: 5 letters (16 of 16)",
+      "answer": "SIGNS",
+      "maxTries": 6,
+      "hint": "Their shape and colour tell you the message",
+      "hintAfter": 3,
+      "time": 120
     }
   ]
 }

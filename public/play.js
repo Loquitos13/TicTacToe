@@ -624,7 +624,11 @@ function answerWidget(q, cur, exam) {
             if (exam) {
               state.exam.mine[at] = tries.map(x => x.word); (state.exam.guess ||= {})[at] = { tries, done, solved };
               setTimeout(() => { if (exIdx !== at) return; const nf = state.exam.questions.findIndex((_, i) => i > at && state.exam.mine[i] == null); if (nf >= 0) exIdx = nf; render(); }, 1600);
-            } else { state.guess = { tries, done, solved }; setTimeout(() => { state.answered = true; render(); }, 1600); }
+            } else {
+              // só se ainda for esta palavra: se o formador já passou à atividade seguinte, não a dá como respondida
+              const mine = state.guess = { tries, done, solved };
+              setTimeout(() => { if (state && state.guess === mine) { state.answered = true; render(); } }, 1600);
+            }
           });
         };
         const press = k => { if (done || busy) return; if (k === '⌫') typed = typed.slice(0, -1); else if (k === '⏎') return tryWord(); else if (typed.length < L) typed += k; paint(); };
@@ -666,7 +670,10 @@ function answerWidget(q, cur, exam) {
             if (exam) {
               state.exam.mine[at] = letters; (state.exam.hang ||= {})[at] = { letters, wrong, mask, done, solved };
               setTimeout(() => { if (exIdx !== at) return; const nf = state.exam.questions.findIndex((_, i) => i > at && state.exam.mine[i] == null); if (nf >= 0) exIdx = nf; render(); }, 1800);
-            } else { state.hang = { letters, wrong, mask, done, solved }; setTimeout(() => { state.answered = true; render(); }, 1800); }
+            } else {
+              const mine = state.hang = { letters, wrong, mask, done, solved };   // (como na adivinha: só se ainda for esta palavra)
+              setTimeout(() => { if (state && state.hang === mine) { state.answered = true; render(); } }, 1800);
+            }
           });
         };
         const bindKeys = () => $$('#hmKb .kb-k').forEach(b => b.onclick = () => press(b.dataset.k));
