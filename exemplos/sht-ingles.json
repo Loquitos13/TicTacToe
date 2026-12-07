@@ -170,6 +170,174 @@
       "time": 45
     },
     {
+      "type": "mc",
+      "text": "Which law sets the general framework for safety and health at work in Portugal?",
+      "options": [
+        "Law 98/2009",
+        "Law 102/2009",
+        "Decree-Law 330/93",
+        "Decree-Law 182/2006"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "What does R = P × E mean?",
+      "options": [
+        "Risk = Price × Equipment",
+        "Risk = Probability × Severity",
+        "Risk = People × Exposure",
+        "Risk = Pressure × Energy"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "What is homeothermy?",
+      "options": [
+        "A type of heater",
+        "The body keeping its temperature stable at about 37 °C",
+        "A heat stress symptom",
+        "A cold-room procedure"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "Which of these is a symptom of exposure to cold?",
+      "options": [
+        "Heavy sweating",
+        "Dizziness",
+        "Chilblains",
+        "Red, hot skin"
+      ],
+      "correct": [
+        2
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "Electrocution is…",
+      "options": [
+        "A light tingling",
+        "Static electricity",
+        "An electrical accident that causes death",
+        "A burn from a hot surface"
+      ],
+      "correct": [
+        2
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "What is a \"hand-arm vibration syndrome\" caused by?",
+      "options": [
+        "Loud music",
+        "Vibrating tools used for long periods",
+        "Heavy lifting",
+        "Cold water"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "What shape and colour is a fire-fighting sign?",
+      "options": [
+        "Blue circle",
+        "Yellow triangle",
+        "Red square or rectangle",
+        "Green square"
+      ],
+      "correct": [
+        2
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "What must happen to a first aid item after it is used?",
+      "options": [
+        "Nothing",
+        "It is replaced straight away",
+        "It is replaced once a year",
+        "It is thrown away with the kit"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "Which of these is NOT a route by which chemicals enter the body?",
+      "options": [
+        "Inhalation",
+        "Skin contact",
+        "Ingestion",
+        "Hearing"
+      ],
+      "correct": [
+        3
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "What is the main idea of ergonomics?",
+      "options": [
+        "The worker adapts to the machine",
+        "The workstation adapts to the worker",
+        "Work faster",
+        "Use more machines"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "What is an \"in itinere\" accident?",
+      "options": [
+        "An accident during a break",
+        "An accident on the way between home and work",
+        "An accident abroad",
+        "An accident with a vehicle at work only"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "Which pictogram warns that a product is flammable?",
+      "options": [
+        "Skull and crossbones",
+        "Flame",
+        "Exclamation mark",
+        "Dead tree and fish"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
       "type": "cross",
       "text": "Crossword 1 of 2 · Protection and signs",
       "time": 300,

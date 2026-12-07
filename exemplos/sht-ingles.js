@@ -1,4 +1,4 @@
-// SHT em inglês (Health and Safety at Work): quiz extra de 12 perguntas + jogos com 16 palavras
+// SHT em inglês (Health and Safety at Work): quiz de 24 perguntas + jogos com 16 palavras
 // (palavras cruzadas e adivinha a palavra).
 // node exemplos/sht-ingles.js  → cria exemplos/sht-ingles.json (um só questionário, pronto a importar)
 // A app aceita até 15 palavras e 5 min por grelha: nas palavras cruzadas, as 16 palavras ficam em duas grelhas de 8, por tema.
@@ -44,6 +44,19 @@ const questions = [
   mc('When lifting a load, where should the load be?', ['Far from your body', 'Close to your body', 'Above your head', 'On one side only'], 1),
   mc('What does a green sign show?', ['A danger', 'A prohibition', 'An exit or first aid', 'Fire equipment'], 2),
   mc('Which injury is common in the sewing section?', ['Burns', 'Tendinitis', 'Frostbite', 'Electric shock'], 1),
+  // respostas 13 a 24: B B B C C B C B D B B B
+  mc('Which law sets the general framework for safety and health at work in Portugal?', ['Law 98/2009', 'Law 102/2009', 'Decree-Law 330/93', 'Decree-Law 182/2006'], 1),
+  mc('What does R = P × E mean?', ['Risk = Price × Equipment', 'Risk = Probability × Severity', 'Risk = People × Exposure', 'Risk = Pressure × Energy'], 1),
+  mc('What is homeothermy?', ['A type of heater', 'The body keeping its temperature stable at about 37 °C', 'A heat stress symptom', 'A cold-room procedure'], 1),
+  mc('Which of these is a symptom of exposure to cold?', ['Heavy sweating', 'Dizziness', 'Chilblains', 'Red, hot skin'], 2),
+  mc('Electrocution is…', ['A light tingling', 'Static electricity', 'An electrical accident that causes death', 'A burn from a hot surface'], 2),
+  mc('What is a "hand-arm vibration syndrome" caused by?', ['Loud music', 'Vibrating tools used for long periods', 'Heavy lifting', 'Cold water'], 1),
+  mc('What shape and colour is a fire-fighting sign?', ['Blue circle', 'Yellow triangle', 'Red square or rectangle', 'Green square'], 2),
+  mc('What must happen to a first aid item after it is used?', ['Nothing', 'It is replaced straight away', 'It is replaced once a year', 'It is thrown away with the kit'], 1),
+  mc('Which of these is NOT a route by which chemicals enter the body?', ['Inhalation', 'Skin contact', 'Ingestion', 'Hearing'], 3),
+  mc('What is the main idea of ergonomics?', ['The worker adapts to the machine', 'The workstation adapts to the worker', 'Work faster', 'Use more machines'], 1),
+  mc('What is an "in itinere" accident?', ['An accident during a break', 'An accident on the way between home and work', 'An accident abroad', 'An accident with a vehicle at work only'], 1),
+  mc('Which pictogram warns that a product is flammable?', ['Skull and crossbones', 'Flame', 'Exclamation mark', 'Dead tree and fish'], 1),
 
   // ---------- Jogo 1: palavras cruzadas, duas grelhas de 8 palavras (5 min cada) ----------
   // (esta ordem das palavras dá a grelha mais compacta: cabe bem no telemóvel e no projetor)
