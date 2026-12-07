@@ -1,0 +1,251 @@
+{
+  "title": "Health and Safety at Work · Extra quiz and crosswords",
+  "questions": [
+    {
+      "type": "mc",
+      "text": "What does a yellow triangle with a black border mean?",
+      "options": [
+        "You must do something",
+        "There is a danger",
+        "Emergency exit",
+        "Fire equipment"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "Which emergency number do you call in Portugal and the rest of Europe?",
+      "options": [
+        "911",
+        "115",
+        "112",
+        "999"
+      ],
+      "correct": [
+        2
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "Which class of safety footwear has a puncture-resistant midsole?",
+      "options": [
+        "S1",
+        "S2",
+        "S3",
+        "All classes"
+      ],
+      "correct": [
+        2
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "What is the first thing to do when you see an accident?",
+      "options": [
+        "Move the victim",
+        "Check that the scene is safe",
+        "Take a photo",
+        "Go back to work"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "Which of these is a psychosocial risk?",
+      "options": [
+        "Slippery floor",
+        "Solvent fumes",
+        "Constant time pressure",
+        "Noise"
+      ],
+      "correct": [
+        2
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "What is the best way to protect workers from noise?",
+      "options": [
+        "Give everyone ear plugs",
+        "Reduce the noise at the source",
+        "Work faster",
+        "Turn up the radio"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "How do chemicals most often enter the body at work?",
+      "options": [
+        "Through the hair",
+        "By breathing them in",
+        "Through clothing only",
+        "They can't enter"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "Who pays for personal protective equipment?",
+      "options": [
+        "The worker",
+        "The employer",
+        "The insurer",
+        "The government"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "What should you do with an empty container that has no label?",
+      "options": [
+        "Use it for glue",
+        "Guess what was inside",
+        "Don't use it, and report it",
+        "Use it for water"
+      ],
+      "correct": [
+        2
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "When lifting a load, where should the load be?",
+      "options": [
+        "Far from your body",
+        "Close to your body",
+        "Above your head",
+        "On one side only"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "What does a green sign show?",
+      "options": [
+        "A danger",
+        "A prohibition",
+        "An exit or first aid",
+        "Fire equipment"
+      ],
+      "correct": [
+        2
+      ],
+      "time": 45
+    },
+    {
+      "type": "mc",
+      "text": "Which injury is common in the sewing section?",
+      "options": [
+        "Burns",
+        "Tendinitis",
+        "Frostbite",
+        "Electric shock"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 45
+    },
+    {
+      "type": "cross",
+      "text": "Crossword 1 of 2 · Protection and signs",
+      "time": 300,
+      "entries": [
+        {
+          "word": "EARMUFF",
+          "clue": "Hearing protection worn over the ears"
+        },
+        {
+          "word": "TOECAP",
+          "clue": "The part of a safety boot that protects your toes"
+        },
+        {
+          "word": "EXIT",
+          "clue": "A green sign shows where it is"
+        },
+        {
+          "word": "HYGIENE",
+          "clue": "Keeps workplaces clean and stops micro-organisms"
+        },
+        {
+          "word": "LABEL",
+          "clue": "Always read it before using a chemical"
+        },
+        {
+          "word": "BOOTS",
+          "clue": "Safety footwear with a toe cap"
+        },
+        {
+          "word": "SIGNS",
+          "clue": "Their shape and colour tell you the message"
+        },
+        {
+          "word": "GLOVES",
+          "clue": "They protect your hands from cuts and chemicals"
+        }
+      ]
+    },
+    {
+      "type": "cross",
+      "text": "Crossword 2 of 2 · Risks and accidents",
+      "time": 300,
+      "entries": [
+        {
+          "word": "HAZARD",
+          "clue": "A source or situation that can cause harm"
+        },
+        {
+          "word": "SPINE",
+          "clue": "Keep it straight when you lift"
+        },
+        {
+          "word": "RISK",
+          "clue": "The probability that harm will happen"
+        },
+        {
+          "word": "INJURY",
+          "clue": "Physical harm caused by an accident"
+        },
+        {
+          "word": "NOISE",
+          "clue": "Unwanted sound, measured in decibels"
+        },
+        {
+          "word": "SHOCK",
+          "clue": "What electricity can give you"
+        },
+        {
+          "word": "FUMES",
+          "clue": "Solvents and glues release them into the air"
+        },
+        {
+          "word": "SLIP",
+          "clue": "A wet floor can make you do this"
+        }
+      ]
+    }
+  ]
+}
