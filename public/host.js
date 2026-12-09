@@ -621,7 +621,7 @@ function resultsOtherHtml(withAnswer, animate) {
   if (t === 'fill') {
     const blanks = fillBlanksOf(q.text);
     body = `<div class="fill-sentence">${sentenceHtml(fillPartsOf(q.text), i => showSol ? `<span class="blank ok">${esc(blanks[i])}</span>` : `<span class="blank">${i + 1}</span>`)}</div>`;
-    if (poll) body += `<div class="opts" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${(S.fillStats || []).map((f, i) => `
+    if (poll) body += `<div class="opts fill-bars">${(S.fillStats || []).map((f, i) => `
       <div class="opt opt-${i % 6} slide-up" style="animation-delay:${i * 100}ms"><div class="fill" data-w="${pct(f.right)}%"></div>
         <span class="letter">${i + 1}</span><span class="txt">${showSol ? esc(f.word) : 'Espaço ' + (i + 1)}</span>
         <span class="cnt"><span class="num" data-n="${f.right}">${animate ? 0 : f.right}</span> <small class="pc" data-p="${pct(f.right)}" style="font-size:.55em;opacity:.85">${animate ? 0 : pct(f.right)}%</small></span></div>`).join('')}</div>

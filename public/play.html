@@ -113,6 +113,11 @@
   .wbank { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   .wchip { background: #fff; color: var(--ink); border-radius: 999px; padding: 10px 16px; font-weight: 700; font-size: 1.05em; box-shadow: 0 3px 0 rgba(0,0,0,.2); }
   .wchip:active { transform: translateY(2px); }
+  /* arrastar as palavras para os espaços (o dedo não faz deslizar a página quando começa numa palavra) */
+  .wchip, .slot.filled { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .wchip.dragging, .slot.dragging { opacity: .4; }
+  .slot.drop-on { outline: 3px solid var(--d); outline-offset: 2px; background: #ddd6fe; }
+  .drag-ghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; margin: 0; white-space: nowrap; box-shadow: 0 10px 26px rgba(0,0,0,.35); }
   .list-names { display: flex; flex-direction: column; gap: 10px; width: 100%; }
   .name-btn { width: 100%; font-size: 1.1em; }
   .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }

@@ -70,6 +70,9 @@
   /* separador do formador: painel com as respostas em direto */
   #livePanel { position: fixed; top: 64px; right: 10px; bottom: 84px; width: 340px; overflow: auto; z-index: 40; background: rgba(255,255,255,.97); color: #222; border-radius: 16px; padding: 10px 12px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
   body.live-on #tab-game #stage { margin-right: 350px; }
+  /* com as respostas em direto abertas o palco fica 350 px mais estreito: opções e parágrafos com letra um pouco mais pequena, para a revelação e a explicação caberem acima dos botões */
+  body.live-on #tab-game .opts:not(.rank-opts):not(.fill-bars) .opt { font-size: clamp(1em, 1.5vw, 1.35em); padding: 14px 18px; min-height: 70px; }
+  body.live-on #tab-game .fill-sentence { font-size: clamp(1.1em, 1.9vw, 1.6em); line-height: 1.75; padding: 16px 22px; }
   .lv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .lv-x { border: 0; background: #eee; border-radius: 8px; cursor: pointer; padding: 2px 8px; }
   .lv-note { margin: 2px 0 8px; font-size: .78em; color: #777; }
@@ -256,6 +259,9 @@
   .fill-sentence { background: #fff; color: var(--ink); border-radius: 20px; padding: 22px 26px; font-size: clamp(1.3em, 2.6vw, 2.1em); font-weight: 600; line-height: 1.9; text-align: center; margin: 6px 0 14px; }
   .blank { display: inline-block; min-width: 3.2em; border-bottom: 4px solid var(--d); color: var(--d); text-align: center; margin: 0 4px; padding: 0 6px; line-height: 1.3; }
   .blank.ok { color: #166534; border-color: var(--ok); background: #dcfce7; border-radius: 8px 8px 0 0; }
+  /* completar espaços: barras por espaço mais baixas, a palavra não se parte a meio e a última fila fica ao centro (longe do QR do canto) */
+  .opts.fill-bars { display: flex; flex-wrap: wrap; justify-content: center; }
+  .opts.fill-bars .opt { flex: 1 1 290px; max-width: 340px; font-size: clamp(1em, 1.5vw, 1.35em); padding: 12px 16px; min-height: 0; } .opts.fill-bars .opt .cnt { font-size: 1.2em; }
   .bank { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
   .chip-w { background: rgba(255,255,255,.2); border: 2px solid rgba(255,255,255,.5); padding: 8px 16px; border-radius: 999px; font-size: 1.3em; font-weight: 600; }
   .open-hint { background: rgba(255,255,255,.15); border-radius: 18px; padding: 26px; text-align: center; font-size: 1.6em; font-weight: 600; }

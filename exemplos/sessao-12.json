@@ -1,0 +1,655 @@
+{
+  "title": "Sessão 12 · Arquivo e gestão de documentos",
+  "questions": [
+    {
+      "type": "mc",
+      "poll": true,
+      "text": "Quando precisa de um ficheiro antigo, como costuma encontrá-lo?",
+      "options": [
+        "Pesquiso pelo nome do ficheiro",
+        "Abro as pastas, uma a uma",
+        "Procuro nos emails, nos anexos",
+        "Peço a um colega que mo envie",
+        "Muitas vezes não o encontro"
+      ],
+      "correct": [],
+      "time": 60
+    },
+    {
+      "type": "mc",
+      "text": "A proposta à Frota Ribeira já foi aceite e o contrato está assinado. Em que fase fica a proposta?",
+      "options": [
+        "Corrente",
+        "Intermédio",
+        "Definitivo",
+        "Já pode ser eliminada"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Intermédio: o assunto terminou (a proposta foi aceite e o contrato assinado), mas a proposta ainda pode ser pedida."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? Uma pasta «Diversos» é prática, desde que se arrume de vez em quando.",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: «Diversos» não é uma classe. Cada documento vai para a sua classe do plano de classificação."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? Quando um documento já não serve, qualquer pessoa o pode apagar.",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: só se elimina no fim do prazo da tabela, com autorização e registo."
+    },
+    {
+      "type": "mc",
+      "text": "Qual destes nomes segue as regras para a ata de 3/02/2027?",
+      "options": [
+        "Ata reunião equipa 3-2-2027.docx",
+        "03-02-2027_Ata_Reuniao_Equipa.docx",
+        "2027-02-03_Ata_Reuniao_Equipa.docx",
+        "2027-02-03 Ata Reunião Equipa.docx"
+      ],
+      "correct": [
+        2
+      ],
+      "time": 60,
+      "explain": "A data vai no início, no formato AAAA-MM-DD, e não há espaços nem acentos: usa-se o hífen ou o traço de sublinhado."
+    },
+    {
+      "type": "guess",
+      "text": "A palavra com cores (1 de 3): adivinhe a palavra de 5 letras",
+      "answer": "PRAZO",
+      "maxTries": 6,
+      "hint": "Só se elimina um documento no fim do … da tabela",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "A palavra com cores (2 de 3): adivinhe a palavra de 5 letras",
+      "answer": "PASTA",
+      "maxTries": 6,
+      "hint": "Novo › Nova …",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "A palavra com cores (3 de 3): adivinhe a palavra de 5 letras",
+      "answer": "SÉRIE",
+      "maxTries": 6,
+      "hint": "Cada classe do plano divide-se em várias, cada uma com o seu código",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "A palavra com cores (reserva): adivinhe a palavra de 6 letras",
+      "answer": "ATALHO",
+      "maxTries": 6,
+      "hint": "Põe um ficheiro em duas pastas sem o copiar",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "mc",
+      "text": "A PneuSul enviou a fatura corrigida e os colegas já têm a ligação da antiga. O que faz?",
+      "options": [
+        "Envia aos colegas uma ligação nova",
+        "Gerir versões › Carregar nova versão",
+        "Carrega-a com o nome «fatura (1)»",
+        "Apaga a antiga e carrega a nova"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Com Gerir versões › Carregar nova versão, o ficheiro continua a ser o mesmo: a ligação que os colegas têm passa a abrir a fatura corrigida."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? Se a IA leu o documento, a data que propõe no nome está sempre certa.",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: confira sempre a data no documento. Quando lhe falta a data, a IA pode inventar uma."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? Posso colar a lista de clientes no chatbot para a classificar mais depressa.",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: os dados pessoais dos clientes não se colam num chatbot."
+    },
+    {
+      "type": "mc",
+      "text": "A IA propôs o código 07.02 e o plano vai de 01 a 06. O que faz?",
+      "options": [
+        "Aceita o 07.02 que a IA propôs",
+        "Usa 05.03 e confere as outras",
+        "Acrescenta a classe 07 ao plano",
+        "Deixa o documento sem código"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "O código 07.02 não existe, porque o plano vai de 01 a 06: a IA inventou-o. Usa-se o código certo do plano (05.03) e conferem-se as outras propostas."
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (1 de 24): Conjunto de documentos guardados com regras",
+      "answer": "Arquivo",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (2 de 24): A fase do arquivo com o que se usa todos os dias",
+      "answer": "Corrente",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (3 de 24): A fase do que terminou, mas ainda pode ser pedido",
+      "answer": "Intermédio",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (4 de 24): A fase do que se guarda para sempre (também chamado histórico)",
+      "answer": "Definitivo",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (5 de 24): O plano que arruma os documentos em classes e séries",
+      "answer": "Classificação",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (6 de 24): Cada documento deve ter uma; a pasta «Diversos» não é uma",
+      "answer": "Classe",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (7 de 24): Só no fim do prazo da tabela, com autorização e registo",
+      "answer": "Eliminar",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (8 de 24): Etapa do ciclo de vida: o assunto terminou, mas o documento fica",
+      "answer": "Conservação",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (9 de 24): Põe um ficheiro em duas pastas sem o copiar",
+      "answer": "Atalho",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (10 de 24): «fatura» e «fatura (1)» parecem um…",
+      "answer": "Duplicado",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (11 de 24): Indica-se com V e dois algarismos",
+      "answer": "Versão",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (12 de 24): Usa-se no lugar dos espaços",
+      "answer": "Hífen",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (13 de 24): Botão direito › ________ › Mover",
+      "answer": "Organizar",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (14 de 24): O traço que também substitui os espaços",
+      "answer": "Sublinhado",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (15 de 24): Registo de quem fez o quê, e quando",
+      "answer": "Auditoria",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (16 de 24): No separador Detalhes: o dono do ficheiro",
+      "answer": "Proprietário",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (17 de 24): Detalhes › Adicionar …",
+      "answer": "Descrição",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (18 de 24): Separador que mostra quem mudou o nome e moveu",
+      "answer": "Atividade",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (19 de 24): O acesso geral certo para o arquivo",
+      "answer": "Restrito",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (20 de 24): Leitor, Comentador ou Editor",
+      "answer": "Permissões",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (21 de 24): O papel de quem vê e deixa comentários, mas não altera",
+      "answer": "Comentador",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (22 de 24): Dar entrada formal a um documento no sistema",
+      "answer": "Registo",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (23 de 24): O que a IA faz quando lhe falta uma data, se não lhe disserem que não",
+      "answer": "Inventar",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (24 de 24): A IA que testámos dentro do Google Drive",
+      "answer": "Gemini",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (1 de 12): adivinhe a palavra de 5 letras",
+      "answer": "PLANO",
+      "maxTries": 6,
+      "hint": "O de classificação arruma os documentos",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (2 de 12): adivinhe a palavra de 5 letras",
+      "answer": "CICLO",
+      "maxTries": 6,
+      "hint": "O … de vida do documento",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (3 de 12): adivinhe a palavra de 5 letras",
+      "answer": "FASES",
+      "maxTries": 6,
+      "hint": "Corrente, intermédio e definitivo são as três …",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (4 de 12): adivinhe a palavra de 5 letras",
+      "answer": "MOVER",
+      "maxTries": 6,
+      "hint": "Organizar › …",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (5 de 12): adivinhe a palavra de 5 letras",
+      "answer": "DATAS",
+      "maxTries": 6,
+      "hint": "Vão no início do nome, com o ano primeiro",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (6 de 12): adivinhe a palavra de 5 letras",
+      "answer": "NOMES",
+      "maxTries": 6,
+      "hint": "Os dos ficheiros começam pela data",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (7 de 12): adivinhe a palavra de 5 letras",
+      "answer": "DRIVE",
+      "maxTries": 6,
+      "hint": "O serviço da Google que usámos como arquivo",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (8 de 12): adivinhe a palavra de 5 letras",
+      "answer": "LOCAL",
+      "maxTries": 6,
+      "hint": "No separador Detalhes: a pasta onde o ficheiro está",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (9 de 12): adivinhe a palavra de 5 letras",
+      "answer": "GERIR",
+      "maxTries": 6,
+      "hint": "Informações do ficheiro › … versões",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (10 de 12): adivinhe a palavra de 5 letras",
+      "answer": "FONTE",
+      "maxTries": 6,
+      "hint": "Um dos filtros da pesquisa do Drive, ao lado de Modificado",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (11 de 12): adivinhe a palavra de 5 letras",
+      "answer": "PAPEL",
+      "maxTries": 6,
+      "hint": "Leitor, Comentador ou Editor: cada pessoa tem o seu …",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (12 de 12): adivinhe a palavra de 5 letras",
+      "answer": "DADOS",
+      "maxTries": 6,
+      "hint": "Os pessoais não se colam num chatbot",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "potato",
+      "text": "🥔 Batata quente: respondam à pergunta e passem a batata!",
+      "time": 30,
+      "fuseMin": 20,
+      "fuseMax": 40,
+      "pts": 100,
+      "penalty": 50,
+      "rounds": [
+        {
+          "theme": "Sessão 12 · revisão",
+          "questions": [
+            {
+              "q": "A proposta à Frota Ribeira já foi aceite e o contrato está assinado. Em que fase fica a proposta?",
+              "options": [
+                "Corrente",
+                "Intermédio",
+                "Definitivo",
+                "Já pode ser eliminada"
+              ],
+              "correct": 1,
+              "a": "Intermédio: o assunto terminou (a proposta foi aceite e o contrato assinado), mas a proposta ainda pode ser pedida."
+            },
+            {
+              "q": "Mito ou facto? Uma pasta «Diversos» é prática, desde que se arrume de vez em quando.",
+              "options": [
+                "Mito",
+                "Facto"
+              ],
+              "correct": 0,
+              "a": "É mito: «Diversos» não é uma classe. Cada documento vai para a sua classe do plano de classificação."
+            },
+            {
+              "q": "Mito ou facto? Quando um documento já não serve, qualquer pessoa o pode apagar.",
+              "options": [
+                "Mito",
+                "Facto"
+              ],
+              "correct": 0,
+              "a": "É mito: só se elimina no fim do prazo da tabela, com autorização e registo."
+            },
+            {
+              "q": "Qual destes nomes segue as regras para a ata de 3/02/2027?",
+              "options": [
+                "Ata reunião equipa 3-2-2027.docx",
+                "03-02-2027_Ata_Reuniao_Equipa.docx",
+                "2027-02-03_Ata_Reuniao_Equipa.docx",
+                "2027-02-03 Ata Reunião Equipa.docx"
+              ],
+              "correct": 2,
+              "a": "A data vai no início, no formato AAAA-MM-DD, e não há espaços nem acentos: usa-se o hífen ou o traço de sublinhado."
+            },
+            {
+              "q": "A PneuSul enviou a fatura corrigida e os colegas já têm a ligação da antiga. O que faz?",
+              "options": [
+                "Envia aos colegas uma ligação nova",
+                "Gerir versões › Carregar nova versão",
+                "Carrega-a com o nome «fatura (1)»",
+                "Apaga a antiga e carrega a nova"
+              ],
+              "correct": 1,
+              "a": "Com Gerir versões › Carregar nova versão, o ficheiro continua a ser o mesmo: a ligação que os colegas têm passa a abrir a fatura corrigida."
+            },
+            {
+              "q": "Mito ou facto? Se a IA leu o documento, a data que propõe no nome está sempre certa.",
+              "options": [
+                "Mito",
+                "Facto"
+              ],
+              "correct": 0,
+              "a": "É mito: confira sempre a data no documento. Quando lhe falta a data, a IA pode inventar uma."
+            },
+            {
+              "q": "Mito ou facto? Posso colar a lista de clientes no chatbot para a classificar mais depressa.",
+              "options": [
+                "Mito",
+                "Facto"
+              ],
+              "correct": 0,
+              "a": "É mito: os dados pessoais dos clientes não se colam num chatbot."
+            },
+            {
+              "q": "A IA propôs o código 07.02 e o plano vai de 01 a 06. O que faz?",
+              "options": [
+                "Aceita o 07.02 que a IA propôs",
+                "Usa 05.03 e confere as outras",
+                "Acrescenta a classe 07 ao plano",
+                "Deixa o documento sem código"
+              ],
+              "correct": 1,
+              "a": "O código 07.02 não existe, porque o plano vai de 01 a 06: a IA inventou-o. Usa-se o código certo do plano (05.03) e conferem-se as outras propostas."
+            },
+            {
+              "q": "Porque é que a data no nome se escreve AAAA-MM-DD?",
+              "options": [
+                "Porque é o formato usado em Portugal",
+                "Para a ordem alfabética ser a ordem cronológica",
+                "Porque o Google Drive só aceita esse formato",
+                "Para o nome ficar mais curto"
+              ],
+              "correct": 1,
+              "a": "Com o ano primeiro, os ficheiros ordenados pelo nome ficam também ordenados pela data."
+            },
+            {
+              "q": "Um mecânico saiu e ainda tem acesso à pasta «01 Clientes». O que se faz?",
+              "options": [
+                "Nada, desde que ele não abra a pasta",
+                "Retira-se o acesso na revisão de acessos",
+                "Muda-se o nome da pasta",
+                "Apaga-se a pasta e cria-se outra"
+              ],
+              "correct": 1,
+              "a": "Uma vez por mês revêem-se os acessos e retira-se o acesso a quem saiu da empresa."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "fill",
+      "text": "O ciclo de vida e as fases: Um documento é criado ou recebido, é utilizado, é [[conservado]] e chega ao destino final. O arquivo [[corrente]] tem o que se usa todos os dias; o [[intermédio]] guarda o que terminou mas ainda pode ser pedido; o [[definitivo]], também chamado [[histórico]], guarda o que tem valor para sempre.",
+      "options": [
+        "eliminado",
+        "temporário",
+        "antigo"
+      ],
+      "time": 90
+    },
+    {
+      "type": "fill",
+      "text": "O plano e os códigos: O plano de [[classificação]] arruma os documentos pelas [[funções]] da empresa, e não pelas pessoas. Cada classe divide-se em [[séries]], e cada uma recebe um código. Usa-se sempre o mesmo número de [[algarismos]] e nunca se reutiliza um código antigo. Quanto tempo se guarda cada documento diz a tabela de [[prazos]].",
+      "options": [
+        "pastas",
+        "letras",
+        "datas"
+      ],
+      "time": 90
+    },
+    {
+      "type": "fill",
+      "text": "As regras dos nomes: A data vai no [[início]] do nome, no formato [[AAAA-MM-DD]], para a ordem alfabética ser a ordem [[cronológica]]. Não se usam espaços nem [[acentos]]: usa-se o [[hífen]] ou o traço de sublinhado. A versão indica-se com V e dois algarismos, e a versão fechada leva a palavra [[Final]].",
+      "options": [
+        "fim",
+        "DD-MM-AAAA",
+        "ponto",
+        "Nova"
+      ],
+      "time": 90
+    },
+    {
+      "type": "fill",
+      "text": "No Google Drive: Para criar uma pasta, carrega-se em [[Novo]] › Nova pasta. Para dar um nome útil, botão direito › [[Mudar o nome]]. Para levar o ficheiro para a pasta certa, Organizar › [[Mover]]. Para o ficheiro aparecer em duas pastas sem o copiar, Organizar › Adicionar [[atalho]]. O que se apaga fica no [[lixo]] durante 30 dias.",
+      "options": [
+        "Copiar",
+        "cópia",
+        "Partilhar",
+        "arquivo"
+      ],
+      "time": 90
+    },
+    {
+      "type": "fill",
+      "text": "O Drive como sistema de arquivo: O botão Ver detalhes mostra o tipo, o tamanho, o local e o [[proprietário]]. O separador [[Atividade]] mostra quem mudou o nome e quem moveu o ficheiro, e funciona como registo de [[auditoria]]. Para manter o mesmo ficheiro com a fatura corrigida, usa-se [[Gerir versões]]. Por baixo da pesquisa há os filtros Tipo, Pessoas, Modificado e [[Fonte]].",
+      "options": [
+        "editor",
+        "Comentários",
+        "Fazer uma cópia",
+        "Tamanho"
+      ],
+      "time": 90
+    },
+    {
+      "type": "fill",
+      "text": "Partilhar com cuidado: Na janela Partilhar, cada pessoa tem um papel: Leitor, [[Comentador]] ou Editor. O acesso geral do arquivo deve ser [[Restrito]]. Com «Qualquer pessoa com o [[link]]», quem receber a ligação também abre. Uma vez por [[mês]] revêem-se os [[acessos]] e retira-se o acesso a quem saiu da empresa.",
+      "options": [
+        "Proprietário",
+        "Público",
+        "ano",
+        "email"
+      ],
+      "time": 90
+    },
+    {
+      "type": "mc",
+      "text": "Porque é que a data no nome se escreve AAAA-MM-DD?",
+      "options": [
+        "Porque é o formato usado em Portugal",
+        "Para a ordem alfabética ser a ordem cronológica",
+        "Porque o Google Drive só aceita esse formato",
+        "Para o nome ficar mais curto"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Com o ano primeiro, os ficheiros ordenados pelo nome ficam também ordenados pela data."
+    },
+    {
+      "type": "mc",
+      "text": "Um mecânico saiu e ainda tem acesso à pasta «01 Clientes». O que se faz?",
+      "options": [
+        "Nada, desde que ele não abra a pasta",
+        "Retira-se o acesso na revisão de acessos",
+        "Muda-se o nome da pasta",
+        "Apaga-se a pasta e cria-se outra"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Uma vez por mês revêem-se os acessos e retira-se o acesso a quem saiu da empresa."
+    }
+  ]
+}
