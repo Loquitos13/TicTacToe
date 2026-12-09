@@ -116,8 +116,12 @@
   /* arrastar as palavras para os espaços (o dedo não faz deslizar a página quando começa numa palavra) */
   .wchip, .slot.filled { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .wchip.dragging, .slot.dragging { opacity: .4; }
-  .slot.drop-on { outline: 3px solid var(--d); outline-offset: 2px; background: #ddd6fe; }
-  .drag-ghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; margin: 0; white-space: nowrap; box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+  /* espaços maiores (mais fáceis de acertar com o dedo); o espaço escolhido fica realçado: a palavra em que se toca vai para ali */
+  .fill-phone .slot { min-width: 3.2em; padding: 4px 10px; }
+  .fill-phone .slot.sel { outline: 3px dashed #f59e0b; outline-offset: 2px; background: #fff7d6; }
+  .fill-phone .slot.drop-on { outline: 3px solid #fff; outline-offset: 0; background: #ffd93d; color: var(--ink); box-shadow: 0 0 0 7px #7c3aed; transform: scale(1.12); }
+  .drag-ghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; margin: 0; white-space: nowrap; opacity: .92; box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+  .drag-ghost.ok { outline: 3px solid #22c55e; }
   .list-names { display: flex; flex-direction: column; gap: 10px; width: 100%; }
   .name-btn { width: 100%; font-size: 1.1em; }
   .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }

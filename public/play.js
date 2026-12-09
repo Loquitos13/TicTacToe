@@ -923,20 +923,31 @@ function answerWidget(q, cur, exam) {
   };
   if (t === 'fill') {
     const n = q.blanks, vals = Array.isArray(cur) ? cur.slice() : Array(n).fill(null);
-    const slot = i => `<button class="slot ${vals[i] ? 'filled' : ''}" data-b="${i}">${vals[i] ? esc(vals[i]) : (i + 1)}</button>`;
+    let sel = vals.findIndex(v => !v);   // espaço escolhido (realçado): a palavra em que se toca vai para aqui
+    const slot = i => `<button class="slot ${vals[i] ? 'filled' : ''} ${i === sel ? 'sel' : ''}" data-b="${i}">${vals[i] ? esc(vals[i]) : (i + 1)}</button>`;
     return {
       html: `<div class="fill-phone">${q.parts ? sentenceHtml(q.parts, slot) : Array.from({ length: n }, (_, i) => `<div>Espaço ${i + 1}: ${slot(i)}</div>`).join('')}</div>
-        <p class="center" style="margin:8px 0 6px;opacity:.85">Arrasta cada palavra para o seu espaço, ou toca nela. Toca num espaço para o limpar.</p>
+        <p class="center" style="margin:8px 0 6px;opacity:.85">Toca num espaço e depois na palavra (ou arrasta-a). Para corrigir, põe outra por cima.</p>
         <div class="wbank">${q.bank.map(w => `<button class="wchip" data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div>
         <button class="btn primary" id="fillSend" style="width:100%;margin-top:12px" ${vals.every(Boolean) ? '' : 'disabled'}>${exam ? '💾 Guardar resposta' : '📨 Enviar resposta'}</button>`,
       bind: on => {
-        const refresh = () => { $$('.slot').forEach(sl => { const i = +sl.dataset.b; sl.textContent = vals[i] || (i + 1); sl.classList.toggle('filled', !!vals[i]); }); $('#fillSend').disabled = !vals.every(Boolean); };
+        const slots = $$('.fill-phone .slot');
+        const nextEmpty = from => { for (let k = 1; k <= n; k++) { const j = (from + k) % n; if (!vals[j]) return j; } return -1; };
+        const refresh = () => { slots.forEach(sl => { const i = +sl.dataset.b; sl.textContent = vals[i] || (i + 1); sl.classList.toggle('filled', !!vals[i]); sl.classList.toggle('sel', i === sel); }); $('#fillSend').disabled = !vals.every(Boolean); };
         let dragEnd = 0, dragEl = null;   // o clique que o browser manda logo a seguir a um arrasto (na própria palavra) não conta como toque
         const afterDrag = el => el === dragEl && performance.now() - dragEnd < 300;
-        $$('.wchip').forEach(c => c.onclick = () => { if (afterDrag(c)) return; const i = vals.findIndex(v => !v); if (i < 0) return toast('Todos os espaços estão preenchidos: arrasta a palavra para o espaço que queres trocar.'); vals[i] = c.dataset.w; Sound.play('pop'); refresh(); });
-        $$('.slot').forEach(sl => sl.onclick = () => { if (afterDrag(sl)) return; vals[+sl.dataset.b] = null; refresh(); });
-        // arrastar (dedo ou rato): do banco para um espaço; de um espaço para outro troca as duas; largar fora limpa o espaço de onde veio
-        const slotAt = (x, y) => { const t = document.elementFromPoint(x, y); return t && t.closest('.fill-phone .slot'); };
+        // tocar numa palavra: vai para o espaço escolhido (se já tinha uma, fica a nova) e passa-se ao próximo espaço vazio
+        $$('.wchip').forEach(c => c.onclick = () => {
+          if (afterDrag(c)) return;
+          const i = sel >= 0 ? sel : vals.findIndex(v => !v);
+          if (i < 0) return toast('Para trocar uma palavra, toca primeiro no espaço e depois na palavra certa.', 3500);
+          vals[i] = c.dataset.w; sel = nextEmpty(i); Sound.play('pop'); refresh();
+        });
+        // tocar num espaço escolhe-o (para o corrigir); tocar outra vez no espaço escolhido limpa-o
+        slots.forEach(sl => sl.onclick = () => { if (afterDrag(sl)) return; const i = +sl.dataset.b; if (i === sel && vals[i]) vals[i] = null; else sel = i; refresh(); });
+        // arrastar (dedo ou rato): do banco para um espaço; de um espaço para outro troca as duas; largar fora limpa o espaço de onde veio.
+        // O espaço de destino é o mais perto da palavra que se arrasta (ou do dedo), e fica realçado antes de se largar.
+        const near = (px, py) => { let best = null, bd = Infinity; for (const sl of slots) { const b = sl.getBoundingClientRect(), d = Math.hypot(Math.max(b.left - px, 0, px - b.right), Math.max(b.top - py, 0, py - b.bottom)); if (d < bd) { bd = d; best = sl; } } return { sl: best, d: bd }; };
         let busy = false;
         const startDrag = e => {
           const el = e.currentTarget, from = el.classList.contains('slot') ? +el.dataset.b : null, word = from == null ? el.dataset.w : vals[from];
@@ -945,10 +956,14 @@ function answerWidget(q, cur, exam) {
           busy = true; try { el.setPointerCapture(e.pointerId); } catch {}
           const x0 = e.clientX, y0 = e.clientY, touch = e.pointerType !== 'mouse';
           let ghost = null, over = null, x = x0, y = y0, raf = 0;
-          const target = () => slotAt(x, y) || (touch ? slotAt(x, y - 34) : null);   // com o dedo, conta também onde está a palavra (por cima do dedo)
-          const hover = () => { const s = target(); if (s !== over) { if (over) over.classList.remove('drop-on'); over = s; if (over) over.classList.add('drop-on'); } };
+          const target = () => {
+            const g = ghost && ghost.getBoundingClientRect(), a = g ? near(g.left + g.width / 2, g.top + g.height / 2) : { sl: null, d: Infinity }, f = near(x, y), pk = a.d <= f.d ? a : f;
+            return pk.d <= (touch ? 44 : 30) ? pk.sl : null;
+          };
+          const hover = () => { const t = target(); if (t !== over) { if (over) over.classList.remove('drop-on'); over = t; if (over) over.classList.add('drop-on'); if (ghost) ghost.classList.toggle('ok', !!over); } };
+          const stop = () => { cancelAnimationFrame(raf); if (ghost) ghost.remove(); el.classList.remove('dragging'); if (over) over.classList.remove('drop-on'); busy = false; };
           // perto da margem para onde o dedo vai, a página desliza (para chegar aos espaços que ficaram fora do ecrã)
-          const edge = () => { if (!el.isConnected) { ghost.remove(); busy = false; return; }   // o ecrã mudou a meio (ex.: acabou o tempo)
+          const edge = () => { if (!el.isConnected) return stop();   // o ecrã mudou a meio (ex.: acabou o tempo)
             const d = y < 80 && y < y0 - 10 ? -(80 - y) / 5 : y > innerHeight - 80 && y > y0 + 10 ? (y - innerHeight + 80) / 5 : 0; if (d) { scrollBy(0, d); hover(); } raf = requestAnimationFrame(edge); };
           const move = ev => {
             if (ev.pointerId !== e.pointerId) return;
@@ -964,22 +979,19 @@ function answerWidget(q, cur, exam) {
           const end = ev => {
             if (ev.pointerId !== e.pointerId) return;
             el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end); el.removeEventListener('touchmove', tm);
-            busy = false;
-            if (!ghost) return;   // foi um toque: fica para o onclick
-            cancelAnimationFrame(raf); ghost.remove(); el.classList.remove('dragging'); if (over) over.classList.remove('drop-on');
-            dragEnd = performance.now(); dragEl = el;
-            if (ev.type === 'pointercancel') return;
-            const s = target(), to = s ? +s.dataset.b : null;
-            if (to === from) return;
-            if (to == null) { if (from != null) { vals[from] = null; refresh(); } return; }
+            if (!ghost) { busy = false; return; }   // foi um toque: fica para o onclick
+            const t = ev.type === 'pointercancel' ? null : target(), to = t ? +t.dataset.b : null;
+            stop(); dragEnd = performance.now(); dragEl = el;
+            if (ev.type === 'pointercancel' || to === from) return;
+            if (to == null) { if (from != null) { vals[from] = null; sel = from; refresh(); } return; }
             if (from != null) vals[from] = vals[to];
-            vals[to] = word; Sound.play('pop'); refresh();
+            vals[to] = word; sel = from != null && !vals[from] ? from : nextEmpty(to); Sound.play('pop'); refresh();
           };
           // durante o arrasto, o browser não trata o gesto como um deslizar (senão o toque seguinte, logo a seguir, podia perder-se)
           const tm = ev => { if (ghost && ev.cancelable) ev.preventDefault(); };
           el.addEventListener('pointermove', move); el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('touchmove', tm, { passive: false });
         };
-        $$('.wchip, .fill-phone .slot').forEach(el => el.addEventListener('pointerdown', startDrag));
+        $$('.wchip').concat(slots).forEach(el => el.addEventListener('pointerdown', startDrag));
         $('#fillSend').onclick = () => on(vals.slice(), $('#fillSend'));
       },
     };
