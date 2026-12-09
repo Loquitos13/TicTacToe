@@ -953,7 +953,11 @@ const PUB = path.join(__dirname, 'public');
 const BUILD = crypto.createHash('sha1').update(fs.readdirSync(PUB).filter(f => /\.(js|css|html)$/.test(f))
   .map(f => f + fs.statSync(path.join(PUB, f)).mtimeMs + ':' + fs.statSync(path.join(PUB, f)).size).join('|')).digest('hex').slice(0, 10);
 const versioned = html => html.replace(/(src|href)="([\w.-]+\.(?:js|css))"/g, `$1="$2?v=${BUILD}"`);
+// painel do formador: pode ouvir as músicas livres antes de as acrescentar (vêm dos sítios das músicas)
+// e tocar vídeos do YouTube no leitor oficial do YouTube
+const HOST_CSP = CSP.replace("media-src 'self' blob:", "media-src 'self' blob: https:").replace("object-src 'none'", "frame-src https://www.youtube-nocookie.com; object-src 'none'");
 app.get(['/host.html', '/play.html', '/feedback.html'], (req, res) => {
+  if (req.path === '/host.html') res.set('Content-Security-Policy', HOST_CSP);
   res.set('Cache-Control', 'no-cache').type('html').send(versioned(fs.readFileSync(path.join(PUB, path.basename(req.path)), 'utf8')));
 });
 app.use(express.static(PUB));
@@ -1026,6 +1030,8 @@ function auth(req, res, next) {
 
 // Questionários de feedback anónimos (módulo à parte)
 require('./feedback')(app, { auth, DATA_DIR });
+// Músicas do formador (painel do formador → 🎵 Músicas): a lista vai para todos os ecrãs do formador
+const music = require('./musicas')(app, { auth, DATA_DIR, UPLOADS, notify: v => io && io.to('hosts').emit('music', v) });
 
 app.post('/api/login', (req, res) => {
   pwCheck(originOf(req.ip, req.get('cf-connecting-ip')), req.body && req.body.password, ok =>
@@ -1355,6 +1361,7 @@ io.on('connection', socket => {
   if (role === 'host') return hostAuth(socket.handshake.auth.password, ok => {
     if (!ok) { socket.emit('auth_error'); socket.disconnect(); return; }
     socket.join('hosts'); socket.join('hostsLive');
+    socket.emit('music', music.view());   // antes do estado: a música da sala de espera já sai a certa
     socket.emit('state', hostView());
 
 

@@ -390,7 +390,7 @@ Há dois interruptores de som, nas opções ao abrir a sala e na barra de baixo 
 - **🔊 Som aqui:** música e efeitos só neste computador ou projetor. Fica memorizado neste computador.
 - **📱 Som nos telemóveis:** liga ou desliga os sons de todos os formandos de uma vez, mesmo a meio do quiz.
 
-A música e os efeitos são gerados pelo próprio browser (sem ficheiros nem direitos de autor). Liga o som do projetor; o botão 🔊 no canto liga/desliga.
+Por omissão, a música e os efeitos são gerados pelo próprio browser (sem ficheiros nem direitos de autor). A música de cada momento pode ser trocada pelas tuas (ver **🎵 As tuas músicas**, em baixo). Liga o som do projetor; o botão 🔊 no canto liga/desliga.
 
 O que se ouve em cada momento (no projetor):
 - **Sala aberta**: música alegre de espera.
@@ -402,5 +402,47 @@ O que se ouve em cada momento (no projetor):
 - **Ranking Top 5**: aplausos e cornetas de festa, confettis e música de festa enquanto os bonecos dançam.
 - **Pódio final**: rufar de tambores, fanfarra, aplausos e música de festa.
 
+### 🎵 As tuas músicas (só no painel do formador)
+O botão **🎵 Músicas** fica no topo do painel, ao lado do 🔊. Só aparece no teu painel: não está no ecrã de projeção, no diapositivo do PowerPoint nem nos telemóveis.
+
+**Quando toca o quê.** Para cada momento escolhes o que toca:
+- Momentos: **🚪 Sala de espera**, **🤔 Durante as perguntas** e **🏆 Classificação e fim** (ranking e pódio).
+- Opções:
+  - **🎹 Música da app**: a de sempre.
+  - Uma das tuas músicas.
+  - **🔀 Ao acaso**: vai tocando os teus ficheiros, sem repetir a mesma seguida. Aparece quando tens 2 ou mais.
+  - **🔇 Sem música**.
+- **🔊 Volume da música** (de 0 a 150%) só mexe na música. Os efeitos (contagem, sininho, aplausos) não mudam.
+- Uma música sozinha repete-se. Ao voltar a esse momento, continua onde tinha ficado.
+- A escolha fica guardada e vale para todas as sessões.
+
+**Acrescentar músicas** (três separadores):
+1. **🌐 Música livre** procura na biblioteca **Openverse** (Jamendo, Wikimedia, ccMixter, Freesound). Lá há música com licença Creative Commons ou de domínio público, gratuita e legal.
+   - Escreve palavras em inglês, que dão mais resultados (piano, jazz, happy, relaxing, upbeat…).
+   - **▶** ouve antes de escolher.
+   - **+ Acrescentar** guarda a música no quiz, por isso toca mesmo sem internet.
+   - O que quer dizer a licença:
+     - **CC0 / domínio público**: livre.
+     - **CC BY**: diz o nome do autor. Passa o rato pela licença para ver os créditos.
+     - **NC**: só para uso não comercial.
+   - Para formações pagas, marca **Só as que posso usar em formações pagas (sem «NC»)**.
+   - O Openverse limita as pesquisas feitas sem conta (cerca de 1000 por dia por ligação à internet). Se aparecer o aviso, espera e volta a tentar.
+2. **📁 Ficheiros teus**: MP3, M4A, OGG, WAV ou FLAC, até 30 MB cada. Podes escolher vários de uma vez.
+   - Serve para música que descarregas noutros sites (por exemplo Pixabay Music, Free Music Archive ou Incompetech) ou para ficheiros que já tens.
+   - O nome do ficheiro passa a ser o título. Podes mudá-lo na lista.
+3. **▶️ YouTube**:
+   - **Procurar no YouTube ↗** abre a pesquisa noutro separador. Copia o link do vídeo e cola-o aqui.
+   - Nada é descarregado: o vídeo toca no leitor oficial do YouTube, num canto do painel (com **⏹ Parar**), e **nunca** no ecrã de projeção. Pode ter anúncios.
+   - Alguns vídeos de música não deixam tocar fora do YouTube. Nesse caso o quiz avisa e toca a música da app.
+
+**Onde se ouve.**
+- Os ficheiros (música livre e os teus) tocam onde sai o som do quiz: no 📺 ecrã de projeção, se estiver aberto, como a música da app. Se não estiver, tocam no painel.
+- Os vídeos do YouTube tocam sempre no painel.
+- Numa sessão online, para os formandos ouvirem, liga a opção de partilhar o som do computador ao partilhar o ecrã (no Zoom: «Partilhar som»).
+
+As músicas ficam guardadas na pasta `data/uploads/musica`, e a lista em `data/musicas.json`.
+
+**Nota sobre direitos.** Mesmo sem gravação, a música é tocada para os formandos. Numa formação paga, música com direitos de autor (vídeos do YouTube, ficheiros comprados) pode precisar de licença (em Portugal, da PassMúsica). A música livre sem «NC» evita esta questão.
+
 ## Testes
-`npm test` verifica as regras de correção de todos os tipos de pergunta (respostas forjadas, ranking, adivinha a palavra, cruzadas).
+`npm test` verifica as regras de correção de todos os tipos de pergunta (respostas forjadas, ranking, adivinha a palavra, cruzadas) e, nas músicas, o reconhecimento dos ficheiros de áudio e dos links do YouTube.

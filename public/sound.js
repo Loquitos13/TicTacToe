@@ -115,21 +115,109 @@ const Sound = (() => {
     const stepDur = 60 / tr.bpm / 4;
     while (nextTime < ctx.currentTime + 0.12) { tr.play(nextTime, step); step++; nextTime += stepDur; }
   }
+
+  // ----- Músicas do formador (🎵 Músicas no painel): para cada momento (lobby / think / party) a música da app,
+  // nenhuma, um ficheiro, um vídeo do YouTube (só no painel do formador) ou «ao acaso» dos ficheiros -----
+  let lib = { tracks: [], sel: {}, vol: 1 };
+  let pick = null, pickSel = null;              // o que está a tocar no momento `current` e a escolha de onde veio
+  let fileEl = null, fileGain = null, fileGen = 0, gestureWait = false, lastMix = null;
+  const posMem = {};                            // onde ia cada ficheiro: ao voltar, continua em vez de recomeçar
+  let yt = null, onError = null;                // leitor do YouTube (só o painel do formador o tem)
+  // volume dos ficheiros (0–1) e do YouTube (0–100) para soarem como a música da app (as músicas gravadas vêm muito mais altas)
+  const FILE_LEVEL = 0.12, YT_LEVEL = 20;
+  const ytLevel = () => muted ? 0 : Math.round(YT_LEVEL * lib.vol);
+  const known = p => !p || p.kind === 'app' || p.kind === 'none' || lib.tracks.some(t => t.id === p.id);
+  function choose(name) {
+    const s = (lib.sel && lib.sel[name]) || 'app';
+    if (s === 'app' || s === 'none') return { kind: s };
+    if (s === 'mix') {   // ao acaso, só ficheiros (o YouTube não toca nos outros ecrãs), sem repetir a anterior
+      const pool = lib.tracks.filter(t => t.kind === 'file'), other = pool.filter(t => t.id !== lastMix);
+      const list = other.length ? other : pool;
+      if (!list.length) return { kind: 'app' };
+      const t = list[Math.floor(Math.random() * list.length)]; lastMix = t.id; return t;
+    }
+    const t = lib.tracks.find(x => x.id === s);
+    if (!t) return { kind: 'app' };
+    if (t.kind === 'yt') return yt ? t : { kind: 'none' };   // o vídeo toca no painel do formador; aqui fica calado
+    return t;
+  }
+  function startPick(p) {
+    if (p.kind === 'app') {
+      if (!tracks[current]) return;
+      step = 0; nextTime = ctx.currentTime + 0.05;
+      musicGain.gain.cancelScheduledValues(ctx.currentTime);
+      musicGain.gain.setValueAtTime(0, ctx.currentTime);
+      musicGain.gain.linearRampToValueAtTime(0.5 * lib.vol, ctx.currentTime + 0.6); // entra suave
+      timerId = setInterval(scheduler, 25);
+    } else if (p.kind === 'file') playFile(p);
+    else if (p.kind === 'yt') yt.play(p, ytLevel());
+  }
+  // a música não deu (ficheiro apagado, vídeo bloqueado…): avisa e fica a música da app neste momento
+  function fail(id, why) {
+    if (!pick || pick.id !== id || !current) return;
+    const t = pick, name = current, s = pickSel;
+    stopMusic(0); current = name; pick = { kind: 'app' }; pickSel = s; startPick(pick);
+    if (onError) onError(t, why);
+  }
+  function playFile(t) {
+    if (!fileEl) {
+      fileEl = new Audio(); fileEl.preload = 'auto';
+      fileGain = ctx.createGain(); fileGain.gain.value = 0;
+      ctx.createMediaElementSource(fileEl).connect(fileGain); fileGain.connect(master);
+      // «ao acaso»: quando uma acaba, entra outra
+      fileEl.addEventListener('ended', () => { if (!pick || pick.kind !== 'file' || pickSel !== 'mix' || !current) return; posMem[pick.id] = 0; pick = choose(current); startPick(pick); });
+      fileEl.addEventListener('error', () => { if (pick && pick.kind === 'file' && fileEl.dataset.id === pick.id) fail(pick.id, 'o ficheiro não abriu'); });
+    }
+    const my = ++fileGen;
+    if (fileEl.dataset.id !== t.id) {
+      if (fileEl.dataset.id) posMem[fileEl.dataset.id] = fileEl.currentTime;
+      fileEl.dataset.id = t.id; fileEl.src = t.src;
+      const pos = posMem[t.id];
+      if (pos) fileEl.addEventListener('loadedmetadata', () => { if (fileEl.dataset.id === t.id && pos < fileEl.duration - 3) fileEl.currentTime = pos; }, { once: true });
+    }
+    fileEl.loop = pickSel !== 'mix';
+    const g = fileGain.gain, now = ctx.currentTime;
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(FILE_LEVEL * lib.vol, now + 0.6);
+    const pr = fileEl.play();
+    if (pr) pr.catch(e => { if (my === fileGen && e && e.name === 'NotAllowedError') waitGesture(); });
+  }
+  // o browser só deixa tocar depois de um clique ou tecla nesta página: tenta outra vez nessa altura
+  function waitGesture() {
+    if (gestureWait) return; gestureWait = true;
+    const go = () => { gestureWait = false; ['pointerdown', 'keydown'].forEach(ev => removeEventListener(ev, go, true)); init();
+      if (pick && pick.kind === 'file' && fileEl && fileEl.paused) fileEl.play().catch(() => {}); };
+    ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, go, true));
+  }
   function music(name) {
     init();
-    if (current === name) return;
+    const s = (lib.sel && lib.sel[name]) || 'app';
+    if (current === name && pickSel === s && known(pick)) return;
     stopMusic();
-    if (!tracks[name]) return;
-    current = name; step = 0; nextTime = ctx.currentTime + 0.05;
-    musicGain.gain.cancelScheduledValues(ctx.currentTime);
-    musicGain.gain.setValueAtTime(0, ctx.currentTime);
-    musicGain.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 0.6); // entra suave
-    timerId = setInterval(scheduler, 25);
+    current = name; pickSel = s; pick = choose(name);
+    startPick(pick);
   }
   // pára a música com um fade-out curto (não corta de repente)
   function stopMusic(fade = 0.5) {
     clearInterval(timerId); timerId = null; current = null;
+    const was = pick; pick = null; pickSel = null;
     if (ctx && fade) { const t = ctx.currentTime; musicGain.gain.cancelScheduledValues(t); musicGain.gain.setValueAtTime(musicGain.gain.value, t); musicGain.gain.linearRampToValueAtTime(0, t + fade); }
+    if (fileEl && !fileEl.paused) {
+      const my = ++fileGen, t = ctx.currentTime, g = fileGain.gain, f = fade || 0.05;
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + f);
+      setTimeout(() => { if (my === fileGen) fileEl.pause(); }, f * 1000 + 60);
+    }
+    if (yt && was && was.kind === 'yt') yt.stop(fade);
+  }
+  // a lista de músicas mudou (no painel do formador): se mudou a do momento que está a tocar, troca já
+  function setLibrary(v) {
+    if (!v || !Array.isArray(v.tracks)) return;
+    lib = { tracks: v.tracks, sel: v.sel || {}, vol: typeof v.vol === 'number' ? v.vol : 1 };
+    if (!ctx || !current) return;
+    if ((lib.sel[current] || 'app') !== pickSel || !known(pick)) { const name = current; stopMusic(0.3); music(name); return; }
+    const now = ctx.currentTime;
+    if (pick.kind === 'app' && timerId) { musicGain.gain.cancelScheduledValues(now); musicGain.gain.setTargetAtTime(0.5 * lib.vol, now, 0.08); }
+    if (pick.kind === 'file' && fileGain) { fileGain.gain.cancelScheduledValues(now); fileGain.gain.setTargetAtTime(FILE_LEVEL * lib.vol, now, 0.08); }
+    if (pick.kind === 'yt' && yt) yt.level(ytLevel());
   }
 
   const sfx = {
@@ -207,13 +295,15 @@ const Sound = (() => {
   function setMuted(m) {
     muted = m; try { localStorage.setItem('aq_muted', m ? '1' : '0'); } catch {}
     if (master) master.gain.setTargetAtTime(m || forced ? 0 : volume, ctx.currentTime, 0.05);
+    if (yt && pick && pick.kind === 'yt') yt.level(ytLevel());
     $$('.mute-btn').forEach(b => b.textContent = m ? '🔇' : '🔊');
   }
   function setVolume(v) {
     volume = Math.max(0, Math.min(1, v));
     if (master && !muted && !forced) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
   }
-  return { init, music, stopMusic, play, setMuted, setForcedOff, setVolume, isMuted: () => muted, get current() { return current; } };
+  return { init, music, stopMusic, play, setMuted, setForcedOff, setVolume, isMuted: () => muted, get current() { return current; },
+    setLibrary, musicFailed: fail, setYouTube: h => { yt = h; }, onMusicError: f => { onError = f; }, get playing() { return pick; } };
 })();
 
 // Confettis simples em canvas

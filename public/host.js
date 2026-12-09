@@ -76,10 +76,16 @@ async function start() {
   socket.on('connect', () => { document.body.classList.remove('offline'); if (isScreen()) socket.emit('host:screen', true); });
   socket.on('state', st => { const prev = S; S = st.session; onState(prev); });
   socket.on('toast', m => toast(m));
+  socket.on('music', musicUpdate);   // músicas escolhidas pelo formador (🎵): tocam onde sai o som do quiz
   if (SLIDE) slideOnSocket(socket);
   // o túnel ficou pronto depois de a página abrir: o QR code passa a usar o endereço da internet
   socket.on('tunnel', u => { joinUrl = u; window._joinSuggestions = [u, ...window._joinSuggestions.filter(x => x !== u)]; toast('🌍 Online: o QR code já usa ' + u, 5000); if (S && S.phase === 'lobby') renderGame(true); });
-  $$('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+  $$('nav button[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+  $('#navMusic').onclick = () => { Sound.init(); musicDialog(); };
+  if (!SLIDE && !PROJ) {   // os vídeos do YouTube tocam só aqui, no painel do formador
+    Sound.setYouTube(YTPlayer);
+    Sound.onMusicError((t, why) => toast(`🎵 Não deu para tocar «${t.title}»: ${why}. Ficou a música da app.`, 7000));
+  }
   document.addEventListener('keydown', e => {
     if (SLIDE || PROJ || tab !== 'game' || !S || e.repeat || S.phase === 'exam' || document.querySelector('.dlg') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
     if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); next(); }

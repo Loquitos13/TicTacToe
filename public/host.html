@@ -10,6 +10,37 @@
   nav .logo { font-weight: 700; font-size: 1.4em; margin-right: 14px; } nav .logo span { color: #ffd93d; }
   nav button { background: transparent; color: #fff; padding: 8px 14px; border-radius: 10px; font-weight: 500; }
   nav button.on { background: #fff; color: var(--ink); }
+  nav .nav-music { margin-left: auto; margin-right: 50px; background: rgba(255,255,255,.14); }   /* 50 px: o botão 🔊 fica por cima, no canto */
+  /* 🎵 Músicas (só no painel do formador) */
+  .mz h3 { margin: 18px 0 8px; font-size: 1.05em; }
+  .mz-moments { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; }
+  .mz-moments select { width: 100%; }
+  .mz-vol { display: flex; align-items: center; gap: 10px; } .mz-vol input { flex: 1; accent-color: #7c3aed; } .mz-vol b { min-width: 3.2em; text-align: right; }
+  .mz-list { display: flex; flex-direction: column; gap: 6px; max-height: 290px; overflow: auto; padding-right: 2px; }
+  .mz-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 12px; background: #f6f3fb; }
+  .mz-play { width: 38px; height: 38px; border-radius: 50%; background: #7c3aed; color: #fff; display: grid; place-items: center; flex: none; text-decoration: none; font-size: .95em; }
+  .mz-play.on { background: #f59e0b; }
+  .mz-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .mz-info b, .mz-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mz-info small { color: var(--muted); }
+  .mz-info small a { color: inherit; }
+  .mz .mz-title { border: 0; background: transparent; padding: 2px 4px; margin-left: -4px; font-weight: 600; width: 100%; color: var(--ink); }
+  .mz .mz-title:hover { background: #fff; } .mz .mz-title:focus { background: #fff; outline: 2px solid #c4b5fd; }
+  .mz-lic { font-size: .75em; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #dcfce7; color: #166534; white-space: nowrap; cursor: help; }
+  .mz-lic.nc { background: #fef3c7; color: #92400e; }
+  .mz-in { font-size: .85em; color: #166534; font-weight: 600; white-space: nowrap; }
+  .mz-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; } .mz-tabs .btn.on { background: #7c3aed; color: #fff; }
+  .mz-chk { display: flex; gap: 8px; align-items: center; margin: 8px 0; font-size: .92em; }
+  .mz-err { background: #fef2f2; color: #991b1b; padding: 10px 12px; border-radius: 10px; }
+  .mz-note { font-size: .85em; color: var(--muted); }
+  .mz-res { max-height: 340px; }
+  /* leitor do YouTube: num canto do painel, só enquanto toca (o YouTube pede pelo menos 200 px de altura) */
+  .yt-dock { position: fixed; right: 14px; bottom: 130px; z-index: 45; width: 356px; background: #111; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+  .yt-dock iframe { display: block; width: 356px; height: 200px; border: 0; }
+  .yt-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; color: #fff; font-size: .85em; }
+  .yt-t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .yt-x { background: rgba(255,255,255,.16); color: #fff; border-radius: 8px; padding: 4px 10px; }
+  body.live-on .yt-dock { right: 364px; }
+  body.proj .yt-dock, body.slide .yt-dock { display: none !important; }
   .wrap { max-width: 1200px; margin: 0 auto; padding: 20px 16px 60px; }
   .card h2 { margin-top: 0; }
   label { font-weight: 500; }
@@ -462,6 +493,7 @@
     <button data-tab="quizzes">📝 Questionários</button>
     <button data-tab="results">📊 Resultados</button>
     <button data-tab="feedback">💬 Feedback</button>
+    <button id="navMusic" class="nav-music" title="Músicas do quiz: a de cada momento, música livre, ficheiros teus e YouTube (só tu vês)">🎵 Músicas</button>
   </nav>
   <section id="tab-game"></section>
   <section id="tab-students" class="wrap hidden"></section>
@@ -476,6 +508,7 @@
 <script src="qtypes.js"></script>
 <script src="sound.js"></script>
 <script src="feedback-admin.js"></script>
+<script src="musicas.js"></script>
 <script src="host.js"></script>
 </body>
 </html>
