@@ -9,6 +9,33 @@
     const items = (entries || []).map((e, i) => ({ i, word: cwNorm(e.word), display: String(e.word || '').trim(), clue: String(e.clue || '').trim() }))
       .filter(x => x.word.length >= 2 && x.word.length <= 15);
     const order = items.slice().sort((a, b) => b.word.length - a.word.length || a.i - b.i);
+    const first = layout(order);
+    let best = first;
+    // ficaram palavras de fora: experimenta começar por cada palavra (e pôr logo a seguir as que ficaram de fora)
+    // e fica com a grelha que cruza mais palavras; com as mesmas, a mais pequena e mais «quadrada».
+    // As ordens são sempre as mesmas, por isso as mesmas palavras continuam a dar sempre a mesma grelha.
+    if (first.unplaced.length) {
+      const size = x => x.bb.area + Math.abs(x.bb.w - x.bb.h) * 3;
+      const better = (x, y) => x.placed.length !== y.placed.length ? x.placed.length > y.placed.length : size(x) < size(y);
+      const out = new Set(first.unplaced);
+      for (let s = 0; s < order.length; s++) {
+        const rest = order.filter((_, k) => k !== s);
+        for (const o of [[order[s], ...rest], [order[s], ...rest.filter(it => out.has(it)), ...rest.filter(it => !out.has(it))]]) {
+          const x = layout(o); if (better(x, best)) best = x;
+        }
+      }
+    }
+    const { placed, unplaced, bb } = best;
+    // coordenadas a partir de 0 e numeração (de cima para baixo, da esquerda para a direita)
+    placed.forEach(p => { p.r -= bb.r0; p.c -= bb.c0; });
+    const starts = [...new Set(placed.map(p => p.r * 1000 + p.c))].sort((a, b) => a - b);
+    placed.forEach(p => { p.n = starts.indexOf(p.r * 1000 + p.c) + 1; p.len = p.word.length; });
+    placed.sort((a, b) => (a.dir === b.dir ? a.n - b.n : a.dir === 'a' ? -1 : 1));
+    return { rows: bb.h, cols: bb.w, words: placed.map(p => ({ i: p.i, word: p.word, display: p.display, clue: p.clue, r: p.r, c: p.c, dir: p.dir, n: p.n, len: p.len })), unplaced: unplaced.map(u => u.display) };
+  }
+
+  // põe as palavras pela ordem dada: a 1.ª na horizontal e cada uma das outras a cruzar as que já lá estão
+  function layout(order) {
     const grid = new Map();       // "r,c" → { ch, a: bool, d: bool }
     const key = (r, c) => r + ',' + c;
     const at = (r, c) => grid.get(key(r, c));
@@ -74,14 +101,7 @@
       if (left.length === pending.length) { unplaced.push(...left); pending = []; } else pending = left;
     }
     unplaced.push(...pending);
-
-    // coordenadas a partir de 0 e numeração (de cima para baixo, da esquerda para a direita)
-    const bb = placed.length ? bbox() : { r0: 0, c0: 0, h: 0, w: 0 };
-    placed.forEach(p => { p.r -= bb.r0; p.c -= bb.c0; });
-    const starts = [...new Set(placed.map(p => p.r * 1000 + p.c))].sort((a, b) => a - b);
-    placed.forEach(p => { p.n = starts.indexOf(p.r * 1000 + p.c) + 1; p.len = p.word.length; });
-    placed.sort((a, b) => (a.dir === b.dir ? a.n - b.n : a.dir === 'a' ? -1 : 1));
-    return { rows: bb.h, cols: bb.w, words: placed.map(p => ({ i: p.i, word: p.word, display: p.display, clue: p.clue, r: p.r, c: p.c, dir: p.dir, n: p.n, len: p.len })), unplaced: unplaced.map(u => u.display) };
+    return { placed, unplaced, bb: placed.length ? bbox() : { r0: 0, c0: 0, h: 0, w: 0, area: 0 } };
   }
   // grelha como lista de células com letra (para desenhar): { "r,c": { ch, n } }
   function crosswordCells(cw) {

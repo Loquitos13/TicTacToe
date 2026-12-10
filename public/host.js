@@ -207,6 +207,7 @@ function renderGame(full) {
   html += `</div>` + lastControls;
   el.innerHTML = html;
   $$('#tab-game .cloud').forEach(c => { c.dataset.sig = JSON.stringify(S.cloud || []); renderCloud(c, S.cloud); });
+  fitCrossStage();
   bindGame();
   if (vph === 'question' && timed()) runRing();
   if (vph === 'ready') runReady();
@@ -386,7 +387,7 @@ function questionBodyHtml(q) {
 const fmtN = n => Number(n).toLocaleString('pt-PT');
 // ---------- Jogo da forca no projetor: a palavra (só com a solução) e o boneco de cada formando, sem letras ----------
 // cada palavra fica junta na mesma linha (só parte a meio se sozinha não couber): «HEARING / PROTECTION», nunca «HEARING PROTEC / TION»
-const hangBlanksHtml = (q, show) => `<div class="scr-board words">${String(q.answer).trim().split(/\s+/).map(w => `<span class="scr-word">${[...cwNorm(w)].map((ch, i) => `<span class="scr-tile ${show ? 'ok pop-in' : 'gq'}" style="animation-delay:${i * 60}ms">${show ? esc(ch) : '?'}</span>`).join('')}</span>`).join('')}</div>`;
+const hangBlanksHtml = (q, show) => `<div class="scr-board words">${String(q.answer).trim().split(/[\s-]+/).map(w => `<span class="scr-word">${[...cwNorm(w)].map((ch, i) => `<span class="scr-tile ${show ? 'ok pop-in' : 'gq'}" style="animation-delay:${i * 60}ms">${show ? esc(ch) : '?'}</span>`).join('')}</span>`).join('')}</div>`;
 // com imagem (ex.: um sinal de segurança como pista): a imagem fica à esquerda da palavra, para os bonecos da turma caberem no ecrã
 const hangClueHtml = (q, show) => q.image ? `<div class="hm-row"><img class="hm-sign" src="${esc(q.image)}" alt="">${hangBlanksHtml(q, show)}</div>` : hangBlanksHtml(q, show);
 function hangBoardsHtml() {
@@ -539,6 +540,18 @@ function crossStageHtml(q, showSol) {
   return `<div class="cw-stage">${crossGridHtml(cw, sol, showSol ? Object.fromEntries(Object.keys(sol).map(k => [k, 'ok'])) : {}, 'big')}
     <div class="cw-clues">${cw.words.some(w => w.dir === 'a') ? `<h4>➡ Horizontais</h4><ul>${clues('a')}</ul>` : ''}${cw.words.some(w => w.dir === 'd') ? `<h4>⬇ Verticais</h4><ul>${clues('d')}</ul>` : ''}</div></div>`;
 }
+// palavras cruzadas no ecrã de projeção (não tem barra para deslizar): se a grelha ou as pistas passarem o fundo do ecrã
+// (título em duas linhas, grelha com muitas linhas), as casas e a letra das pistas encolhem até caber tudo
+function fitCrossStage() {
+  const g = PROJ && $('#tab-game .cw-grid.big'); if (!g) return;
+  const cl = $('#tab-game .cw-clues'), bottom = innerHeight - 10;
+  g.style.removeProperty('--cs'); if (cl) cl.style.fontSize = '';
+  const top = e => { let y = 0; for (; e; e = e.offsetParent) y += e.offsetTop; return y; };   // sem contar as animações de entrada
+  const rows = parseInt(g.style.getPropertyValue('--rows')) || 1, gap = 3;
+  if (top(g) + g.offsetHeight > bottom) g.style.setProperty('--cs', Math.max(16, Math.floor((bottom - top(g) - gap * (rows - 1)) / rows)) + 'px');
+  for (let f = 1.1; cl && f >= 0.8 && top(cl) + cl.offsetHeight > bottom; f -= 0.05) cl.style.fontSize = f.toFixed(2) + 'em';
+}
+addEventListener('resize', fitCrossStage);
 // adivinha a palavra: o quadro de cada um, só com as cores (sem letras)
 // dica do adivinha: só aparece quando ninguém acertou e todos já fizeram as tentativas combinadas (por omissão 3)
 const guessHintHtml = () => S.guessHint ? (S.guessHint.shown ? `<div class="gw-hint pop-in">💡 Dica: ${esc(S.guessHint.text)}</div>` : `<p class="gw-hint-wait">💡 A dica aparece se ninguém acertar ao fim de ${S.guessHint.after} tentativas</p>`) : '';

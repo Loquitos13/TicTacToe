@@ -54,6 +54,11 @@ test('letras baralhadas e cruzadas ignoram acentos e maiúsculas', () => {
   assert.equal(cw.unplaced.length, 0);
   const q = make({ type: 'cross', text: 'a', entries: [{ word: 'Negociação', clue: 'a' }, { word: 'Cliente', clue: 'b' }, { word: 'Fecho', clue: 'c' }] });
   assert.equal(Q.grade(q, q.cross.words.map(w => w.display.toLowerCase())).entry.correct, true);
+  // pela ordem do maior para o menor, LIXO e PEN ficavam de fora: experimenta outras ordens até caberem todas
+  const s13 = ['NUVEM', 'DISCO', 'PEN', 'LIXO', 'RESTAURAR', 'SINCRONIZAR', 'TAKEOUT', 'VERSÕES'].map(word => ({ word, clue: 'x' }));
+  const g = buildCrossword(s13);
+  assert.deepEqual(g.unplaced, []);
+  assert.equal(JSON.stringify(buildCrossword(s13)), JSON.stringify(g), 'as mesmas palavras dão sempre a mesma grelha');
 });
 
 test('número, correspondência e encontrar na imagem', () => {
@@ -110,6 +115,10 @@ test('forca e batata com perguntas', () => {
   assert.deepEqual(Q.publicQuestion(h, false).shape, [6]);
   assert.equal(Q.hangMask(h, ['C', 'A']), 'C___A_');
   assert.ok(Q.hangFrac(h, 0) > Q.hangFrac(h, 5), 'menos erros, mais pontos');
+  const hp = make({ type: 'hangman', text: 'pista', answer: 'Palavra-passe' });
+  assert.deepEqual(Q.publicQuestion(hp, false).shape, [7, 5], 'o hífen separa as palavras');
+  assert.equal(Q.hangMask(hp, ['A', 'S']), '_A_A__A _ASS_');
+  assert.equal(Q.hangMask(hp, [...'PALVRSE']), 'PALAVRA PASSE');
   const p = make({ type: 'potato', text: 'x', rounds: [{ theme: 'S1', questions: [{ q: 'Separador decimal em PT?', keys: ['62,5', 'vírgula'], a: 'vírgula' }] }] });
   assert.equal(Q.potatoCheck(p, 0, '62,5', [0]).ok, true);
   assert.equal(Q.potatoCheck(p, 0, '62.5', [0]).ok, false, 'com números tem de ser igual');

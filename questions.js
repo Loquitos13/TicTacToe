@@ -499,10 +499,12 @@ function finalGrade(questions, answers, asked, sid, scale = 20) {
   return scale === 100 ? Math.round(sum / idx.length * 100) : Math.round(sum / idx.length * 200) / 10;
 }
 // forca: tamanho de cada palavra, letras já descobertas ("_" nas outras) e pontuação (menos erros, mais pontos)
-const hangShape = q => String(q.answer).trim().split(/\s+/).map(w => cwNorm(w).length).filter(Boolean);
+// o hífen separa as palavras, como o espaço: «palavra-passe» aparece como 7 + 5 letras (e inteira no fim)
+const hangWords = q => String(q.answer).trim().split(/[\s-]+/);
+const hangShape = q => hangWords(q).map(w => cwNorm(w).length).filter(Boolean);
 function hangMask(q, letters) {
   const set = new Set(letters);
-  return String(q.answer).trim().split(/\s+/).map(w => [...cwNorm(w)].map(c => set.has(c) ? c : '_').join('')).filter(Boolean).join(' ');
+  return hangWords(q).map(w => [...cwNorm(w)].map(c => set.has(c) ? c : '_').join('')).filter(Boolean).join(' ');
 }
 const hangFrac = (q, wrong) => Math.max(0.3, 1 - 0.6 * wrong / (q.maxWrong || 7));
 module.exports = { isPotatoMc, hangShape, hangMask, hangFrac, potatoAnswer, qualOf, finalGrade, potatoCheck, zonesOf, spotCount, matchOrder, forPhone, guessColors, guessFrac, cwNorm, scrambleTiles, scrambleShape, rankOrder, cloudWords, plainCorrect, plainAnswer,  TYPES, typeOf, isGraded, blanksOf, displayText, wordBank, cleanQuestion, grade, answerText, answerShort, correctText, correctShort, publicQuestion, solutionOf, norm };

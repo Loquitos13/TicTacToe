@@ -1,0 +1,695 @@
+{
+  "title": "Sessão 13 · Cópias de segurança, nuvem e dados pessoais",
+  "questions": [
+    {
+      "type": "mc",
+      "poll": true,
+      "text": "Se o seu telemóvel avariasse hoje, o que acontecia às suas fotografias?",
+      "options": [
+        "Estão na nuvem: não perdia nenhuma",
+        "Tenho cópia no computador ou num disco",
+        "Perdia algumas",
+        "Perdia quase todas",
+        "Não sei"
+      ],
+      "correct": [],
+      "time": 60
+    },
+    {
+      "type": "mc",
+      "text": "O único ficheiro do orçamento está numa pen, no bolso do diretor. O que está mal?",
+      "options": [
+        "Nada: a pen anda sempre com o diretor",
+        "A pen é a única cópia: perde-se ou estraga-se facilmente",
+        "O orçamento devia estar em PDF",
+        "A pen devia ter mais espaço"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Uma só cópia, num objeto pequeno que anda no bolso, perde-se, estraga-se ou é roubada. Um ficheiro importante precisa de mais cópias, noutros sítios (regra 3-2-1)."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? Se os meus ficheiros estão na nuvem, já tenho uma cópia de segurança.",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: a nuvem sincroniza. Se um ficheiro for apagado ou estragado no computador, o mesmo acontece na nuvem. A cópia de segurança é uma cópia à parte."
+    },
+    {
+      "type": "mc",
+      "text": "A cópia está num disco sempre ligado e um programa malicioso cifra os ficheiros. O que acontece?",
+      "options": [
+        "O disco externo protege-se sozinho",
+        "As cópias no disco também ficam cifradas",
+        "Só os ficheiros do computador ficam cifrados",
+        "O antivírus devolve os ficheiros"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Um disco sempre ligado é cifrado ao mesmo tempo que o computador. Por isso, o disco da cópia só se liga para copiar e depois desliga-se."
+    },
+    {
+      "type": "cross",
+      "text": "Palavras cruzadas: preencham a grelha no telemóvel (cada palavra certa dá pontos)",
+      "time": 300,
+      "entries": [
+        {
+          "word": "NUVEM",
+          "clue": "Guarda os ficheiros em servidores, na internet"
+        },
+        {
+          "word": "DISCO",
+          "clue": "O externo guarda a cópia e, depois de copiar, fica desligado"
+        },
+        {
+          "word": "PEN",
+          "clue": "Pequena, anda no bolso e perde-se com facilidade"
+        },
+        {
+          "word": "LIXO",
+          "clue": "No Google Drive, o que se apaga fica aqui durante 30 dias"
+        },
+        {
+          "word": "RESTAURAR",
+          "clue": "Trazer os ficheiros de volta a partir da cópia"
+        },
+        {
+          "word": "SINCRONIZAR",
+          "clue": "Manter iguais o computador e a nuvem (não é uma cópia de segurança)"
+        },
+        {
+          "word": "TAKEOUT",
+          "clue": "Google …: descarregar uma cópia de todos os dados da conta"
+        },
+        {
+          "word": "VERSÕES",
+          "clue": "O histórico de … deixa voltar a um ficheiro como estava antes"
+        }
+      ]
+    },
+    {
+      "type": "mc",
+      "text": "O «suporte da Google» pede o código que chegou ao seu telemóvel. O que faz?",
+      "options": [
+        "Dá o código, porque é da Google",
+        "Não dá o código e desliga",
+        "Dá só metade do código",
+        "Pede-lhe que ligue mais tarde"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "O código serve para entrar na sua conta, e ninguém da Google o pede. Quem pede o código quer entrar na conta: não o dê a ninguém e desligue."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? Se formatar a pen, os ficheiros antigos ficam irrecuperáveis.",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: a formatação rápida só marca o espaço como livre, e com um programa de recuperação muitos ficheiros voltam. Antes de dar ou deitar fora a pen, faça a formatação completa (sem «Formatação rápida»)."
+    },
+    {
+      "type": "mc",
+      "text": "Um colega quer colar a lista de clientes no chatbot para escrever SMS. O que lhe diz?",
+      "options": [
+        "Sim, desde que apague a conversa no fim",
+        "Não: peça a mensagem sem a lista e personalize na folha de cálculo",
+        "Sim, se tirar as moradas",
+        "Sim, porque o chatbot não guarda nada"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Os dados dos clientes não se colam num chatbot. Peça só o texto da mensagem, sem dados, e junte o nome de cada cliente na folha de cálculo."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? A matrícula de um carro não é um dado pessoal.",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: a matrícula permite chegar ao dono do carro, por isso é um dado pessoal."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? Se apagar a conversa no chatbot, os dados deixam de existir em todo o lado.",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: a empresa do chatbot pode guardar cópias durante algum tempo e, conforme as definições, usar a conversa para treinar o modelo. O mais seguro é não colar dados pessoais."
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (1 de 24): O falso «… da Google» que pede o código do SMS",
+      "answer": "Suporte",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (2 de 24): Guarda os ficheiros em servidores, na internet",
+      "answer": "Nuvem",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (3 de 24): O espaço da conta: a Google dá 15 GB de … grátis",
+      "answer": "Armazenamento",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (4 de 24): O que se paga todos os meses por mais espaço na nuvem",
+      "answer": "Mensalidade",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (5 de 24): O computador, num centro de dados, onde a nuvem guarda os ficheiros",
+      "answer": "Servidor",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (6 de 24): O … de memória do telemóvel ou da máquina fotográfica",
+      "answer": "Cartão",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (7 de 24): Manter iguais o computador e a nuvem (não é uma cópia de segurança)",
+      "answer": "Sincronizar",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (8 de 24): Trazer os ficheiros de volta a partir da cópia",
+      "answer": "Restaurar",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (9 de 24): No Windows, o que se apaga vai primeiro para a …",
+      "answer": "Reciclagem",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (10 de 24): Google …: descarregar uma cópia de todos os dados da conta",
+      "answer": "Takeout",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (11 de 24): Uma das cópias deve ficar …, a salvo dos vírus",
+      "answer": "Desligada",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (12 de 24): O … de versões deixa voltar a uma versão anterior",
+      "answer": "Histórico",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (13 de 24): A … em dois passos pede um código além da palavra-passe",
+      "answer": "Validação",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (14 de 24): Deve ser longa e diferente em cada conta",
+      "answer": "Palavra-passe",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (15 de 24): O … de palavras-passe guarda-as todas em segurança",
+      "answer": "Gestor",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (16 de 24): Apagar tudo da pen (a versão rápida não apaga de vez)",
+      "answer": "Formatar",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (17 de 24): Chega por SMS e não se dá a ninguém",
+      "answer": "Código",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (18 de 24): O direito ao …: pedir à empresa que apague os seus dados",
+      "answer": "Apagamento",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (19 de 24): Recolher só os dados precisos",
+      "answer": "Minimização",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (20 de 24): Trocar os nomes por códigos antes de usar os dados",
+      "answer": "Pseudonimizar",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (21 de 24): Os dados só se usam para a … para que foram recolhidos",
+      "answer": "Finalidade",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (22 de 24): A do carro também é um dado pessoal",
+      "answer": "Matrícula",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (23 de 24): As definições de … dizem quem vê e usa os seus dados",
+      "answer": "Privacidade",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (24 de 24): Programa que conversa e escreve textos, como o ChatGPT ou o Gemini",
+      "answer": "Chatbot",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (1 de 14): adivinhe a palavra de 5 letras",
+      "answer": "DISCO",
+      "maxTries": 6,
+      "hint": "O … externo da cópia fica desligado",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (2 de 14): adivinhe a palavra de 5 letras",
+      "answer": "FOTOS",
+      "maxTries": 6,
+      "hint": "O que se perdia se o telemóvel avariasse hoje sem cópia",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (3 de 14): adivinhe a palavra de 5 letras",
+      "answer": "CUSTO",
+      "maxTries": 6,
+      "hint": "A mensalidade da nuvem é um … pequeno, comparado com perder tudo",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (4 de 14): adivinhe a palavra de 5 letras",
+      "answer": "LOCAL",
+      "maxTries": 6,
+      "hint": "Na regra 3-2-1, uma cópia fica noutro …, fora de casa",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (5 de 14): adivinhe a palavra de 5 letras",
+      "answer": "CÓPIA",
+      "maxTries": 6,
+      "hint": "A de segurança faz-se à parte e testa-se",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (6 de 14): adivinhe a palavra de 5 letras",
+      "answer": "LIXOS",
+      "maxTries": 6,
+      "hint": "O do Drive e o do Gmail são dois … que guardam o que se apaga 30 dias",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (7 de 14): adivinhe a palavra de 5 letras",
+      "answer": "TESTE",
+      "maxTries": 6,
+      "hint": "Restaurar um ficheiro da cópia, de vez em quando, é fazer um …",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (8 de 14): adivinhe a palavra de 5 letras",
+      "answer": "VOLTA",
+      "maxTries": 6,
+      "hint": "Restaurar é trazer os ficheiros de …",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (9 de 14): adivinhe a palavra de 5 letras",
+      "answer": "PASSE",
+      "maxTries": 6,
+      "hint": "Palavra-…: longa e diferente em cada conta",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (10 de 14): adivinhe a palavra de 5 letras",
+      "answer": "CHAVE",
+      "maxTries": 6,
+      "hint": "As «… de acesso» entram na conta com o rosto ou a impressão digital",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (11 de 14): adivinhe a palavra de 5 letras",
+      "answer": "CIFRA",
+      "maxTries": 6,
+      "hint": "O programa malicioso … os ficheiros e pede um resgate",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (12 de 14): adivinhe a palavra de 5 letras",
+      "answer": "DADOS",
+      "maxTries": 6,
+      "hint": "Os pessoais não se colam num chatbot",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (13 de 14): adivinhe a palavra de 5 letras",
+      "answer": "NOMES",
+      "maxTries": 6,
+      "hint": "Pseudonimizar é trocar os … por códigos",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (14 de 14): adivinhe a palavra de 5 letras",
+      "answer": "LISTA",
+      "maxTries": 6,
+      "hint": "A … de clientes não vai para o chatbot",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "potato",
+      "text": "🥔 Batata quente: respondam à pergunta e passem a batata!",
+      "time": 30,
+      "fuseMin": 20,
+      "fuseMax": 40,
+      "pts": 100,
+      "penalty": 50,
+      "rounds": [
+        {
+          "theme": "Sessão 13 · revisão",
+          "questions": [
+            {
+              "q": "O único ficheiro do orçamento está numa pen, no bolso do diretor. O que está mal?",
+              "options": [
+                "Nada: a pen anda sempre com o diretor",
+                "A pen é a única cópia: perde-se ou estraga-se facilmente",
+                "O orçamento devia estar em PDF",
+                "A pen devia ter mais espaço"
+              ],
+              "correct": 1,
+              "a": "Uma só cópia, num objeto pequeno que anda no bolso, perde-se, estraga-se ou é roubada. Um ficheiro importante precisa de mais cópias, noutros sítios (regra 3-2-1)."
+            },
+            {
+              "q": "Mito ou facto? Se os meus ficheiros estão na nuvem, já tenho uma cópia de segurança.",
+              "options": [
+                "Mito",
+                "Facto"
+              ],
+              "correct": 0,
+              "a": "É mito: a nuvem sincroniza. Se um ficheiro for apagado ou estragado no computador, o mesmo acontece na nuvem. A cópia de segurança é uma cópia à parte."
+            },
+            {
+              "q": "A cópia está num disco sempre ligado e um programa malicioso cifra os ficheiros. O que acontece?",
+              "options": [
+                "O disco externo protege-se sozinho",
+                "As cópias no disco também ficam cifradas",
+                "Só os ficheiros do computador ficam cifrados",
+                "O antivírus devolve os ficheiros"
+              ],
+              "correct": 1,
+              "a": "Um disco sempre ligado é cifrado ao mesmo tempo que o computador. Por isso, o disco da cópia só se liga para copiar e depois desliga-se."
+            },
+            {
+              "q": "O «suporte da Google» pede o código que chegou ao seu telemóvel. O que faz?",
+              "options": [
+                "Dá o código, porque é da Google",
+                "Não dá o código e desliga",
+                "Dá só metade do código",
+                "Pede-lhe que ligue mais tarde"
+              ],
+              "correct": 1,
+              "a": "O código serve para entrar na sua conta, e ninguém da Google o pede. Quem pede o código quer entrar na conta: não o dê a ninguém e desligue."
+            },
+            {
+              "q": "Mito ou facto? Se formatar a pen, os ficheiros antigos ficam irrecuperáveis.",
+              "options": [
+                "Mito",
+                "Facto"
+              ],
+              "correct": 0,
+              "a": "É mito: a formatação rápida só marca o espaço como livre, e com um programa de recuperação muitos ficheiros voltam. Antes de dar ou deitar fora a pen, faça a formatação completa (sem «Formatação rápida»)."
+            },
+            {
+              "q": "Um colega quer colar a lista de clientes no chatbot para escrever SMS. O que lhe diz?",
+              "options": [
+                "Sim, desde que apague a conversa no fim",
+                "Não: peça a mensagem sem a lista e personalize na folha de cálculo",
+                "Sim, se tirar as moradas",
+                "Sim, porque o chatbot não guarda nada"
+              ],
+              "correct": 1,
+              "a": "Os dados dos clientes não se colam num chatbot. Peça só o texto da mensagem, sem dados, e junte o nome de cada cliente na folha de cálculo."
+            },
+            {
+              "q": "Mito ou facto? A matrícula de um carro não é um dado pessoal.",
+              "options": [
+                "Mito",
+                "Facto"
+              ],
+              "correct": 0,
+              "a": "É mito: a matrícula permite chegar ao dono do carro, por isso é um dado pessoal."
+            },
+            {
+              "q": "Mito ou facto? Se apagar a conversa no chatbot, os dados deixam de existir em todo o lado.",
+              "options": [
+                "Mito",
+                "Facto"
+              ],
+              "correct": 0,
+              "a": "É mito: a empresa do chatbot pode guardar cópias durante algum tempo e, conforme as definições, usar a conversa para treinar o modelo. O mais seguro é não colar dados pessoais."
+            },
+            {
+              "q": "Qual destas situações cumpre a regra 3-2-1?",
+              "options": [
+                "O original no computador e uma cópia numa pen",
+                "Drive + disco externo desligado + segundo disco noutra casa",
+                "Três cópias no mesmo disco externo",
+                "O computador sincronizado com o Drive"
+              ],
+              "correct": 1,
+              "a": "3 cópias (o Drive e dois discos), em 2 tipos de suporte (nuvem e disco), e pelo menos 1 fora de casa (o Drive e o disco na outra casa). O disco desligado fica a salvo dos vírus."
+            },
+            {
+              "q": "Para enviar o SMS da campanha, que dados do cliente são precisos?",
+              "options": [
+                "Nome, telemóvel e se aceitou receber",
+                "Nome, telemóvel, morada e data de nascimento",
+                "A ficha inteira do cliente",
+                "Telemóvel, NIF e matrícula do carro"
+              ],
+              "correct": 0,
+              "a": "Só se usam os dados precisos para a finalidade (minimização): para o SMS bastam o nome, o telemóvel e a autorização para receber campanhas."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "fill",
+      "text": "A regra 3-2-1: Faça [[três]] cópias dos ficheiros importantes, em [[dois]] tipos de suporte diferentes (por exemplo, a nuvem e um disco externo), com [[uma]] delas fora de casa ou da empresa. O disco da cópia fica [[desligado]] e só se liga para copiar, para não ser cifrado por um programa malicioso. De vez em quando, faça um [[teste]]: restaure um ficheiro da cópia e confirme que abre.",
+      "options": [
+        "quatro",
+        "ligado",
+        "resumo"
+      ],
+      "time": 90
+    },
+    {
+      "type": "fill",
+      "text": "Sincronizar não é copiar: O Google Drive e o OneDrive [[sincronizam]] o computador com a [[nuvem]]: o que se apaga num lado desaparece também no outro. O que se apaga vai para o [[lixo]], onde fica [[30]] dias. Para voltar a uma versão anterior, usa-se o [[histórico]] de versões. Para descarregar uma cópia de todos os dados da conta Google, usa-se o Google [[Takeout]].",
+      "options": [
+        "copiam",
+        "pasta",
+        "7",
+        "Fotos"
+      ],
+      "time": 90
+    },
+    {
+      "type": "fill",
+      "text": "Proteger a conta: A palavra-passe deve ser [[longa]] e diferente em cada conta, e o [[gestor]] de palavras-passe guarda-as todas. A [[validação]] em dois passos pede, além da palavra-passe, um [[código]] que chega ao telemóvel. Esse código não se dá a [[ninguém]], nem ao «suporte da Google»: quem o pede quer [[entrar]] na sua conta.",
+      "options": [
+        "curta",
+        "técnico",
+        "colega",
+        "sair"
+      ],
+      "time": 90
+    },
+    {
+      "type": "fill",
+      "text": "Pens, cartões e formatação: Uma [[pen]] ou um [[cartão]] de memória perdem-se e estragam-se com facilidade, por isso nunca são a única cópia. A formatação [[rápida]] não apaga os ficheiros: com um programa de [[recuperação]], muitos voltam. Antes de dar ou deitar fora uma pen, faça a formatação [[completa]]. No Windows, o que se apaga vai primeiro para a [[Reciclagem]].",
+      "options": [
+        "nuvem",
+        "lenta",
+        "parcial",
+        "Transferências"
+      ],
+      "time": 90
+    },
+    {
+      "type": "fill",
+      "text": "Dados pessoais: É dado pessoal qualquer informação sobre uma pessoa que se possa [[identificar]]: o nome, o telemóvel, o email e até a [[matrícula]] do carro. Só se recolhem os dados precisos (é a [[minimização]]) e só se usam para a [[finalidade]] para que foram recolhidos. Trocar os nomes por códigos chama-se [[pseudonimizar]]. O cliente pode pedir o [[apagamento]] dos seus dados.",
+      "options": [
+        "cor",
+        "maximização",
+        "publicidade",
+        "sincronizar"
+      ],
+      "time": 90
+    },
+    {
+      "type": "fill",
+      "text": "Chatbots e dados: Os dados pessoais dos clientes não se [[colam]] num chatbot. Para escrever um SMS, peça só o [[texto]] da mensagem, sem a [[lista]], e personalize-o na folha de [[cálculo]]. Apagar a conversa não chega: a empresa do chatbot pode guardar [[cópias]] durante algum tempo. Veja nas definições de [[privacidade]] se as conversas servem para treinar o modelo.",
+      "options": [
+        "enviam",
+        "morada",
+        "versões",
+        "impressão"
+      ],
+      "time": 90
+    },
+    {
+      "type": "mc",
+      "text": "Qual destas situações cumpre a regra 3-2-1?",
+      "options": [
+        "O original no computador e uma cópia numa pen",
+        "Drive + disco externo desligado + segundo disco noutra casa",
+        "Três cópias no mesmo disco externo",
+        "O computador sincronizado com o Drive"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "3 cópias (o Drive e dois discos), em 2 tipos de suporte (nuvem e disco), e pelo menos 1 fora de casa (o Drive e o disco na outra casa). O disco desligado fica a salvo dos vírus."
+    },
+    {
+      "type": "mc",
+      "text": "Para enviar o SMS da campanha, que dados do cliente são precisos?",
+      "options": [
+        "Nome, telemóvel e se aceitou receber",
+        "Nome, telemóvel, morada e data de nascimento",
+        "A ficha inteira do cliente",
+        "Telemóvel, NIF e matrícula do carro"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 60,
+      "explain": "Só se usam os dados precisos para a finalidade (minimização): para o SMS bastam o nome, o telemóvel e a autorização para receber campanhas."
+    },
+    {
+      "type": "scale",
+      "text": "Como avalia a sessão de hoje?",
+      "scaleTo": 5,
+      "scaleMin": "Pouco útil",
+      "scaleMax": "Muito útil",
+      "time": 60,
+      "options": [],
+      "correct": []
+    },
+    {
+      "type": "cloud",
+      "text": "O que vai fazer já esta semana? (ex.: cópia das fotos, validação em 2 passos)",
+      "words": 2,
+      "time": 90,
+      "options": [],
+      "correct": []
+    }
+  ]
+}
