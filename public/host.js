@@ -131,6 +131,10 @@ async function start() {
   socket.on('state', st => { const prev = S; S = st.session; onState(prev); });
   socket.on('toast', m => toast(m));
   socket.on('music', musicUpdate);   // músicas escolhidas pelo formador (🎵): tocam onde sai o som do quiz
+  socket.on('music:ctl', m => Sound.remote(m));   // recados dos outros ecrãs do formador: o que está a tocar, ⏭
+  Sound.setRelay(m => { if (socket.connected) socket.emit('host:music', m); });
+  Sound.setPreparer(key => api('POST', '/api/music/pack/' + encodeURIComponent(key)));   // playlist pronta: o servidor vai buscar a música
+  Sound.onNow(musicNowSet);
   if (SLIDE) slideOnSocket(socket);
   // o túnel ficou pronto depois de a página abrir: o QR code passa a usar o endereço da internet
   socket.on('tunnel', u => { joinUrl = u; window._joinSuggestions = [u, ...window._joinSuggestions.filter(x => x !== u)]; toast('🌍 Online: o QR code já usa ' + u, 5000); if (S && S.phase === 'lobby') renderGame(true); });
@@ -138,7 +142,7 @@ async function start() {
   $('#navMusic').onclick = () => { Sound.init(); musicDialog(); };
   if (!SLIDE && !PROJ) {   // os vídeos do YouTube tocam só aqui, no painel do formador
     Sound.setYouTube(YTPlayer);
-    Sound.onMusicError((t, why) => toast(`🎵 Não deu para tocar «${t.title}»: ${why}. Ficou a música da app.`, 7000));
+    Sound.onMusicError((t, why, inPlaylist) => toast(`🎵 Não deu para tocar «${t.title}»: ${why}. ${inPlaylist ? 'Passei à música seguinte da playlist.' : 'Ficou a música da app.'}`, 7000));
   }
   document.addEventListener('keydown', e => {
     if (SLIDE || PROJ || tab !== 'game' || !S || e.repeat || S.phase === 'exam' || document.querySelector('.dlg') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
@@ -297,6 +301,7 @@ function lobbyHtml() {
       <div class="url">${esc(joinUrl.replace(/^https?:\/\//, ''))}</div>
       <div class="code-label">Código da sessão</div>
       <div class="code-big">${esc(S.code)}</div>
+      <div class="lobby-credit" id="lobbyCredit" ${musicCredit() ? '' : 'hidden'}>${esc(musicCredit())}</div>
       <details class="noprint" style="margin-top:10px;text-align:left"><summary class="muted" style="cursor:pointer">Mudar endereço</summary>
         <div class="list" style="margin-top:8px">
           <select id="urlSel">${window._joinSuggestions.map(u => `<option ${u === joinUrl ? 'selected' : ''}>${esc(u)}</option>`).join('')}<option value="">Outro…</option></select>

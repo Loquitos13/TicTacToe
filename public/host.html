@@ -33,6 +33,20 @@
   .mz-err { background: #fef2f2; color: #991b1b; padding: 10px 12px; border-radius: 10px; }
   .mz-note { font-size: .85em; color: var(--muted); }
   .mz-res { max-height: 340px; }
+  .mz-moments label[for="mzSel-all"] { font-weight: 700; }
+  .mz-now { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: #ede9fe; }
+  .mz-now span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mz-now small { color: var(--muted); }
+  .mz-packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; align-items: start; }
+  .mz-pack { border: 2px solid #ede9fe; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: #fff; min-width: 0; }
+  .mz-pack.on { border-color: #7c3aed; }
+  .mz-pack-h { display: flex; align-items: center; gap: 10px; } .mz-pack-e { font-size: 1.8em; line-height: 1; }
+  .mz-pack-d { margin: 0; font-size: .86em; color: var(--muted); }
+  .mz-pack-a { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .mz-pack summary { cursor: pointer; font-size: .86em; color: #6d28d9; }
+  .mz-pack .mz-list { max-height: 230px; margin-top: 6px; } .mz-pack .mz-row { padding: 5px 8px; } .mz-pack .mz-play { width: 32px; height: 32px; }
+  .mz-n { min-width: 1.3em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .mz-mv { display: flex; gap: 2px; flex: none; } .mz-mv .btn { padding: 4px 9px; }
+  .lobby-credit { margin-top: 8px; font-size: .78em; color: var(--muted); }
   /* leitor do YouTube: num canto do painel, só enquanto toca (o YouTube pede pelo menos 200 px de altura) */
   .yt-dock { position: fixed; right: 14px; bottom: 130px; z-index: 45; width: 356px; background: #111; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
   .yt-dock iframe { display: block; width: 356px; height: 200px; border: 0; }

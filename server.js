@@ -1489,6 +1489,12 @@ io.on('connection', socket => {
     }));
     // este separador / diapositivo é um ecrã de projeção (sem botões): o formador fica a saber que há um à vista
     socket.on('host:screen', guard(on => { socket.data.screen = !!on; emitHosts(); }));
+    // 🎵 recados entre os ecrãs do formador (painel, 📺, PowerPoint): o que está a tocar e «⏭ música seguinte»
+    socket.on('host:music', guard(m => {
+      if (!m || typeof m !== 'object' || !['now', 'skip', 'ask'].includes(m.t)) return;
+      const n = m.now && typeof m.now === 'object' ? { title: String(m.now.title || '').slice(0, 160), pl: String(m.now.pl || '').slice(0, 40), pack: String(m.now.pack || '').slice(0, 80), wait: !!m.now.wait } : null;
+      socket.to('hosts').emit('music:ctl', { t: m.t, now: n, from: String(m.from || '').slice(0, 16) });
+    }));
     socket.on('disconnect', () => { if (socket.data.screen) setTimeout(emitHosts, 50); });
     // ⏸ pausar / ▶ continuar o tempo (pergunta com tempo, batata quente e, no modo automático, os ecrãs entre perguntas)
     socket.on('host:pause', guard(on => {

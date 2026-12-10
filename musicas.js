@@ -3,11 +3,14 @@
 //  - música livre do Openverse (Creative Commons e domínio público): o servidor procura e descarrega;
 //  - ficheiros do próprio formador (MP3, M4A, OGG, WAV, FLAC, WEBM);
 //  - vídeos do YouTube, tocados no leitor oficial do YouTube, no painel do formador (nada é descarregado).
+// Cada momento pode ter uma música (que se repete), a música da app, nenhuma, ou uma playlist: «as minhas músicas»
+// (pela ordem da lista) ou uma das playlists prontas (musicas-prontas.js), que tocam uma a seguir à outra.
 // Guarda a lista em data/musicas.json e os ficheiros em data/uploads/musica/.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
+const PRONTAS = require('./musicas-prontas');
 
 const OPENVERSE = (process.env.OPENVERSE_API || 'https://api.openverse.org/v1').replace(/\/+$/, '');
 const UA = 'QuizAoVivo/1.0';   // nome genérico: os pedidos para fora não levam nada do formador
@@ -60,11 +63,20 @@ module.exports = function musicas(app, { auth, DATA_DIR, UPLOADS, notify }) {
     store = { tracks: [], sel: {}, vol: 1 };
   }
   store.tracks ||= []; store.sel ||= {}; if (typeof store.vol !== 'number') store.vol = 1;
-  MOMENTS.forEach(m => { store.sel[m] ||= 'app'; });
+  // «ao acaso (os meus ficheiros)» passou a ser a playlist das minhas músicas, baralhada
+  MOMENTS.forEach(m => { store.sel[m] ||= 'app'; if (store.sel[m] === 'mix') { store.sel[m] = 'pl:mine'; store.shuffle = true; } });
+  store.shuffle = !!store.shuffle;
   const save = () => { fs.writeFileSync(FILE + '.tmp', JSON.stringify(store, null, 2)); fs.renameSync(FILE + '.tmp', FILE); };
   const uid = () => crypto.randomBytes(6).toString('hex');
   const str = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-  const view = () => ({ tracks: store.tracks.map(t => ({ ...t, src: t.file ? '/uploads/musica/' + t.file : undefined, file: undefined })), sel: store.sel, vol: store.vol });
+  // playlists prontas: cada música fica no computador (pronta-<nome>.mp3) depois de tocar uma vez (ou de «Descarregar já»)
+  const packFile = k => 'pronta-' + k + '.mp3', packAt = k => path.join(DIR, packFile(k));
+  const packTrack = k => { for (const p of PRONTAS.PACKS) { const t = p.tracks.find(x => x.key === k); if (t) return t; } return null; };
+  const packs = () => PRONTAS.PACKS.map(p => ({ id: p.id, emoji: p.emoji, name: p.name, desc: p.desc,
+    tracks: p.tracks.map(t => ({ key: t.key, title: t.title, dur: t.dur, src: fs.existsSync(packAt(t.key)) ? '/uploads/musica/' + packFile(t.key) : undefined })) }));
+  const selOk = v => ['app', 'none', 'pl:mine'].includes(v) || (v.startsWith('pl:') && PRONTAS.PACKS.some(p => 'pl:' + p.id === v)) || store.tracks.some(t => t.id === v);
+  const view = () => ({ tracks: store.tracks.map(t => ({ ...t, src: t.file ? '/uploads/musica/' + t.file : undefined, file: undefined })), sel: store.sel, vol: store.vol,
+    shuffle: store.shuffle, packs: packs(), credit: PRONTAS.CREDIT, creditUrl: PRONTAS.LICENSE_URL });
   const changed = () => { save(); notify(view()); };
   const addFile = (buf, ext, info) => {
     const id = uid(), file = id + '.' + ext;
@@ -85,12 +97,12 @@ module.exports = function musicas(app, { auth, DATA_DIR, UPLOADS, notify }) {
     } finally { clearTimeout(timer); }
   }
   // descarrega a música (só de sítios da lista, também depois de redireções), no máximo 30 MB
-  async function download(url) {
+  async function download(url, ok = hostOk) {
     const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 120000);
     try {
       for (let hop = 0; hop < 6; hop++) {
         const u = new URL(url);
-        if (u.protocol !== 'https:' || !hostOk(u.hostname)) throw Object.assign(new Error('host'), { user: 'Esta música vem de um sítio de onde não descarrego. Escolhe outra.' });
+        if (u.protocol !== 'https:' || !ok(u.hostname)) throw Object.assign(new Error('host'), { user: 'Esta música vem de um sítio de onde não descarrego. Escolhe outra.' });
         const r = await fetch(u, { redirect: 'manual', signal: ac.signal, headers: { 'User-Agent': UA } });
         if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { url = new URL(r.headers.get('location'), u).href; continue; }
         if (!r.ok) throw Object.assign(new Error('status'), { user: `O sítio da música respondeu com um erro (${r.status}). Escolhe outra.` });
@@ -176,11 +188,60 @@ module.exports = function musicas(app, { auth, DATA_DIR, UPLOADS, notify }) {
     store.tracks.push(t); changed(); res.json(t);
   });
 
-  // música de cada momento ('app' = a música da aplicação, 'none' = sem música, 'mix' = ao acaso das minhas) e volume
+  // música de cada momento ('app' = a música da aplicação, 'none' = sem música, 'pl:mine' = as minhas músicas,
+  // 'pl:<id>' = uma playlist pronta, ou o id de uma música), baralhar as playlists e volume
   app.put('/api/music/sel', auth, (req, res) => {
     const b = req.body || {};
-    for (const m of MOMENTS) if (m in b) { const v = String(b[m]); if (['app', 'none', 'mix'].includes(v) || store.tracks.some(t => t.id === v)) store.sel[m] = v; }
+    for (const m of MOMENTS) if (m in b) { let v = String(b[m]); if (v === 'mix') { v = 'pl:mine'; store.shuffle = true; } if (selOk(v)) store.sel[m] = v; }
+    if ('shuffle' in b) store.shuffle = !!b.shuffle;
     if ('vol' in b && Number.isFinite(+b.vol)) store.vol = Math.round(Math.max(0, Math.min(1.5, +b.vol)) * 100) / 100;   // até 150%
+    changed(); res.json(view());   // (o painel pede logo a 1.ª música de cada playlist pronta escolhida, já pela ordem em que vai tocar)
+  });
+
+  // música de uma playlist pronta: descarrega-a (só do sítio das playlists prontas) se ainda não estiver no computador
+  const preparing = new Map(), PACK_MAX = 400 * 1024 * 1024;
+  let packNotifyT = null;
+  function preparePack(key) {
+    const t = packTrack(key), file = packAt(key);
+    if (!t) return Promise.reject(Object.assign(new Error('nf'), { user: 'Essa música não existe.' }));
+    if (fs.existsSync(file)) { const now = new Date(); fs.utimes(file, now, now, () => {}); return Promise.resolve(file); }   // usada agora (para a limpeza)
+    if (preparing.has(key)) return preparing.get(key);
+    const job = (async () => {
+      const buf = await download(t.url, h => h === PRONTAS.HOST);
+      if (audioExt(buf) !== 'mp3') throw Object.assign(new Error('fmt'), { user: 'O que veio do sítio da música não é um MP3. Tenta mais tarde.' });
+      fs.writeFileSync(file + '.tmp', buf); fs.renameSync(file + '.tmp', file);
+      prunePacks(key);
+      clearTimeout(packNotifyT); packNotifyT = setTimeout(() => notify(view()), 300);   // a janela 🎵 mostra quantas já estão no computador
+      return file;
+    })().finally(() => preparing.delete(key));
+    preparing.set(key, job);
+    return job;
+  }
+  // no máximo ~400 MB de playlists prontas: se passar, apaga as que tocaram há mais tempo (voltam a vir se forem precisas)
+  function prunePacks(keep) {
+    try {
+      const list = fs.readdirSync(DIR).filter(n => /^pronta-[a-z0-9-]+\.mp3$/.test(n)).map(n => ({ n, st: fs.statSync(path.join(DIR, n)) }));
+      let total = list.reduce((x, f) => x + f.st.size, 0);
+      for (const f of list.sort((a, b) => a.st.mtimeMs - b.st.mtimeMs)) {
+        if (total <= PACK_MAX) break;
+        if (f.n === packFile(keep)) continue;
+        fs.rmSync(path.join(DIR, f.n), { force: true }); total -= f.st.size;
+      }
+    } catch {}
+  }
+  app.post('/api/music/pack/:key', auth, async (req, res) => {
+    const key = String(req.params.key || '');
+    if (!packTrack(key)) return res.status(404).json({ error: 'Essa música não existe.' });
+    try { await preparePack(key); res.json({ src: '/uploads/musica/' + packFile(key) }); }
+    catch (e) { res.status(502).json({ error: e.user || (e.name === 'AbortError' ? 'A música demorou demasiado a descarregar. Tenta outra vez.' : 'Não consegui descarregar esta música. O computador onde corre o quiz tem internet?') }); }
+  });
+
+  // mudar a ordem das minhas músicas (é a ordem da playlist)
+  app.post('/api/music/:id/move', auth, (req, res) => {
+    const i = store.tracks.findIndex(x => x.id === req.params.id), dir = (req.body || {}).dir === -1 ? -1 : 1;
+    if (i < 0) return res.status(404).json({ error: 'Essa música já não existe.' });
+    const j = i + dir;
+    if (j >= 0 && j < store.tracks.length) [store.tracks[i], store.tracks[j]] = [store.tracks[j], store.tracks[i]];
     changed(); res.json(view());
   });
   app.put('/api/music/:id', auth, (req, res) => {

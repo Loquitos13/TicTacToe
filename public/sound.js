@@ -116,70 +116,170 @@ const Sound = (() => {
     while (nextTime < ctx.currentTime + 0.12) { tr.play(nextTime, step); step++; nextTime += stepDur; }
   }
 
-  // ----- Músicas do formador (🎵 Músicas no painel): para cada momento (lobby / think / party) a música da app,
-  // nenhuma, um ficheiro, um vídeo do YouTube (só no painel do formador) ou «ao acaso» dos ficheiros -----
-  let lib = { tracks: [], sel: {}, vol: 1 };
+  // ----- Músicas do formador (🎵 Músicas no painel). Para cada momento (lobby / think / party): a música da app,
+  // nenhuma, uma música (que se repete) ou uma playlist — as minhas músicas ('pl:mine') ou uma playlist pronta
+  // ('pl:<id>'). Na playlist cada música toca até ao fim e entra a seguinte; de um momento para outro com a mesma
+  // playlist a música continua, e ao voltar a uma playlist segue onde ia. -----
+  let lib = { tracks: [], sel: {}, vol: 1, packs: [], shuffle: false };
   let pick = null, pickSel = null;              // o que está a tocar no momento `current` e a escolha de onde veio
-  let fileEl = null, fileGain = null, fileGen = 0, gestureWait = false, lastMix = null;
+  let fileEl = null, fileGain = null, fileGen = 0, gestureWait = false;
   const posMem = {};                            // onde ia cada ficheiro: ao voltar, continua em vez de recomeçar
-  let yt = null, onError = null;                // leitor do YouTube (só o painel do formador o tem)
+  let yt = null, onError = null, errAt = 0;     // leitor do YouTube (só o painel do formador o tem)
+  let prepare = null, relay = null, onNow = null, nowInfo = null;
+  const PAGE = Math.random().toString(36).slice(2, 10);
   // volume dos ficheiros (0–1) e do YouTube (0–100) para soarem como a música da app (as músicas gravadas vêm muito mais altas)
   const FILE_LEVEL = 0.12, YT_LEVEL = 20;
   const ytLevel = () => muted ? 0 : Math.round(YT_LEVEL * lib.vol);
-  const known = p => !p || p.kind === 'app' || p.kind === 'none' || lib.tracks.some(t => t.id === p.id);
+  const isPl = s => typeof s === 'string' && s.startsWith('pl:');
+  const known = p => !p || !p.id || !!p.key || lib.tracks.some(t => t.id === p.id);
+
+  // ---- playlists ----
+  // as músicas da playlist, pela ordem da lista (as do YouTube entram na ordem, mas só tocam onde há leitor: no painel)
+  function plAll(sel) {
+    if (sel === 'pl:mine') return lib.tracks.filter(t => t.kind === 'file' || t.kind === 'yt');
+    const p = (lib.packs || []).find(x => 'pl:' + x.id === sel);
+    return p ? p.tracks.map(t => ({ kind: 'file', id: 'pk:' + t.key, key: t.key, title: t.title, src: t.src, pack: p.emoji + ' ' + p.name })) : [];
+  }
+  const bad = new Map();   // músicas que falharam há pouco (ficheiro estragado, sem internet…): a playlist salta-as uns minutos
+  const playable = t => !(Date.now() - (bad.get(t.id) || 0) < 300000) && (t.kind === 'file' || (t.kind === 'yt' && !!yt));
+  const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // onde vai a playlist (a ordem, a música e o segundo). Fica guardado neste browser: o 📺 e o painel continuam um do outro
+  function plState(sel) {
+    const ids = plAll(sel).map(t => t.id), sh = !!lib.shuffle;
+    let st = null; try { st = JSON.parse(localStorage.getItem('aq_pl_' + sel)); } catch {}
+    const ok = st && Array.isArray(st.order) && st.shuffle === sh && st.order.length === ids.length
+      && (sh ? ids.every(id => st.order.includes(id)) : ids.every((id, k) => st.order[k] === id));
+    if (!ok) {   // a lista mudou (músicas novas ou apagadas, outra ordem, baralhar): refaz a ordem e segue na música que ia
+      const cur = st && Array.isArray(st.order) ? st.order[st.i] : null;
+      let order = sh ? shuffled(ids) : ids, i = 0;
+      if (cur && ids.includes(cur)) { if (sh) order = [cur, ...order.filter(x => x !== cur)]; else i = ids.indexOf(cur); }
+      else if (st && !sh) i = Math.min(+st.i || 0, Math.max(0, ids.length - 1));
+      st = { order, i, pos: cur && order[i] === cur ? +st.pos || 0 : 0, shuffle: sh };
+    }
+    if (!(st.i >= 0 && st.i < st.order.length)) st.i = 0;
+    return st;
+  }
+  const plPut = (sel, st) => { try { localStorage.setItem('aq_pl_' + sel, JSON.stringify(st)); } catch {} };
+  // a música atual da playlist (salta as que não dá para tocar aqui); null se nenhuma dá
+  function plCur(sel) {
+    const st = plState(sel), all = new Map(plAll(sel).map(t => [t.id, t]));
+    for (let k = 0; k < st.order.length; k++) {
+      const t = all.get(st.order[st.i]);
+      if (t && playable(t)) { plPut(sel, st); return { ...t, pl: sel, pos: st.pos || 0 }; }
+      st.i = (st.i + 1) % st.order.length; st.pos = 0;
+    }
+    return null;
+  }
+  function plNext(sel) {
+    const st = plState(sel), n = st.order.length;
+    if (!n) return;
+    st.i++; st.pos = 0;
+    if (st.i >= n) {   // chegou ao fim: volta ao princípio (se for baralhada, baralha outra vez sem repetir logo a última)
+      st.i = 0;
+      if (st.shuffle && n > 1) { const last = st.order[n - 1]; st.order = shuffled(st.order); if (st.order[0] === last) st.order.push(st.order.shift()); }
+    }
+    plPut(sel, st);
+  }
+  // guarda o segundo em que vai a música da playlist (se ainda for a atual)
+  function plPos(t, sec) {
+    if (!t || !t.pl || !(sec >= 0)) return;
+    const st = plState(t.pl);
+    if (st.order[st.i] === t.id) { st.pos = Math.floor(sec); plPut(t.pl, st); }
+  }
+  // a música acabou (ou ⏭): entra a seguinte
+  function plAdvance(from) {
+    if (!pick || !from || pick.id !== from.id || !current || !isPl(pickSel)) return;
+    const name = current, s = pickSel;
+    stopMusic(0); plNext(s); music(name);
+  }
+  // a seguir vem uma música de uma playlist pronta que ainda não está no computador: pede já ao servidor que a vá buscar
+  function prefetchNext(t) {
+    if (!t.pl || !prepare) return;
+    const st = plState(t.pl), all = new Map(plAll(t.pl).map(x => [x.id, x]));
+    const nx = all.get(st.order[(st.i + 1) % st.order.length]);
+    if (nx && nx.key && !nx.src) prepare(nx.key).catch(() => {});
+  }
+
+  // o que a playlist faz nesta página: 'play', 'app' (não há nada que dê para tocar) ou 'none' (calada).
+  // Toca (e avança) só onde o som sai: no painel, ou no 📺 / PowerPoint quando estão abertos. Uma playlist só de
+  // vídeos do YouTube toca sempre no painel, como um vídeo sozinho (o 📺 não tem leitor do YouTube).
+  function plMode(s) {
+    const all = plAll(s), any = all.some(playable);
+    if (all.length && !all.some(t => t.kind === 'file')) return yt ? (any ? 'play' : 'app') : 'none';
+    return forced ? 'none' : any ? 'play' : 'app';
+  }
   function choose(name) {
     const s = (lib.sel && lib.sel[name]) || 'app';
     if (s === 'app' || s === 'none') return { kind: s };
-    if (s === 'mix') {   // ao acaso, só ficheiros (o YouTube não toca nos outros ecrãs), sem repetir a anterior
-      const pool = lib.tracks.filter(t => t.kind === 'file'), other = pool.filter(t => t.id !== lastMix);
-      const list = other.length ? other : pool;
-      if (!list.length) return { kind: 'app' };
-      const t = list[Math.floor(Math.random() * list.length)]; lastMix = t.id; return t;
-    }
+    if (isPl(s)) { const m = plMode(s); return m === 'play' ? plCur(s) || { kind: 'app' } : { kind: m }; }
     const t = lib.tracks.find(x => x.id === s);
     if (!t) return { kind: 'app' };
     if (t.kind === 'yt') return yt ? t : { kind: 'none' };   // o vídeo toca no painel do formador; aqui fica calado
     return t;
   }
-  function startPick(p) {
-    if (p.kind === 'app') {
-      if (!tracks[current]) return;
-      step = 0; nextTime = ctx.currentTime + 0.05;
-      musicGain.gain.cancelScheduledValues(ctx.currentTime);
-      musicGain.gain.setValueAtTime(0, ctx.currentTime);
-      musicGain.gain.linearRampToValueAtTime(0.5 * lib.vol, ctx.currentTime + 0.6); // entra suave
-      timerId = setInterval(scheduler, 25);
-    } else if (p.kind === 'file') playFile(p);
-    else if (p.kind === 'yt') yt.play(p, ytLevel());
+  function appOn() {
+    if (!tracks[current] || timerId) return;
+    step = 0; nextTime = ctx.currentTime + 0.05;
+    musicGain.gain.cancelScheduledValues(ctx.currentTime);
+    musicGain.gain.setValueAtTime(0, ctx.currentTime);
+    musicGain.gain.linearRampToValueAtTime(0.5 * lib.vol, ctx.currentTime + 0.6); // entra suave
+    timerId = setInterval(scheduler, 25);
   }
-  // a música não deu (ficheiro apagado, vídeo bloqueado…): avisa e fica a música da app neste momento
+  function appOff(fade) {
+    clearInterval(timerId); timerId = null;
+    if (ctx && fade) { const t = ctx.currentTime; musicGain.gain.cancelScheduledValues(t); musicGain.gain.setValueAtTime(musicGain.gain.value, t); musicGain.gain.linearRampToValueAtTime(0, t + fade); }
+  }
+  function startPick(p) {
+    if (p.kind === 'app') appOn();
+    else if (p.kind === 'file') { if (p.src) playFile(p); else prepFile(p); }
+    else if (p.kind === 'yt') yt.play(p, ytLevel(), p.pl ? () => plAdvance(p) : null);
+    announce();
+  }
+  // música de uma playlist pronta que ainda não está no computador: o servidor vai buscá-la (uns segundos);
+  // se demorar, entretanto toca a música da app
+  function prepFile(p) {
+    if (!prepare) return fail(p.id, 'ainda não está no computador');
+    const slow = setTimeout(() => { if (pick === p && current) appOn(); }, 3000);
+    prepare(p.key).then(r => {
+      clearTimeout(slow);
+      if (!r || !r.src) throw new Error('');
+      (lib.packs || []).forEach(x => x.tracks.forEach(t => { if (t.key === p.key) t.src = r.src; }));
+      if (pick !== p || !current) return;
+      p.src = r.src; appOff(0.6); playFile(p); announce();
+    }).catch(() => { clearTimeout(slow); if (pick === p && current) { appOff(0.3); fail(p.id, 'não consegui descarregá-la (o computador do quiz tem internet?)'); } });
+  }
+  // a música não deu (ficheiro apagado, vídeo bloqueado, sem internet…): numa playlist passa à seguinte;
+  // sozinha, fica a música da app neste momento. Avisa o formador (no máximo um aviso de vez em quando).
   function fail(id, why) {
     if (!pick || pick.id !== id || !current) return;
     const t = pick, name = current, s = pickSel;
-    stopMusic(0); current = name; pick = { kind: 'app' }; pickSel = s; startPick(pick);
-    if (onError) onError(t, why);
+    if (t.pl) { bad.set(t.id, Date.now()); stopMusic(0); plNext(s); music(name); }
+    else { stopMusic(0); current = name; pick = { kind: 'app' }; pickSel = s; startPick(pick); }
+    if (onError && Date.now() - errAt > 8000) { errAt = Date.now(); onError(t, why, !!t.pl); }
   }
   function playFile(t) {
     if (!fileEl) {
       fileEl = new Audio(); fileEl.preload = 'auto';
       fileGain = ctx.createGain(); fileGain.gain.value = 0;
       ctx.createMediaElementSource(fileEl).connect(fileGain); fileGain.connect(master);
-      // «ao acaso»: quando uma acaba, entra outra
-      fileEl.addEventListener('ended', () => { if (!pick || pick.kind !== 'file' || pickSel !== 'mix' || !current) return; posMem[pick.id] = 0; pick = choose(current); startPick(pick); });
+      // numa playlist, quando uma música acaba entra a seguinte
+      fileEl.addEventListener('ended', () => { if (pick && pick.kind === 'file' && pick.pl && fileEl.dataset.id === pick.id) plAdvance(pick); });
       fileEl.addEventListener('error', () => { if (pick && pick.kind === 'file' && fileEl.dataset.id === pick.id) fail(pick.id, 'o ficheiro não abriu'); });
+      let savedAt = 0;   // vai guardando onde a música da playlist vai (para continuar no 📺 ou no painel)
+      fileEl.addEventListener('timeupdate', () => { if (pick && pick.pl && fileEl.dataset.id === pick.id && Date.now() - savedAt > 2000) { savedAt = Date.now(); plPos(pick, fileEl.currentTime); } });
     }
-    const my = ++fileGen;
+    const my = ++fileGen, pos = t.pl ? t.pos : posMem[t.id];
     if (fileEl.dataset.id !== t.id) {
       if (fileEl.dataset.id) posMem[fileEl.dataset.id] = fileEl.currentTime;
       fileEl.dataset.id = t.id; fileEl.src = t.src;
-      const pos = posMem[t.id];
       if (pos) fileEl.addEventListener('loadedmetadata', () => { if (fileEl.dataset.id === t.id && pos < fileEl.duration - 3) fileEl.currentTime = pos; }, { once: true });
-    }
-    fileEl.loop = pickSel !== 'mix';
+    } else if (t.pl && pos && fileEl.duration && pos < fileEl.duration - 3 && Math.abs(fileEl.currentTime - pos) > 4) fileEl.currentTime = pos;   // tocou noutro ecrã entretanto
+    fileEl.loop = !t.pl;   // sozinha repete-se; numa playlist passa à seguinte
     const g = fileGain.gain, now = ctx.currentTime;
     g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(FILE_LEVEL * lib.vol, now + 0.6);
     const pr = fileEl.play();
     if (pr) pr.catch(e => { if (my === fileGen && e && e.name === 'NotAllowedError') waitGesture(); });
+    prefetchNext(t);
   }
   // o browser só deixa tocar depois de um clique ou tecla nesta página: tenta outra vez nessa altura
   function waitGesture() {
@@ -192,6 +292,8 @@ const Sound = (() => {
     init();
     const s = (lib.sel && lib.sel[name]) || 'app';
     if (current === name && pickSel === s && known(pick)) return;
+    // o momento seguinte usa a mesma playlist que está a tocar: a música continua, sem parar
+    if (current && isPl(s) && pickSel === s && pick && pick.pl === s && known(pick)) { current = name; return; }
     stopMusic();
     current = name; pickSel = s; pick = choose(name);
     startPick(pick);
@@ -200,6 +302,7 @@ const Sound = (() => {
   function stopMusic(fade = 0.5) {
     clearInterval(timerId); timerId = null; current = null;
     const was = pick; pick = null; pickSel = null;
+    if (was && was.pl && was.kind === 'file' && fileEl && fileEl.dataset.id === was.id) plPos(was, fileEl.currentTime);
     if (ctx && fade) { const t = ctx.currentTime; musicGain.gain.cancelScheduledValues(t); musicGain.gain.setValueAtTime(musicGain.gain.value, t); musicGain.gain.linearRampToValueAtTime(0, t + fade); }
     if (fileEl && !fileEl.paused) {
       const my = ++fileGen, t = ctx.currentTime, g = fileGain.gain, f = fade || 0.05;
@@ -207,17 +310,53 @@ const Sound = (() => {
       setTimeout(() => { if (my === fileGen) fileEl.pause(); }, f * 1000 + 60);
     }
     if (yt && was && was.kind === 'yt') yt.stop(fade);
+    if (was) announce();
   }
   // a lista de músicas mudou (no painel do formador): se mudou a do momento que está a tocar, troca já
   function setLibrary(v) {
     if (!v || !Array.isArray(v.tracks)) return;
-    lib = { tracks: v.tracks, sel: v.sel || {}, vol: typeof v.vol === 'number' ? v.vol : 1 };
+    lib = { tracks: v.tracks, sel: v.sel || {}, vol: typeof v.vol === 'number' ? v.vol : 1, packs: Array.isArray(v.packs) ? v.packs : [], shuffle: !!v.shuffle };
     if (!ctx || !current) return;
-    if ((lib.sel[current] || 'app') !== pickSel || !known(pick)) { const name = current; stopMusic(0.3); music(name); return; }
+    const stale = (lib.sel[current] || 'app') !== pickSel || !known(pick)
+      || (isPl(pickSel) && !pick.id && plMode(pickSel) !== pick.kind);   // ex.: a playlist estava vazia e já tem músicas
+    if (stale) { const name = current; stopMusic(0.3); music(name); return; }
     const now = ctx.currentTime;
-    if (pick.kind === 'app' && timerId) { musicGain.gain.cancelScheduledValues(now); musicGain.gain.setTargetAtTime(0.5 * lib.vol, now, 0.08); }
-    if (pick.kind === 'file' && fileGain) { fileGain.gain.cancelScheduledValues(now); fileGain.gain.setTargetAtTime(FILE_LEVEL * lib.vol, now, 0.08); }
+    if (timerId) { musicGain.gain.cancelScheduledValues(now); musicGain.gain.setTargetAtTime(0.5 * lib.vol, now, 0.08); }
+    if (pick.kind === 'file' && fileGain && pick.src) { fileGain.gain.cancelScheduledValues(now); fileGain.gain.setTargetAtTime(FILE_LEVEL * lib.vol, now, 0.08); }
     if (pick.kind === 'yt' && yt) yt.level(ytLevel());
+  }
+  // escolheu uma playlist pronta: pede já ao servidor a música por onde ela vai começar (e a seguinte), para não esperar
+  function warm() {
+    if (!prepare) return;
+    new Set(Object.values(lib.sel || {}).filter(isPl)).forEach(sel => {
+      const t = plCur(sel); if (!t) return;
+      if (t.key && !t.src) prepare(t.key).catch(() => {});
+      prefetchNext(t);
+    });
+  }
+  // a página fecha (ex.: o separador 📺): guarda o segundo em que ia a playlist, para o painel continuar daí
+  addEventListener('pagehide', () => {
+    if (pick && pick.pl && pick.kind === 'file' && fileEl && fileEl.dataset.id === pick.id) plPos(pick, fileEl.currentTime);
+    if (nowInfo && relay) relay({ t: 'now', now: null, from: PAGE });
+  });
+  // ⏭ passa à música seguinte da playlist, onde ela estiver a tocar (aqui, no 📺 ou no PowerPoint)
+  function skip() {
+    if (pick && pick.pl && current) plAdvance(pick);
+    else if (relay) relay({ t: 'skip' });
+  }
+  // o que está a tocar (para a janela 🎵 do painel mostrar, também quando o som sai no 📺 ou no PowerPoint)
+  function announce() {
+    const p = current && pick && (pick.kind === 'file' || pick.kind === 'yt') ? pick : null;
+    nowInfo = p ? { title: p.title, pl: p.pl || '', pack: p.pack || '', wait: p.kind === 'file' && !p.src } : null;
+    if (onNow) onNow(nowInfo, 'here');
+    if (relay) relay({ t: 'now', now: nowInfo, from: PAGE });
+  }
+  // recado de outro ecrã do formador (vem pelo servidor)
+  function remote(m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'skip') { if (pick && pick.pl && current) plAdvance(pick); }
+    else if (m.t === 'ask') { if (nowInfo && relay) relay({ t: 'now', now: nowInfo, from: PAGE }); }
+    else if (m.t === 'now' && onNow) onNow(m.now || null, m.from || 'other');
   }
 
   const sfx = {
@@ -290,6 +429,8 @@ const Sound = (() => {
     if (forced === !!f) return;
     forced = !!f;
     if (master) master.gain.setTargetAtTime(muted || forced ? 0 : volume, ctx.currentTime, 0.05);
+    // a playlist só avança onde o som sai: muda para o 📺 (ou volta para aqui) e continua onde ia
+    if (current && isPl(pickSel) && plMode(pickSel) !== (pick && pick.id ? 'play' : pick && pick.kind)) { const name = current; stopMusic(0.2); music(name); }
   }
 
   function setMuted(m) {
@@ -303,7 +444,9 @@ const Sound = (() => {
     if (master && !muted && !forced) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
   }
   return { init, music, stopMusic, play, setMuted, setForcedOff, setVolume, isMuted: () => muted, get current() { return current; },
-    setLibrary, musicFailed: fail, setYouTube: h => { yt = h; }, onMusicError: f => { onError = f; }, get playing() { return pick; } };
+    setLibrary, musicFailed: fail, setYouTube: h => { yt = h; }, onMusicError: f => { onError = f; }, get playing() { return pick; },
+    skip, warm, remote, setPreparer: f => { prepare = f; }, setRelay: f => { relay = f; }, onNow: f => { onNow = f; }, get now() { return nowInfo; },
+    ask: () => { if (onNow) onNow(nowInfo, 'here'); if (relay) relay({ t: 'ask' }); } };
 })();
 
 // Confettis simples em canvas

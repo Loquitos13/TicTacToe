@@ -394,7 +394,7 @@ Há dois interruptores de som, nas opções ao abrir a sala e na barra de baixo 
 - **🔊 Som aqui:** música e efeitos só neste computador ou projetor. Fica memorizado neste computador.
 - **📱 Som nos telemóveis:** liga ou desliga os sons de todos os formandos de uma vez, mesmo a meio do quiz.
 
-Por omissão, a música e os efeitos são gerados pelo próprio browser (sem ficheiros nem direitos de autor). A música de cada momento pode ser trocada pelas tuas (ver **🎵 As tuas músicas**, em baixo). Liga o som do projetor; o botão 🔊 no canto liga/desliga.
+Por omissão, a música e os efeitos são gerados pelo próprio browser (sem ficheiros nem direitos de autor). A música de cada momento pode ser trocada por playlists prontas ou pelas tuas músicas (ver **🎵 As tuas músicas e playlists**, em baixo). Liga o som do projetor; o botão 🔊 no canto liga/desliga.
 
 O que se ouve em cada momento (no projetor):
 - **Sala aberta**: música alegre de espera.
@@ -406,19 +406,43 @@ O que se ouve em cada momento (no projetor):
 - **Ranking Top 5**: aplausos e cornetas de festa, confettis e música de festa enquanto os bonecos dançam.
 - **Pódio final**: rufar de tambores, fanfarra, aplausos e música de festa.
 
-### 🎵 As tuas músicas (só no painel do formador)
+### 🎵 As tuas músicas e playlists (só no painel do formador)
 O botão **🎵 Músicas** fica no topo do painel, ao lado do 🔊. Só aparece no teu painel: não está no ecrã de projeção, no diapositivo do PowerPoint nem nos telemóveis.
 
 **Quando toca o quê.** Para cada momento escolhes o que toca:
 - Momentos: **🚪 Sala de espera**, **🤔 Durante as perguntas** e **🏆 Classificação e fim** (ranking e pódio).
+- **✨ Em todos os momentos** muda os três de uma vez.
 - Opções:
   - **🎹 Música da app**: a de sempre.
-  - Uma das tuas músicas.
-  - **🔀 Ao acaso**: vai tocando os teus ficheiros, sem repetir a mesma seguida. Aparece quando tens 2 ou mais.
   - **🔇 Sem música**.
+  - Uma playlist: **📃 As minhas músicas** ou uma das **playlists prontas**. Toca uma música a seguir à outra.
+  - Uma só música tua: repete-se.
+- **🔀 Baralhar as playlists**: as músicas tocam por uma ordem ao acaso, e cada uma toca uma vez antes de se repetir. Sem isto, tocam pela ordem da lista.
 - **🔊 Volume da música** (de 0 a 150%) só mexe na música. Os efeitos (contagem, sininho, aplausos) não mudam.
-- Uma música sozinha repete-se. Ao voltar a esse momento, continua onde tinha ficado.
 - A escolha fica guardada e vale para todas as sessões.
+
+**Como toca uma playlist.**
+- Quando uma música acaba, começa a seguinte. No fim da lista, volta ao princípio.
+- Se vários momentos usam a mesma playlist (por exemplo, a mesma em todos), a música não para quando o quiz passa de um momento para o outro.
+- Ao voltar a uma playlist, continua na música e no ponto onde tinha ficado. O mesmo acontece ao abrir ou fechar o 📺 ecrã de projeção.
+- Na janela 🎵 Músicas, **▶ A tocar** mostra a música que está a tocar e **⏭ Seguinte** passa à próxima.
+- Se uma música não tocar (ficheiro apagado, sem internet para a descarregar…), o quiz avisa e passa à seguinte.
+
+**📃 As minhas músicas** é a tua playlist: todas as músicas que acrescentaste, pela ordem da lista. Muda a ordem com ↑ ↓.
+
+**🎶 Playlists prontas.** Cinco playlists para formações:
+- 🛗 **Música de elevador**: jazz suave e lounge (8 músicas).
+- 👗 **Loja de roupa**: funk, disco e pop eletrónica com ritmo (9 músicas).
+- ☕ **Café e bossa nova**: bossa nova e jazz descontraído (8 músicas).
+- 🎉 **Festa**: animada, para a classificação e o fim (9 músicas).
+- 🌿 **Calma para pensar**: leve e tranquila, para as perguntas (8 músicas).
+
+Sobre estas playlists:
+- As músicas são de **Kevin MacLeod** (incompetech.com), com a licença **Creative Commons BY 4.0**. Podem tocar-se em formações, também pagas, desde que se diga o nome do autor. Enquanto uma destas playlists estiver escolhida, a sala de espera mostra o crédito («🎵 Música: Kevin MacLeod…»).
+- Não vêm com o quiz. Cada música é descarregada da internet na primeira vez que toca e fica guardada no computador onde corre o quiz. Normalmente demora um ou dois segundos. Se demorar mais de três, entretanto toca a música da app.
+- **📥 Descarregar já** descarrega a playlist toda de uma vez (60 a 80 MB por playlist). Assim as músicas tocam logo, mesmo sem internet. Se a internet da sala for fraca, faz isto antes da sessão.
+- **Ver as músicas** mostra a lista. **▶** ouve uma.
+- O quiz guarda até cerca de 400 MB destas músicas, o que chega para as cinco. Se passar disso, apaga as que não tocam há mais tempo. Voltam a ser descarregadas quando forem precisas.
 
 **Acrescentar músicas** (três separadores):
 1. **🌐 Música livre** procura na biblioteca **Openverse** (Jamendo, Wikimedia, ccMixter, Freesound). Lá há música com licença Creative Commons ou de domínio público, gratuita e legal.
@@ -437,16 +461,17 @@ O botão **🎵 Músicas** fica no topo do painel, ao lado do 🔊. Só aparece 
 3. **▶️ YouTube**:
    - **Procurar no YouTube ↗** abre a pesquisa noutro separador. Copia o link do vídeo e cola-o aqui.
    - Nada é descarregado: o vídeo toca no leitor oficial do YouTube, num canto do painel (com **⏹ Parar**), e **nunca** no ecrã de projeção. Pode ter anúncios.
-   - Alguns vídeos de música não deixam tocar fora do YouTube. Nesse caso o quiz avisa e toca a música da app.
+   - Alguns vídeos de música não deixam tocar fora do YouTube. Nesse caso o quiz avisa e passa à música seguinte da playlist (ou, se o vídeo estava sozinho, toca a música da app).
 
 **Onde se ouve.**
-- Os ficheiros (música livre e os teus) tocam onde sai o som do quiz: no 📺 ecrã de projeção, se estiver aberto, como a música da app. Se não estiver, tocam no painel.
-- Os vídeos do YouTube tocam sempre no painel.
+- Os ficheiros (playlists prontas, música livre e os teus) tocam onde sai o som do quiz: no 📺 ecrã de projeção, se estiver aberto, como a música da app. Se não estiver, tocam no painel.
+- Os vídeos do YouTube tocam sempre no painel, nunca no ecrã de projeção.
+- Numa playlist, os vídeos do YouTube só tocam quando o som sai no painel. Com o 📺 ecrã de projeção ou o PowerPoint abertos, são saltados. Uma playlist só com vídeos do YouTube continua a tocar no painel.
 - Numa sessão online, para os formandos ouvirem, liga a opção de partilhar o som do computador ao partilhar o ecrã (no Zoom: «Partilhar som»).
 
-As músicas ficam guardadas na pasta `data/uploads/musica`, e a lista em `data/musicas.json`.
+As músicas ficam guardadas na pasta `data/uploads/musica` (as das playlists prontas têm nomes começados por `pronta-`), e a lista em `data/musicas.json`.
 
-**Nota sobre direitos.** Mesmo sem gravação, a música é tocada para os formandos. Numa formação paga, música com direitos de autor (vídeos do YouTube, ficheiros comprados) pode precisar de licença (em Portugal, da PassMúsica). A música livre sem «NC» evita esta questão.
+**Nota sobre direitos.** Mesmo sem gravação, a música é tocada para os formandos. Numa formação paga, música com direitos de autor (vídeos do YouTube, ficheiros comprados) pode precisar de licença (em Portugal, da PassMúsica). A música livre sem «NC», como a das playlists prontas, evita esta questão (dizendo o nome do autor, quando a licença o pede).
 
 ## Testes
 `npm test` verifica as regras de correção de todos os tipos de pergunta (respostas forjadas, ranking, adivinha a palavra, cruzadas) e, nas músicas, o reconhecimento dos ficheiros de áudio e dos links do YouTube.
