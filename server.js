@@ -473,11 +473,11 @@ function hostView() {
     const inZ = (x, y, z) => x >= z.x - m && x <= z.x + z.w + m && y >= z.y - m && y <= z.y + z.h + m;
     extra.spotFound = [...gm.values()].map(gz => Object.values(ans).filter(a => { const v = a.value || []; for (let k = 0; k + 1 < v.length; k += 2) if (gz.some(z => inZ(v[k], v[k + 1], z))) return true; return false; }).length);
   }
-  // palavras cruzadas: quantos acertaram em cada palavra; com a pergunta aberta, "respondeu" é quem já preencheu a
-  // grelha toda (guardam palavra a palavra) — substitui answeredIds — e crossStarted é quem já guardou alguma
+  // palavras cruzadas: quantos acertaram em cada palavra; com a pergunta aberta, "respondeu" é quem já carregou em
+  // «Terminei» (guardam palavra a palavra e podem corrigir até lá) — substitui answeredIds — e crossStarted é quem já guardou alguma
   if (qt === 'cross') {
     extra.crossStats = q.cross.words.map((w, k) => Object.values(ans).filter(a => (a.value || [])[k] === w.word).length);
-    if (session.phase === 'question') { extra.crossStarted = Object.keys(ans).length; extra.answeredIds = Object.keys(ans).filter(id => crossFull(q, ans[id])); }
+    if (session.phase === 'question') { extra.crossStarted = Object.keys(ans).length; extra.answeredIds = Object.keys(ans).filter(id => ans[id].fin); }
   }
   // ranking: posição média de cada opção (1 = primeiro lugar) e quantos a puseram em 1º
   if (qt === 'rank') {
@@ -545,7 +545,7 @@ function playerView(p) {
       score: showScore ? scoreOf(p) : null,
       correct: showScore ? Object.entries(session.answers).filter(([i, a]) => !(hideCurrent && +i === session.qIndex) && a[p.studentId] && a[p.studentId].correct).length : null,
     },
-    answered: !!mine, myOption: mine ? mine.option : null, myValue: mine ? Q.forPhone(q, mine.value) : null,
+    answered: !!mine, myOption: mine ? mine.option : null, myValue: mine ? Q.forPhone(q, mine.value) : null, myFin: !!(mine && mine.fin),
   };
   // classificação completa para o ecrã de ranking do telemóvel (os mesmos dados que o projetor mostra)
   if (showPos && (session.phase === 'leaderboard' || isEnd)) {
@@ -793,8 +793,6 @@ function crossPoints(q, entry, prev, timeMs, speed) {
   const base = t => speed ? 1000 * (1 - Math.min(t, T) / T / 2) : 1000;
   return Math.round(ws.reduce((s, w, k) => entry.value[k] === w.word ? s + base(entry.okAt[k]) / ws.length : s, 0));
 }
-// a grelha está toda preenchida (certa ou não)
-const crossFull = (q, a) => !!a && q.cross.words.every((w, k) => ((a.value || [])[k] || '').length === w.len);
 function examRecompute(p) { p.score = session.questions.reduce((t, _, i) => t + (((session.answers[i] || {})[p.studentId] || {}).points || 0), 0); }
 
 function advance() {
@@ -910,8 +908,8 @@ function openQuestion() {
 function allAnswered() {
   const ids = Object.values(session.players).filter(p => p.socketId).map(p => p.studentId);
   const ans = answersFor(session.qIndex), q = currentQ();
-  // palavras cruzadas: só conta quem já preencheu a grelha toda (guardam palavra a palavra)
-  const done = a => a && (Q.typeOf(q) !== 'cross' || crossFull(q, a));
+  // palavras cruzadas: só conta quem já carregou em «Terminei» (com a grelha cheia ainda podem estar a corrigir uma palavra)
+  const done = a => a && (Q.typeOf(q) !== 'cross' || !!a.fin);
   return ids.length > 0 && ids.every(id => done(ans[id]));
 }
 
@@ -1949,6 +1947,8 @@ io.on('connection', socket => {
     if (prev) me.score -= prev.points || 0;
     // "at" fica com a hora da 1.ª resposta (a lista do formador não salta a cada palavra guardada)
     ans[me.studentId] = { ...g.entry, timeMs, points, at: prev ? prev.at : Date.now() };
+    // palavras cruzadas: «Terminei» vem com a grelha; qualquer palavra mudada depois chega sem ele (volta a estar a preencher)
+    if (prog && option && option.meta && option.meta.fin) ans[me.studentId].fin = true;
     if (Q.typeOf(q) === 'open') { const mm = cleanMeta(option && option.meta) || {}; mm.invisible = invisibleCount(raw); ans[me.studentId].meta = mm; }
     me.score += points;
     const shared = shareTeamAnswer(session.qIndex, me);   // modo do representante: a equipa toda fica com esta resposta

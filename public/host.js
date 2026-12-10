@@ -401,7 +401,7 @@ function questionHtml() {
     <div class="qmid">${left}
       <div class="progress-wrap"><div class="progress"><div id="ansBar" style="width:${of ? n / of * 100 : 0}%"></div></div>
         <div id="allDone" class="all-done ${of && n >= of ? '' : 'hidden'}">✅ Todos responderam!</div></div>
-      <div class="answered-box"><b id="ansN">${n}</b>${qType(q) === 'cross' ? 'grelhas completas' : 'respostas'}<br><small id="ansOf">${ansOfText()}</small></div>
+      <div class="answered-box"><b id="ansN">${n}</b>${qType(q) === 'cross' ? 'terminaram' : 'respostas'}<br><small id="ansOf">${ansOfText()}</small></div>
     </div>
     ${questionBodyHtml(q)}`;
 }

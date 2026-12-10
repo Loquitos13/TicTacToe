@@ -237,8 +237,8 @@ function renderGameInner() {
     const w = cwTeam ? null : answerWidget(q, t === 'cross' ? state.myValue : null, false);
     const hint = { mc: '👆 Escolhe a tua resposta', tf: '👆 Verdadeiro ou falso?', scale: '👆 Escolhe de 1 a 5', fill: '✏️ Completa os espaços', open: '✍️ Escreve a tua resposta',
       cloud: `☁️ Escreve até ${q.words || 3} palavra${(q.words || 3) > 1 ? 's' : ''}`, rank: '🔢 Toca nas opções pela ordem: 1º, 2º, 3º…', scramble: '🔤 Toca nas letras pela ordem para formar a palavra', guess: `🟩 Adivinha a palavra de ${q.len} letras`, hangman: '🪢 Escolhe letras — cada erro e o boneco perde uma peça!', cross: '✏️ Toca numa pista (ou numa casa) e escreve a palavra', number: '🔢 Escolhe o número', match: '🔗 Para cada item, toca na letra certa', spot: (q.spots || 1) > 1 ? `🎯 Encontra os ${q.spots} sítios na imagem` : '🎯 Toca no sítio certo da imagem' }[t];
-    if (cwTeam) set('cwt' + s.qIndex + JSON.stringify([state.myValue, state.rep.name]), header() + qmeta() + `${q.hidden ? onScreenNote : `<div class="qtext">${esc(q.text)}</div>`}
-      ${timedMode ? '<div class="timebar"><div id="tb"></div></div>' : ''}${crossTeamHtml(q, state.myValue, state.rep.name)}`);
+    if (cwTeam) set('cwt' + s.qIndex + JSON.stringify([state.myValue, state.rep.name, state.myFin]), header() + qmeta() + `${q.hidden ? onScreenNote : `<div class="qtext">${esc(q.text)}</div>`}
+      ${timedMode ? '<div class="timebar"><div id="tb"></div></div>' : ''}${crossTeamHtml(q, state.myValue, state.rep.name, state.myFin)}`);
     else set('q' + s.qIndex, header() + qmeta() + `${q.hidden ? onScreenNote : t === 'fill' && q.parts ? '' : `<div class="qtext slide-up">${esc(q.text)}</div>`}${q.image && t !== 'spot' && t !== 'hangman' ? `<img class="qimg" src="${esc(q.image)}">` : ''}
       ${timedMode ? '<div class="timebar"><div id="tb"></div></div>' : `<p class="center" style="margin:10px 0;opacity:.85">${hint}</p>`}
       ${w.html}`, () => {
@@ -717,28 +717,34 @@ function answerWidget(q, cur, exam) {
     const cluesHtml = () => cw.words.map((w, k) => `<div class="cw-q ${k === active ? 'on' : ''} ${vals[k].length === w.len ? 'done' : ''}" data-k="${k}">
       <div class="cw-q-t"><b>${w.n}${w.dir === 'a' ? ' ➡' : ' ⬇'}</b> ${w.clue ? esc(w.clue) : 'Pista no ecrã do formador'} <small>(${w.len} letras)</small></div>
       <input class="cw-in" data-k="${k}" maxlength="${w.len}" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" value="${esc(vals[k])}" placeholder="${'·'.repeat(w.len)}"></div>`).join('');
-    const full = v => v.filter((x, k) => x.length === cw.words[k].len).length;
-    const savedTxt = v => `✅ Guardado: ${full(v)} de ${cw.words.length} palavras. Podes continuar e mudar palavras até as respostas fecharem.`;
+    const full = v => v.filter((x, k) => x.length === cw.words[k].len).length, N = cw.words.length;
+    // «Terminei» (fora da avaliação final): diz ao formador que acabou; por tempo, a pergunta fecha mais cedo quando todos
+    // terminarem. Até fechar continuam a poder corrigir — mudar uma palavra depois de terminar volta a pô-la «a preencher».
+    let fin = !exam && !!(state && state.myFin);
+    const savedTxt = v => fin ? '🏁 Terminaste! Viste algum erro? Toca na palavra e escreve por cima (dá até as respostas fecharem).'
+      : full(v) === N ? `✅ Guardado: ${N} de ${N} palavras. Revê-as e carrega em «Terminei» quando acabares — até lá podes corrigir qualquer uma.`
+      : `✅ Guardado: ${full(v)} de ${N} palavras. Podes continuar e mudar palavras até as respostas fecharem.`;
+    const btnTxt = () => exam ? '💾 Guardar' : fin ? '🏁 Terminado' : '✅ Terminei';
     const hasCur = !exam && Array.isArray(cur) && cur.some(Boolean);
     return {
       draft: () => vals.some(Boolean) ? vals.slice() : null,
-      html: `<div class="cw-wrap" id="cwGrid" style="--cols:${cw.cols}">${gridHtml()}</div>${exam ? '' : `<p class="cw-status" id="cwStatus">${hasCur ? savedTxt(vals) : '💾 Cada palavra fica guardada assim que a completas. Para mudar uma palavra, toca nela e escreve por cima.'}</p>`}<div class="cw-list">${cluesHtml()}</div>
-        <button class="btn primary" id="cwSend" style="width:100%;margin-top:12px">${exam ? '💾 Guardar' : '💾 Guardar palavras'}</button>`,
+      html: `<div class="cw-wrap" id="cwGrid" style="--cols:${cw.cols}">${gridHtml()}</div>${exam ? '' : `<p class="cw-status" id="cwStatus">${hasCur ? savedTxt(vals) : '💾 Cada palavra fica guardada assim que a completas. Para mudar uma palavra, toca nela e escreve por cima. No fim, carrega em «Terminei».'}</p>`}<div class="cw-list">${cluesHtml()}</div>
+        <button class="btn primary" id="cwSend" style="width:100%;margin-top:12px">${btnTxt()}</button>`,
       bind: on => {
         // guardar (fora da avaliação final): sem confirmar nem bloquear; repete sozinho se falhar (rede, tempo parado)
-        let lastSent = JSON.stringify(vals), busy = false, again = false, saveT = null, fails = 0;
+        let lastSent = JSON.stringify([vals, fin]), busy = false, again = false, saveT = null, fails = 0;
         const box = $('#cwGrid'), alive = () => document.body.contains(box);
         const status = h => { const el = $('#cwStatus'); if (el) el.innerHTML = h; };
         const save = force => {
           clearTimeout(saveT); saveT = null;
           if (exam || !alive()) return;
           if (!vals.some(Boolean)) { if (force) toast('Escreve pelo menos uma palavra.'); return; }
-          const sig = JSON.stringify(vals);
+          const sig = JSON.stringify([vals, fin]);
           if (sig === lastSent) { if (force) { status(savedTxt(vals)); toast('✅ Está tudo guardado'); } return; }
           if (busy) { again = true; return; }
           busy = true; status('⏳ A guardar…');
-          const sent = vals.slice();
-          on(sent, $('#cwSend'), null, res => {
+          const sent = vals.slice(), sentFin = fin;
+          on(sent, $('#cwSend'), sentFin ? { fin: 1 } : null, res => {
             busy = false;
             if (!alive()) return;
             if (res.error) {
@@ -747,7 +753,7 @@ function answerWidget(q, cur, exam) {
               if (fails++ < 40) saveT = setTimeout(save, 3000);
               return;
             }
-            fails = 0; lastSent = JSON.stringify(sent);
+            fails = 0; lastSent = JSON.stringify([sent, sentFin]); if (state) state.myFin = sentFin;
             if (force) { Sound.play('sent'); navigator.vibrate && navigator.vibrate(40); }
             status(savedTxt(sent));
             if (again) { again = false; save(); }
@@ -766,12 +772,16 @@ function answerWidget(q, cur, exam) {
         $$('.cw-in').forEach(inp => {
           const k = +inp.dataset.k;
           inp.onfocus = () => { if (active !== k) { active = k; paint(); } };
-          // 1.º toque numa palavra completa: seleciona-a toda (o 2.º toque já põe o cursor onde tocarem)
-          inp.onpointerdown = () => { inp._had = document.activeElement === inp; };
-          inp.onclick = () => { if (!inp._had && vals[k].length === cw.words[k].len) selAll(inp); inp._had = true; };
+          // toque numa palavra completa: seleciona-a toda, mesmo que o cursor já lá esteja (acabaram de a escrever e
+          // viram o erro) — senão o que escrevessem não entrava (a palavra já está cheia). Tocar outra vez, com ela
+          // toda selecionada, já põe o cursor onde tocarem (para corrigir só uma letra: apagar e escrever).
+          inp.onpointerdown = () => { inp._all = document.activeElement === inp && inp.value.length > 0 && inp.selectionStart === 0 && inp.selectionEnd === inp.value.length; };
+          inp.onclick = () => { if (!inp._all && vals[k].length === cw.words[k].len) selAll(inp); inp._all = true; };
           inp.oninput = () => {
             const v = cwNorm(inp.value).slice(0, cw.words[k].len);
             if (inp.value !== v) inp.value = v;
+            // a corrigir depois de «Terminei»: deixa de estar terminado (não fecha a meio da correção)
+            if (fin && v !== vals[k]) { fin = false; refreshBtn(); status('✏️ A corrigir… Quando acabares, carrega outra vez em «Terminei».'); }
             vals[k] = v; paint();
             if (v.length === cw.words[k].len) { const nx = vals.findIndex((x, j) => j > k && x.length < cw.words[j].len); if (nx >= 0) $(`.cw-in[data-k="${nx}"]`).focus(); }
             // palavra completa: guarda já; a meio de uma palavra (ou ao apagar), guarda quando pararem de escrever
@@ -781,10 +791,14 @@ function answerWidget(q, cur, exam) {
         });
         $$('.cw-q').forEach(d => d.onclick = e => { if (e.target.tagName !== 'INPUT') go(+d.dataset.k); });
         bindGrid();
+        const refreshBtn = () => { const b = $('#cwSend'); if (b) b.textContent = btnTxt(); };
         $('#cwSend').onclick = () => {
-          if (!exam) return save(true);
           if (!vals.some(Boolean)) return toast('Escreve pelo menos uma palavra.');
-          on(vals.slice(), $('#cwSend'));
+          if (exam) return on(vals.slice(), $('#cwSend'));
+          if (fin) return save(true);
+          const miss = N - full(vals);
+          if (miss && !confirm(`${miss === 1 ? 'Falta 1 palavra' : `Faltam ${miss} palavras`}. Terminar assim?`)) return;
+          fin = true; refreshBtn(); save(true);
         };
       },
     };
@@ -1114,11 +1128,11 @@ function answerSummary(q, v) {
 }
 
 // palavras cruzadas no modo do representante: os colegas acompanham a grelha da equipa (não escrevem)
-function crossTeamHtml(q, v, repName) {
+function crossTeamHtml(q, v, repName, fin) {
   const cw = q.cross, vals = cw.words.map((w, k) => (Array.isArray(v) && v[k]) || ''), n = vals.filter((x, k) => x.length === cw.words[k].len).length;
   return `<div class="cw-team">🎤 <b>${esc(repName)}</b> escreve pela equipa. Ajudem a descobrir as palavras!</div>
     <div class="cw-wrap" style="--cols:${cw.cols}">${crossGridHtml(cw, crossLetters(cw, vals), {}, 'phone')}</div>
-    <p class="cw-status">✍️ ${n} de ${cw.words.length} palavras preenchidas</p>
+    <p class="cw-status">${fin ? `🏁 ${esc(repName)} terminou (${n} de ${cw.words.length} palavras)` : `✍️ ${n} de ${cw.words.length} palavras preenchidas`}</p>
     <div class="cw-list">${cw.words.map((w, k) => `<div class="cw-q ${vals[k].length === w.len ? 'done' : ''}"><div class="cw-q-t"><b>${w.n}${w.dir === 'a' ? ' ➡' : ' ⬇'}</b> ${w.clue ? esc(w.clue) : 'Pista no ecrã do formador'} <small>(${w.len} letras)</small></div>
       <div class="cw-ro">${vals[k] ? esc(vals[k]) : '·'.repeat(w.len)}</div></div>`).join('')}</div>`;
 }
