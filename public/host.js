@@ -19,10 +19,64 @@ if (PROJ) {
 // encolhe o palco (1280 de largura) para caber inteiro no diapositivo, centrado
 function fitSlide() {
   const m = $('#main'); if (!SLIDE || !m || m.classList.contains('hidden')) return;
+  syncBar(true);
   m.style.transform = 'none'; m.style.height = '';
   const h = Math.max(720, m.scrollHeight), k = Math.min(innerWidth / 1280, innerHeight / h);
   m.style.transform = `translate(${(innerWidth - 1280 * k) / 2}px, ${(innerHeight - h * k) / 2}px) scale(${k})`;
   m.style.height = h + 'px';
+}
+// a barra dos botões tem a altura que tiver (uma fila, duas, um aviso comprido…) e o QR pequeno fica no canto de baixo
+// à esquerda, ao lado dela (a barra começa depois do QR). O palco reserva por baixo a altura dos dois (--foot-h), por isso
+// nem a barra nem o QR tapam opções ou nomes, e nada tapa os botões. No diapositivo as medidas são as do palco antes
+// do zoom, por isso serve para qualquer tamanho. Na vista de projeção do diapositivo e no separador de projeção (📺),
+// que não têm barra, o QR também tem o seu lugar (sem QR à vista, o separador de projeção fica com a reserva de sempre).
+// Exceção: as palavras cruzadas no separador de projeção, que ficam ao centro, longe do QR (ver fitCrossStage).
+let barEl = null;
+const barRO = window.ResizeObserver ? new ResizeObserver(() => syncBar()) : null;
+function syncBar(noFit) {
+  const bar = $('.controls'), qr = $('.mini-qr'), root = document.documentElement, body = document.body;
+  if (barRO && bar !== barEl) { if (barEl) barRO.unobserve(barEl); barEl = bar; if (bar) barRO.observe(bar); }
+  const proj = PROJ && !$('#tab-game .cw-grid.big');
+  const bh = bar ? bar.offsetHeight : 0, qh = qr && (bh || SLIDE || proj) ? qr.offsetHeight : 0;
+  if (body.classList.contains('mqr') !== !!(bh && qh)) body.classList.toggle('mqr', !!(bh && qh));   // a barra encolhe ou cresce: o observador volta a medir
+  if (qh) root.style.setProperty('--qr-w', qr.offsetWidth + 'px');
+  const lp = document.getElementById('livePanel'); if (lp && bh) lp.style.bottom = (bh + 14) + 'px';
+  const foot = bh || qh ? Math.max(bh, qh ? qh + 10 : 0) + 'px' : '';
+  if (root.style.getPropertyValue('--foot-h') === foot) return;
+  if (foot) root.style.setProperty('--foot-h', foot); else root.style.removeProperty('--foot-h');
+  if (!noFit) { fitSlide(); fitPanel(); }
+}
+// painel do formador e separador de projeção (ecrã pequeno, texto comprido, muitos quadrados): se o palco não cabe por cima
+// da barra e do QR, o conteúdo encolhe até caber, como no diapositivo. No máximo até 70 %: daí para baixo a página desliza, como antes.
+function fitPanel() {
+  if (SLIDE || tab !== 'game') return;
+  const st = $('#tab-game #stage'); if (!st || st.classList.contains('slide-idle')) return;
+  const kids = [...st.children].filter(c => !c.matches('.stage-top, .mini-qr') && !/fixed|absolute/.test(getComputedStyle(c).position));
+  // nada mudou desde a última vez (o relógio a contar, o mesmo número de respostas…): não volta a medir
+  const sig = () => [innerWidth, innerHeight, document.documentElement.style.getPropertyValue('--foot-h'), !!(st.querySelector('.mini-qr') || {}).offsetHeight, ...kids.map(c => c.offsetHeight)].join(',');
+  if (st.dataset.fit === sig()) return;
+  if (fitCrossStage(st)) { st.dataset.fit = sig(); return; }   // palavras cruzadas no ecrã de projeção: acertam o tamanho das casas
+  const set = z => kids.forEach(c => { c.style.zoom = z === 1 ? '' : z; });
+  let y = 0; for (let e = st; e; e = e.offsetParent) y += e.offsetTop;
+  st.style.minHeight = '0';   // só a altura do conteúdo (o palco ocupa sempre o ecrã todo)
+  const fits = () => y + st.offsetHeight <= innerHeight + 1;
+  set(1);
+  if (!fits()) {
+    set(0.7);
+    if (fits()) {   // o maior tamanho que ainda cabe, entre 70 % e 100 % (o texto volta a partir as linhas, por isso procura-se)
+      let lo = 0.7, hi = 1;
+      for (let i = 0; i < 5; i++) { const mid = Math.round((lo + hi) * 50) / 100; set(mid); if (fits()) lo = mid; else hi = mid; }
+      set(lo);
+    }
+  }
+  st.style.minHeight = '';
+  st.dataset.fit = sig();
+}
+if (!SLIDE) {
+  addEventListener('resize', () => requestAnimationFrame(fitPanel));
+  let fpQ = false;   // respostas a chegar, nomes, nuvem…: volta a medir (uma vez por imagem do ecrã)
+  new MutationObserver(() => { if (!fpQ) { fpQ = true; requestAnimationFrame(() => { fpQ = false; fitPanel(); }); } }).observe($('#tab-game'), { childList: true, subtree: true });
+  $('#tab-game').addEventListener('load', e => { if (e.target.tagName === 'IMG') fitPanel(); }, true);
 }
 if (SLIDE) {
   addEventListener('resize', fitSlide);
@@ -207,7 +261,7 @@ function renderGame(full) {
   html += `</div>` + lastControls;
   el.innerHTML = html;
   $$('#tab-game .cloud').forEach(c => { c.dataset.sig = JSON.stringify(S.cloud || []); renderCloud(c, S.cloud); });
-  fitCrossStage();
+  syncBar(true); fitSlide(); fitPanel();   // o fitPanel também acerta as palavras cruzadas do ecrã de projeção
   bindGame();
   if (vph === 'question' && timed()) runRing();
   if (vph === 'ready') runReady();
@@ -541,17 +595,29 @@ function crossStageHtml(q, showSol) {
     <div class="cw-clues">${cw.words.some(w => w.dir === 'a') ? `<h4>➡ Horizontais</h4><ul>${clues('a')}</ul>` : ''}${cw.words.some(w => w.dir === 'd') ? `<h4>⬇ Verticais</h4><ul>${clues('d')}</ul>` : ''}</div></div>`;
 }
 // palavras cruzadas no ecrã de projeção (não tem barra para deslizar): se a grelha ou as pistas passarem o fundo do ecrã
-// (título em duas linhas, grelha com muitas linhas), as casas e a letra das pistas encolhem até caber tudo
-function fitCrossStage() {
-  const g = PROJ && $('#tab-game .cw-grid.big'); if (!g) return;
-  const cl = $('#tab-game .cw-clues'), bottom = innerHeight - 10;
-  g.style.removeProperty('--cs'); if (cl) cl.style.fontSize = '';
+// (título em duas linhas, grelha com muitas linhas), as casas e a letra das pistas encolhem até caber tudo.
+// A grelha e as pistas ficam ao centro, longe do QR pequeno (no canto de baixo à esquerda), por isso podem descer até ao
+// fundo. Se alguma casa ou pista ficar por trás do QR (janela estreita), as casas encolhem só até sair de lá (a grelha,
+// mais estreita, afasta-se do canto); se nem assim, fica tudo acima do QR. Chamado pelo fitPanel; true = tratou do palco
+function fitCrossStage(st) {
+  const g = PROJ && $('#tab-game .cw-grid.big'); if (!g) return false;
+  const cl = $('#tab-game .cw-clues'), q = $('#tab-game .mini-qr');
   const top = e => { let y = 0; for (; e; e = e.offsetParent) y += e.offsetTop; return y; };   // sem contar as animações de entrada
+  const left = e => { let x = 0; for (; e; e = e.offsetParent) x += e.offsetLeft; return x; };
   const rows = parseInt(g.style.getPropertyValue('--rows')) || 1, gap = 3;
-  if (top(g) + g.offsetHeight > bottom) g.style.setProperty('--cs', Math.max(16, Math.floor((bottom - top(g) - gap * (rows - 1)) / rows)) + 'px');
-  for (let f = 1.1; cl && f >= 0.8 && top(cl) + cl.offsetHeight > bottom; f -= 0.05) cl.style.fontSize = f.toFixed(2) + 'em';
+  const fit = bottom => {
+    g.style.removeProperty('--cs'); if (cl) cl.style.fontSize = '';
+    if (top(g) + g.offsetHeight > bottom) g.style.setProperty('--cs', Math.max(16, Math.floor((bottom - top(g) - gap * (rows - 1)) / rows)) + 'px');
+    for (let f = 1.1; cl && f >= 0.8 && top(cl) + cl.offsetHeight > bottom; f -= 0.05) cl.style.fontSize = f.toFixed(2) + 'em';
+  };
+  fit(innerHeight - 10);
+  const r = q && q.offsetHeight ? q.getBoundingClientRect() : null; if (!r) return true;
+  const parts = [...g.querySelectorAll('.cw-cell'), cl].filter(Boolean);   // as casas em branco (.cw-x) não se veem
+  const behind = () => parts.some(e => left(e) < r.right + 8 && left(e) + e.offsetWidth > r.left - 8 && top(e) + e.offsetHeight > r.top - 8);
+  for (let cs = (g.querySelector('.cw-cell') || {}).offsetWidth || 0; cs > 16 && behind(); ) g.style.setProperty('--cs', --cs + 'px');
+  if (behind()) fit(r.top - 10);
+  return true;
 }
-addEventListener('resize', fitCrossStage);
 // adivinha a palavra: o quadro de cada um, só com as cores (sem letras)
 // dica do adivinha: só aparece quando ninguém acertou e todos já fizeram as tentativas combinadas (por omissão 3)
 const guessHintHtml = () => S.guessHint ? (S.guessHint.shown ? `<div class="gw-hint pop-in">💡 Dica: ${esc(S.guessHint.text)}</div>` : `<p class="gw-hint-wait">💡 A dica aparece se ninguém acertar ao fim de ${S.guessHint.after} tentativas</p>`) : '';
@@ -859,6 +925,7 @@ function updateLive() {
   const hb = $('#hangBoards'); if (hb) { const h = hangBoardsHtml(); if (hb.dataset.sig !== h) { hb.dataset.sig = h; hb.innerHTML = h; } }
   const pb = $('#potBox'); if (pb) { const h = potatoBoxHtml(); if (pb.dataset.sig !== h) { pb.dataset.sig = h; pb.innerHTML = h; } potatoRun(); }
   $$('.mini-qr').forEach(e => { const want = S.settings.miniQr === false ? 'none' : ''; if (e.style.display !== want) e.style.display = want; });
+  syncBar();   // a barra pode ter mudado (botões novos) e o QR pode ter aparecido ou desaparecido
   if (S.phase === 'exam') {
     const g = $('#examGrid'); if (g) g.innerHTML = examGridHtml();
     const st = $('#examStats'); if (st) st.innerHTML = examStatsHtml();

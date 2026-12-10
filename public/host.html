@@ -58,7 +58,9 @@
   .chip input { accent-color: var(--d); }
 
   /* ----- Palco (projetor) ----- */
-  #stage { min-height: calc(100vh - 60px); display: flex; flex-direction: column; padding: 18px 24px 140px; }
+  /* --foot-h = altura real do que fica em baixo: a barra dos botões (uma ou mais filas) e o QR pequeno ao lado dela (ver syncBar).
+     O palco reserva-a sempre, para a barra e o QR nunca taparem nada */
+  #stage { min-height: calc(100vh - 60px); display: flex; flex-direction: column; padding: 18px 24px calc(var(--foot-h, 116px) + 24px); }
   #offline { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 200; background: #dc2626; color: #fff; text-align: center; font-weight: 700; padding: 8px; }
   body.offline #offline { display: block; } body.offline .controls { opacity: .45; pointer-events: none; }
   .stage-top { display: flex; justify-content: space-between; align-items: center; font-size: 1.1em; opacity: .9; padding-right: 50px; }
@@ -68,7 +70,7 @@
   body.slide { overflow: hidden; }
   body.slide #main { width: 1280px; transform-origin: 0 0; position: absolute; top: 0; left: 0; }
   body.slide #main.hidden { display: none; }
-  body.slide #stage { min-height: 720px; padding: 14px 22px 74px; box-sizing: border-box; }
+  body.slide #stage { min-height: 720px; padding: 14px 22px calc(var(--foot-h, 58px) + 16px); box-sizing: border-box; }
   /* diapositivo a arrancar (à espera do Office): nem o ecrã da palavra-passe nem o palco, só «A preparar o quiz…» */
   body.slide.booting #login, body.slide.booting #main, body.slide.booting .mute-btn { display: none !important; }
   /* avisos de espera no diapositivo (o body::after é a mancha decorativa do fundo, desfocada e por trás: anula-se tudo isso) */
@@ -78,9 +80,12 @@
   body.slide.booting.slow::after { content: 'A preparar o quiz…\A\A O PowerPoint está a demorar a responder. Se não avançar, fecha e volta a abrir a apresentação.'; white-space: pre-wrap; font-size: 1.5em; }
   body.slide.slide-wait #main, body.slide.slide-wait .controls, body.slide.slide-wait #slideGo { visibility: hidden; }
   body.slide.slide-wait::after { content: 'A ligar ao quiz…'; }
-  body.slide .controls { padding: 6px 10px; gap: 6px; background: rgba(20,10,40,.55); }
+  /* botões encostados à direita: o canto de baixo à esquerda é onde o PowerPoint mostra a sua barra (setas, caneta…) durante a apresentação */
+  body.slide .controls { padding: 6px 10px; gap: 8px; background: rgba(20,10,40,.72); justify-content: flex-end; }
+  /* com o QR pequeno à vista, a barra começa depois dele (o QR fica no canto, ao lado dos botões) */
+  body.mqr .controls { padding-left: calc(var(--qr-w, 124px) + 28px); }
   body.slide .controls > :not(#btnNext):not(#btnClose):not(#btnEnd):not(.info):not(#sndMe):not(#sndAll):not(#slideNote):not(#slideRestart):not(#btnPlayers):not(#btnTeams):not(#btnPause):not(#btnActs):not(#btnRedo):not(#qrSw) { display: none; }
-  #slideNote { font-weight: 800; color: #ffd93d; font-size: 1.05em; }
+  #slideNote { font-weight: 800; color: #ffd93d; font-size: 1.05em; max-width: 360px; line-height: 1.15; }
   .pot-start { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 12px auto 0; max-width: 1100px; }
   .pot-start > div { background: rgba(255,255,255,.1); border-left: 8px solid var(--tc); border-radius: 12px; padding: 10px 14px; text-align: left; }
   .pot-start b { display: block; font-size: 1.2em; margin-bottom: 4px; }
@@ -139,7 +144,7 @@
   .tm-dot { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--tc); background: transparent; cursor: pointer; font-size: 15px; padding: 0; }
   .tm-dot.on { background: var(--tc); }
   .teams-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-  body.slide .controls .info { font-size: .8em; }
+  body.slide .controls .info { font-size: .8em; order: -1; flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* diapositivo a editar: pré-visualização e escolha do papel */
   #slidePrev { position: fixed; inset: 0; display: grid; place-items: center; padding: 3vw; overflow: auto; font-size: clamp(11px, 2.1vw, 26px); }
   .sp { text-align: center; max-width: 46em; display: flex; flex-direction: column; align-items: center; gap: .5em; }
@@ -201,7 +206,7 @@
   .spot-dot { position: absolute; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: #ffd93d; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
   .spot-dot.ok { background: #22c55e; } .spot-dot.bad { background: #ef4444; }
   .key-spot .spot-stage img { max-height: 320px; }
-  .mini-qr { position: fixed; left: 14px; bottom: 78px; z-index: 25; background: #fff; border-radius: 12px; padding: 6px 6px 4px; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+  .mini-qr { position: fixed; left: 14px; bottom: 10px; z-index: 31; background: #fff; border-radius: 12px; padding: 6px 6px 4px; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
   .mini-qr img { width: 112px; height: 112px; display: block; } .mini-qr b { display: block; color: var(--ink); font-size: 15px; letter-spacing: .12em; }
   .pot-head { text-align: center; } .pot-head span { display: block; opacity: .85; font-weight: 600; }
   .pot-theme { display: inline-block; background: #fff; color: var(--ink); border-radius: 18px; padding: 10px 28px; font-size: clamp(1.8em, 3.4vw, 3em); font-weight: 800; margin-top: 6px; }

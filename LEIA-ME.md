@@ -124,7 +124,9 @@ Nos resultados, quem não estava marcado aparece como "(extra)". Se a desligar, 
 
 **🔁 Voltar ao lugar sem código.** Se um formando fechar o browser, mudar de app ou abrir o QR code noutra aplicação, basta escrever outra vez o nome: volta ao seu lugar, com os pontos e as respostas. Isto só não acontece se o outro telemóvel ainda estiver com a app à vista; nesse caso aparece "já está ligado noutro dispositivo" e ninguém tira o lugar a quem está a jogar. O código de reentrada (👥 Alunos) continua disponível, também no diapositivo do PowerPoint.
 
-**📱 QR code em todas as perguntas.** Durante as perguntas e os resultados aparece um QR code pequeno no canto, com o código da sessão, para quem saiu ou chegou atrasado. Liga-se e desliga-se no interruptor **QR** da barra de baixo, também no diapositivo.
+**📱 QR code em todas as perguntas.** Durante as perguntas e os resultados aparece um QR code pequeno no canto de baixo à esquerda, ao lado dos botões, com o código da sessão, para quem saiu ou chegou atrasado. Nem ele tapa as opções nem a barra o tapa a ele: o palco guarda-lhe o lugar. Liga-se e desliga-se no interruptor **QR** da barra de baixo, também no diapositivo.
+
+**A barra de baixo nunca tapa a atividade.** A barra dos botões tem a altura que precisar (uma fila ou duas, conforme o ecrã) e o palco reserva-lha sempre. No painel do formador, se a atividade não couber por cima da barra (ecrã pequeno, texto comprido, muitos quadrados), encolhe até caber, como no diapositivo, mas nunca abaixo de 70 % para continuar a ler-se bem. Se nem assim couber (janela muito pequena, palavras cruzadas grandes, listas compridas), desliza-se a página: no fim vê-se tudo, sem nada atrás da barra nem do QR.
 
 > **Nomes parecidos.** Se na turma houver um "Rui" e um "Rui Santos", quem escreve "Rui Santos" entra sempre como Rui Santos (ganha o nome mais completo). Se alguém escrever só "Rui" (maiúsculas e acentos não contam) e já tiver entrado um Rui, o telemóvel explica, por baixo do campo, que já entrou um "Rui" e pede para escrever mais alguma coisa do nome (o apelido) — ou, se for o próprio e mudou de telemóvel, para pedir o código de reentrada.
 
@@ -156,6 +158,7 @@ Cada sala aberta tem um **código único** (ex.: `K7P4QX`), que vai dentro do QR
 
 **📺 Dois separadores: projeção + formador.** Na barra de baixo, **📺 Ecrã de projeção** abre um separador só com o que se projeta. Arrasta-o para o projetor e faz **duplo clique** nele: fica em ecrã inteiro e passa a ter som.
 - **No ecrã de projeção** não aparecem a barra de botões, a solução antes da hora, os botões da batata quente (▶ Começar, ✔ Aceitar, ⏭ Outra pergunta), as palavras recusadas nem os avisos. As teclas também não mexem no quiz.
+- **O QR pequeno também não tapa nada no ecrã de projeção:** fica no canto de baixo à esquerda e, se for preciso, a atividade encolhe um pouco para caber por cima dele (nunca abaixo de 70 %). As palavras cruzadas, que ficam ao centro, longe do QR, continuam a usar o ecrã até ao fundo.
 - **No teu separador** controlas tudo: avanças, pausas, formas equipas, repetes atividades.
 - **O painel 🔎 Respostas em direto** abre sozinho no teu separador e mostra quem respondeu o quê, ✓/✗, a resposta certa e quem ainda não respondeu. Na batata quente mostra as últimas tentativas (aceites e recusadas), com **✔ Aceitar** para uma palavra boa que não estava na lista. Também o podes abrir sem projeção, com **🔎 Respostas**, mas aí não projetes esse separador.
 - **O som** passa a sair só no ecrã de projeção, para não se ouvir a dobrar. Quando fechas a projeção, volta ao teu separador.
@@ -362,6 +365,7 @@ A editar a apresentação, o diapositivo mostra só uma pré-visualização (o t
 - **O separador do formador sabe que o diapositivo está à vista:** o som sai só no projetor, o painel 🔎 Respostas em direto abre sozinho e aparece **📺 Som no ecrã**, para ligar ou desligar o som do projetor.
 - **A pergunta de cada diapositivo continua a abrir sozinha** quando o diapositivo aparece. Se uma não abrir, usa 📋 Atividades no navegador.
 - **Para voltar a ter os botões no diapositivo** (por exemplo, para apresentar sem o navegador): a editar, carrega em ⚙ Mudar e marca **🎮 Mostrar os botões do formador nos diapositivos**. Vale para todos os diapositivos deste computador.
+- **Com os botões no diapositivo, a barra nunca tapa o quiz:** o palco reserva a altura que a barra tiver (uma fila, duas, um aviso comprido) e encolhe o resto para caber; o QR pequeno fica no canto, ao lado dos botões, sem tapar nada. Os botões ficam encostados à direita, longe do canto de baixo à esquerda, onde o PowerPoint mostra a sua barra (setas, caneta…) durante a apresentação. Se algum botão aparecer cortado, puxa os cantos da caixa do suplemento só até às margens do diapositivo: o que passa das margens não aparece na apresentação.
 
 **Durante a apresentação:**
 - **Só manda o diapositivo que está à vista.** Ao configurar, cada diapositivo guarda o seu identificador do PowerPoint. O PowerPoint carrega todos os diapositivos com o quiz logo no início, mas só o que está a ser mostrado abre a sala ou começa a pergunta.
