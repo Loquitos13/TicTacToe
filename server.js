@@ -147,6 +147,8 @@ function persistSession() {
     asked: session.asked,
     reps: session.reps || null,
     interrupted: session.interrupted || null,
+    room: session.room || null,   // a sessão (mesmo código e turma) e os questionários que já passaram por ela
+    leftAt: session.leftAt || null,   // mudou-se para outro questionário antes de este acabar
   };
   fs.writeFileSync(resultFile(session.id) + '.tmp', JSON.stringify(out, null, 2));
   fs.renameSync(resultFile(session.id) + '.tmp', resultFile(session.id));
@@ -432,7 +434,7 @@ function hostView() {
   const whoByOption = slots.map(v => Object.entries(ans).filter(([, a]) => pick(a) === v).map(([sid]) => sid));
   const extra = { askedIds: session.asked.map(i => (session.questions[i] || {}).id) };   // diapositivos do PowerPoint
   if (qt === 'potato') extra.potato = potatoView(true);
-  if (qt === 'fill') extra.fillStats = q.blanks.map((w, b) => ({ word: w, right: Object.values(ans).filter(a => Q.norm((a.value || [])[b]) === Q.norm(w)).length }));
+  if (qt === 'fill') extra.fillStats = q.blanks.map((w, b) => ({ word: w, right: Object.values(ans).filter(a => Q.wordKey((a.value || [])[b]) === Q.wordKey(w)).length }));
   if (qt === 'open') { const m = new Map(); Object.values(ans).forEach(a => { const k = Q.norm(a.value); const e = m.get(k) || { text: a.value, count: 0, correct: a.correct }; e.count++; m.set(k, e); }); extra.openAnswers = [...m.values()].sort((a, b) => b.count - a.count).slice(0, 40); }
   if (qt === 'scale') { const vals = Object.values(ans).map(a => a.value); extra.scaleAvg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null; }
   // nuvem: cada palavra (sem contar maiúsculas/acentos) com o nº de pessoas que a escreveram
@@ -496,7 +498,8 @@ function hostView() {
   return {
     session: {
       examProgress,
-      id: session.id, code: session.code, quizTitle: session.quizTitle, courseName: session.courseName, phase: session.phase, qIndex: session.qIndex,
+      id: session.id, code: session.code, quizTitle: session.quizTitle, quizId: session.quizId, courseId: session.courseId, courseName: session.courseName, phase: session.phase, qIndex: session.qIndex,
+      room: (session.room ? session.room.runs : [{ id: session.id, quizId: session.quizId, title: session.quizTitle }]).map(r => ({ quizId: r.quizId, title: r.title, state: r.id === session.id ? 'cur' : r.state || 'left' })),
       total: session.questions.length, settings: session.settings,
       question: q, remainingMs: session.deadline ? Math.max(0, session.deadline - Date.now()) : session.qPausedLeft || 0, qNotStarted: !!session.qNotStarted, qPaused: !!session.qPausedLeft || !!(session.potato && session.potato.qIndex === session.qIndex && session.potato.status === 'paused'),
       autoMs: session.autoAt ? Math.max(0, session.autoAt - Date.now()) : 0,
@@ -640,7 +643,7 @@ function rosterForPlayers(sk) {
   if (!session) return { session: null };
   if (!codeOk(sk && sk.data.code)) return { session: null, badCode: !!(sk && sk.data.code) };
   // só a informação da sessão: a lista da turma (nomes e fotos) não é enviada a quem entra
-  return { session: { id: session.id, quizTitle: session.quizTitle, courseName: session.courseName, phase: session.phase, anonymous: !!session.settings.anonymous } };
+  return { session: { id: session.id, quizTitle: session.quizTitle, courseName: session.courseName, phase: session.phase, anonymous: !!session.settings.anonymous, runs: session.room ? session.room.runs.map(r => r.id) : [session.id] } };
 }
 
 // Nomes comparados sem acentos, maiúsculas ou espaços a mais ("joao goncalves" = "João Gonçalves").
@@ -913,6 +916,175 @@ function allAnswered() {
   return ids.length > 0 && ids.every(id => done(ans[id]));
 }
 
+// ---------- Vários questionários na mesma sessão ----------
+// Uma sessão tem um código e uma turma e pode passar por vários questionários (por exemplo: os da apresentação, a
+// revisão e a avaliação final). Cada questionário tem as suas definições, os seus pontos e o seu registo nos
+// resultados; os formandos continuam ligados, com o mesmo código, de um questionário para o outro.
+
+// as definições escolhidas para um questionário, já arrumadas, e as perguntas que vai ter (ou { error })
+function prepRun(quiz, settings) {
+  if (!quiz || !quiz.questions.length) return { error: 'Questionário sem perguntas' };
+  settings = settings && typeof settings === 'object' && !Array.isArray(settings) ? { ...settings } : {};
+  let qs = JSON.parse(JSON.stringify(quiz.questions));
+  if (settings.mode === 'exam') qs = qs.filter(q => Q.typeOf(q) !== 'potato');
+  if (!qs.length) return { error: 'Este questionário só tem jogos ao vivo (batata quente): não dá para "tempo total".' };
+  if (settings.shuffle) for (let i = qs.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [qs[i], qs[j]] = [qs[j], qs[i]]; }
+  // tempo igual para todas as perguntas (opcional, escolhido ao abrir a sala)
+  if (!['manual', 'timed', 'auto', 'exam'].includes(settings.mode)) settings.mode = 'manual';
+  const sec = (v, d) => Math.max(2, Math.min(120, parseInt(v, 10) || d));
+  const at = settings.autoTimes || {};
+  settings.autoTimes = { poll: sec(at.poll, 5), reveal: sec(at.reveal, 6), board: sec(at.board, 8) };
+  settings.paused = false;
+  if (!['manual', 'timed', 'auto', 'exam'].includes(settings.mode)) settings.mode = 'manual';
+  settings.hideOnPhones = !!settings.hideOnPhones;
+  if (settings.mode === 'exam') {
+    settings.hideOnPhones = false; // ao seu ritmo, cada um precisa de ler as perguntas no telemóvel
+    // ao seu ritmo: sem passos por pergunta (resposta correta, sondagem, ranking) nem pontos por rapidez
+    settings.examMinutes = Math.max(1, Math.min(300, parseInt(settings.examMinutes, 10) || 10));
+    settings.revealMode = 'never'; settings.rankEach = false; settings.showPoll = false; settings.speedPoints = false;
+  }
+  if (settings.noRanking) { settings.rankEach = false; settings.finalPodium = false; }
+  if (!['each', 'end', 'never'].includes(settings.revealMode)) settings.revealMode = 'each';
+  // duas opções independentes: depois de cada pergunta / todas no fim
+  settings.revealEnd = settings.revealEnd === true || settings.revealMode === 'end';
+  if (settings.revealMode !== 'each') settings.revealMode = settings.revealEnd ? 'end' : 'never';
+  if (settings.mode === 'exam') settings.revealMode = settings.revealEnd ? 'end' : 'never';
+  settings.showPoll = settings.showPoll !== false;
+  if (settings.revealMode !== 'each') settings.rankEach = false;
+  const fixed = parseInt(settings.fixedTime, 10);
+  if (fixed >= 5) qs.forEach(q => q.time = Math.min(300, fixed));
+  // anónimo: nenhuma ligação à turma (sem nomes, fotos nem ranking)
+  settings.anonymous = !!quiz.anonymous;
+  settings.openJoin = settings.openJoin !== false;
+  settings.phoneSound = settings.phoneSound !== false;
+  settings.showGrade = !!settings.showGrade;
+  settings.gradeScale = settings.gradeScale === 'q' ? 'q' : Number(settings.gradeScale) === 100 ? 100 : 20;   // 0 a 20 valores, 0 a 100 % ou qualitativa   // avaliação final: nota de 0 a 20 no telemóvel, no fim   // sons nos telemóveis dos formandos   // quem não está na lista pode entrar com o nome que escreve
+  if (settings.anonymous) { settings.noRanking = true; settings.rankEach = false; settings.finalPodium = false; settings.showWho = false; }
+  // jogos em grupo: 2 a 6 equipas (não há equipas no anónimo nem sem ranking)
+  const nt = parseInt(settings.teams, 10);
+  settings.teams = !settings.anonymous && !settings.noRanking && nt >= 2 && nt <= 6 ? nt : 0;
+  return { qs, settings };
+}
+// um questionário que começa: base = { code, roster, room } (sem código, é uma sessão nova)
+function makeRun(quiz, prep, base) {
+  return {
+    id: new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '_' + uid(4),
+    code: base.code || newCode(), // código único da sessão (vai no QR code)
+    quizId: quiz.id, quizTitle: quiz.title, courseId: quiz.courseId, courseName: (db.courses.find(c => c.id === quiz.courseId) || {}).name || '', startedAt: Date.now(),
+    settings: { mode: 'manual', showWho: false, rankEach: true, finalPodium: true, speedPoints: true, ...prep.settings },
+    questions: prep.qs, roster: base.roster || [], phase: 'lobby', qIndex: -1, deadline: null,
+    players: {}, answers: {}, asked: [], rejoinFails: 0, room: base.room || null,
+  };
+}
+// as opções escolhidas no painel ficam guardadas no questionário: da próxima vez que o escolheres, já vêm assim
+function cleanSetup(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(x).slice(0, 60)) {
+    if (!/^[a-zA-Z]{1,24}$/.test(k)) continue;
+    if (typeof v === 'boolean') out[k] = v;
+    else if (typeof v === 'number' && isFinite(v)) out[k] = Math.max(-1e6, Math.min(1e6, v));
+    else if (typeof v === 'string' && v.length <= 24) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+function saveSetup(quiz, setup) {
+  const s = cleanSetup(setup);
+  if (s && quiz) { quiz.setup = s; saveDb(); }
+}
+// um questionário que já passou por esta sessão, tal como ficou (para continuar onde ficou)
+function loadRun(id) {
+  try {
+    const r = JSON.parse(fs.readFileSync(resultFile(path.basename(String(id))), 'utf8'));
+    if (!r || !r.code || !['lobby', 'closed', 'reveal', 'leaderboard', 'end'].includes(r.phase)) return null;
+    return { ...r, rejoinFails: 0, autoAt: null, closedAt: null, players: Object.fromEntries((r.players || []).map(p => [p.studentId, { ...p, socketId: null }])) };
+  } catch { return null; }
+}
+// sai do questionário atual sem perder nada: a atividade que estava aberta fica «a meio» (ao voltar, reabre) e uma
+// avaliação a decorrer é entregue já
+function leaveRun() {
+  clearTimeout(timer); timer = null; clearTimeout(autoTimer); autoTimer = null; session.autoAt = null;
+  if (session.phase === 'exam') {
+    session.questions.forEach((_, i) => finalizeGuesses(i));
+    Object.values(session.players).forEach(examRecompute);
+    session.phase = 'end'; session.endedAt = Date.now();
+  } else if (session.phase === 'ready') {
+    session.asked = session.asked.filter(i => i !== session.qIndex);
+    if (session.asked.length) { session.qIndex = session.asked[session.asked.length - 1]; session.phase = 'closed'; }
+    else { session.qIndex = -1; session.phase = 'lobby'; }
+  } else if (session.phase === 'question') leaveCurrent();
+  session.deadline = null; session.qPausedLeft = null; session.qNotStarted = false;
+  // todas as perguntas já foram feitas, nenhuma a meio (só faltava o pódio): conta como terminado
+  const allDone = session.questions.every((_, i) => session.asked.includes(i)) && !Object.values(session.interrupted || {}).some(Boolean);
+  if (session.phase !== 'end' && session.phase !== 'lobby' && allDone) { session.phase = 'end'; session.endedAt = Date.now(); }
+  if (session.phase !== 'end') session.leftAt = Date.now();
+  persistSession();
+}
+// passa a sessão para outro questionário. O atual fica guardado nos resultados; se voltares a ele, continua onde
+// ficou (a não ser que peças para começar de novo). Quem já entrou continua ligado, com o mesmo código, e começa este
+// questionário com 0 pontos. Num questionário anónimo (ou ao sair de um) os formandos entram outra vez.
+function switchQuiz(quizId, { settings, setup, fresh } = {}) {
+  if (!session) return { error: 'Não há nenhuma sessão aberta.' };
+  const quiz = db.quizzes.find(q => q.id === quizId);
+  if (!quiz || !quiz.questions.length) return { error: 'Esse questionário não tem perguntas.' };
+  const old = session;
+  if (old.quizId === quizId && !fresh) return { ok: true, same: true };
+  const room = old.room || (old.room = { id: old.id, runs: [{ id: old.id, quizId: old.quizId, title: old.quizTitle }] });
+  // o que vem a seguir prepara-se antes de mexer no atual (se algo estiver mal, fica tudo como estava)
+  const before = !fresh && room.runs.slice().reverse().find(r => r.quizId === quizId && r.id !== old.id);
+  let next = before ? loadRun(before.id) : null;
+  if (!next) {
+    const prep = prepRun(quiz, settings); if (prep.error) return prep;
+    next = makeRun(quiz, prep, { code: old.code, room });
+    saveSetup(quiz, setup);
+  }
+  if (!room.runs.some(r => r.id === next.id)) room.runs.push({ id: next.id, quizId: quiz.id, title: quiz.title });
+  leaveRun();
+  const cur = room.runs.find(r => r.id === old.id); if (cur) cur.state = old.phase === 'end' ? 'end' : 'left';
+  const nx = room.runs.find(r => r.id === next.id); if (nx) delete nx.state;
+  // questionário aberto por engano (ninguém respondeu a nada): não fica nos resultados
+  if (!old.asked.length && !Object.values(old.answers || {}).some(a => a && Object.keys(a).length)) {
+    room.runs = room.runs.filter(r => r.id !== old.id);
+    try { fs.unlinkSync(resultFile(old.id)); } catch {}
+  }
+  next.room = room; next.code = old.code; next.leftAt = null;
+  if (next.phase !== 'end') next.endedAt = null;
+  // ficam as escolhas da sessão: entrada aberta, sons nos telemóveis e no ecrã, QR pequeno
+  for (const k of ['openJoin', 'phoneSound', 'screenSound', 'miniQr']) if (old.settings[k] !== undefined) next.settings[k] = old.settings[k];
+  // a turma da sessão (com quem entrou sem estar na lista)
+  const oldAnon = !!old.settings.anonymous, newAnon = !!next.settings.anonymous;
+  if (!oldAnon && newAnon) room.roster = old.roster.map(r => ({ ...r }));
+  if (!newAnon) {
+    const base = oldAnon ? (room.roster || []) : old.roster;
+    next.roster = base.map(r => ({ ...r })).concat((next.roster || []).filter(r => !base.some(b => b.id === r.id)));
+  }
+  session = next;
+  if (!oldAnon && !newAnon) {
+    // as mesmas pessoas, nos mesmos telemóveis (sem voltar a entrar)
+    for (const p of Object.values(old.players)) {
+      const q = next.players[p.studentId] || (next.players[p.studentId] = { studentId: p.studentId, score: 0, joinedAt: p.joinedAt, team: null });
+      Object.assign(q, { name: p.name, short: p.short, photo: p.photo, token: p.token, rejoin: p.rejoin || null });
+      const sk = p.socketId && io.sockets.sockets.get(p.socketId);
+      q.socketId = sk ? p.socketId : null;
+      if (sk && sk.data.bind) sk.data.bind(q);
+    }
+  } else {
+    for (const p of Object.values(old.players)) { const sk = p.socketId && io.sockets.sockets.get(p.socketId); if (sk && sk.data.bind) sk.data.bind(null); }
+    io.to('players').emit('reload');
+    io.in('players').socketsJoin('lobby'); io.in('players').socketsLeave('players');
+  }
+  // equipas: com o mesmo número de equipas, cada um fica na sua; senão, vão sendo distribuídos
+  const nt = next.settings.teams || 0, people = Object.values(next.players).sort((a, b) => a.joinedAt - b.joinedAt);
+  if (!nt) people.forEach(p => { p.team = null; });
+  else {
+    people.forEach(p => { if (p.team != null && p.team < nt) return; const w = old.players[p.studentId]; p.team = w && (old.settings.teams || 0) === nt && w.team != null && w.team < nt ? w.team : null; });
+    people.forEach(p => { if (p.team == null) p.team = smallestTeam(); });
+    ensureReps();
+  }
+  persistSession(); scheduleAuto(); broadcast();
+  return { ok: true, continued: !!(before && next.id === before.id), rejoin: oldAnon || newAnon };
+}
+
 // ---------- HTTP ----------
 const app = express();
 app.disable('x-powered-by');
@@ -1111,6 +1283,7 @@ function cleanQuiz(q) {
     id: q.id || uid(), courseId, title: String(q.title || 'Sem título').trim(),
     anonymous: !!q.anonymous, // respostas anónimas: não se pede o nome nem se guarda quem respondeu
     questions: (q.questions || []).map(x => Q.cleanQuestion(x, uid, savePhoto)).filter(Boolean),
+    ...(cleanSetup(q.setup) ? { setup: cleanSetup(q.setup) } : {}),   // as opções da última vez (modo, tempos, avaliação…)
   };
 }
 app.get('/api/quizzes', auth, (req, res) => res.json(db.quizzes));
@@ -1118,6 +1291,7 @@ app.post('/api/quizzes', auth, bigJson, (req, res) => {
   if (!db.courses.length) return res.status(400).json({ error: 'Cria primeiro um curso' });
   const q = cleanQuiz(req.body);
   const i = db.quizzes.findIndex(x => x.id === q.id);
+  if (i >= 0 && req.body && req.body.setup === undefined && db.quizzes[i].setup) q.setup = db.quizzes[i].setup;   // o editor não mexe nas opções guardadas
   if (i >= 0) db.quizzes[i] = q; else db.quizzes.push(q);
   saveDb();
   const sync = i >= 0 ? syncSessionQuiz(q) : null;   // a sessão aberta deste questionário passa a ter as alterações
@@ -1177,7 +1351,9 @@ app.get('/api/results', auth, (req, res) => {
   const list = files.map(f => {
     try {
       const r = JSON.parse(fs.readFileSync(path.join(RESULTS, f), 'utf8'));
-      return { id: r.id, quizTitle: r.quizTitle, courseName: r.courseName || '', anonymous: !!r.anonymous, startedAt: r.startedAt, endedAt: r.endedAt, players: r.players.length, questions: r.questions.length };
+      const runs = r.room && Array.isArray(r.room.runs) ? r.room.runs : [], k = runs.findIndex(x => x && x.id === r.id);
+      return { id: r.id, quizTitle: r.quizTitle, courseName: r.courseName || '', anonymous: !!r.anonymous, startedAt: r.startedAt, endedAt: r.endedAt, players: r.players.length, questions: r.questions.length,
+        left: !!r.leftAt && !r.endedAt, code: r.code || '', roomN: runs.length > 1 && k >= 0 ? k + 1 : 0 };
     } catch { return null; }
   }).filter(Boolean).sort((a, b) => b.startedAt - a.startedAt);
   res.json(list);
@@ -1363,66 +1539,29 @@ io.on('connection', socket => {
     socket.emit('state', hostView());
 
 
-    const doStart = ({ quizId, settings, studentIds }) => {
+    const doStart = ({ quizId, settings, studentIds, setup }) => {
+      const quiz = db.quizzes.find(q => q.id === quizId), prep = prepRun(quiz, settings);
+      if (prep.error) return socket.emit('toast', prep.error);
       if (session) persistSession();
       clearTimeout(timer); clearTimeout(autoTimer);
-      const quiz = db.quizzes.find(q => q.id === quizId);
-      if (!quiz || !quiz.questions.length) return socket.emit('toast', 'Questionário sem perguntas');
-      let qs = JSON.parse(JSON.stringify(quiz.questions));
-      if (settings && settings.mode === 'exam') qs = qs.filter(q => Q.typeOf(q) !== 'potato');
-      if (!qs.length) return socket.emit('toast', 'Este questionário só tem jogos ao vivo (batata quente): não dá para "tempo total".');
-      if (settings && settings.shuffle) for (let i = qs.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [qs[i], qs[j]] = [qs[j], qs[i]]; }
-      // tempo igual para todas as perguntas (opcional, escolhido ao abrir a sala)
-      settings = settings || {};
-      if (!['manual', 'timed', 'auto', 'exam'].includes(settings.mode)) settings.mode = 'manual';
-      const sec = (v, d) => Math.max(2, Math.min(120, parseInt(v, 10) || d));
-      const at = settings.autoTimes || {};
-      settings.autoTimes = { poll: sec(at.poll, 5), reveal: sec(at.reveal, 6), board: sec(at.board, 8) };
-      settings.paused = false;
-      if (!['manual', 'timed', 'auto', 'exam'].includes(settings.mode)) settings.mode = 'manual';
-      settings.hideOnPhones = !!settings.hideOnPhones;
-      if (settings.mode === 'exam') {
-        settings.hideOnPhones = false; // ao seu ritmo, cada um precisa de ler as perguntas no telemóvel
-        // ao seu ritmo: sem passos por pergunta (resposta correta, sondagem, ranking) nem pontos por rapidez
-        settings.examMinutes = Math.max(1, Math.min(300, parseInt(settings.examMinutes, 10) || 10));
-        settings.revealMode = 'never'; settings.rankEach = false; settings.showPoll = false; settings.speedPoints = false;
-      }
-      if (settings.noRanking) { settings.rankEach = false; settings.finalPodium = false; }
-      if (!['each', 'end', 'never'].includes(settings.revealMode)) settings.revealMode = 'each';
-      // duas opções independentes: depois de cada pergunta / todas no fim
-      settings.revealEnd = settings.revealEnd === true || settings.revealMode === 'end';
-      if (settings.revealMode !== 'each') settings.revealMode = settings.revealEnd ? 'end' : 'never';
-      if (settings.mode === 'exam') settings.revealMode = settings.revealEnd ? 'end' : 'never';
-      settings.showPoll = settings.showPoll !== false;
-      if (settings.revealMode !== 'each') settings.rankEach = false;
-      const fixed = parseInt(settings && settings.fixedTime, 10);
-      if (fixed >= 5) qs.forEach(q => q.time = Math.min(300, fixed));
-      // anónimo: nenhuma ligação à turma (sem nomes, fotos nem ranking)
-      settings.anonymous = !!quiz.anonymous;
-      settings.openJoin = settings.openJoin !== false;
-      settings.phoneSound = settings.phoneSound !== false;
-      settings.showGrade = !!settings.showGrade;
-      settings.gradeScale = settings.gradeScale === 'q' ? 'q' : Number(settings.gradeScale) === 100 ? 100 : 20;   // 0 a 20 valores, 0 a 100 % ou qualitativa   // avaliação final: nota de 0 a 20 no telemóvel, no fim   // sons nos telemóveis dos formandos   // quem não está na lista pode entrar com o nome que escreve
-      if (settings.anonymous) { settings.noRanking = true; settings.rankEach = false; settings.finalPodium = false; settings.showWho = false; }
-      // jogos em grupo: 2 a 6 equipas (não há equipas no anónimo nem sem ranking)
-      const nt = parseInt(settings.teams, 10);
-      settings.teams = !settings.anonymous && !settings.noRanking && nt >= 2 && nt <= 6 ? nt : 0;
-      const roster = settings.anonymous ? [] : db.students.filter(s => !studentIds || studentIds.includes(s.id)).map(s => ({ ...s }));
-      assignShortNames(roster);
-      session = {
-        id: new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '_' + uid(4),
-        code: newCode(), // código único da sessão (vai no QR code)
-        quizId: quiz.id, quizTitle: quiz.title, courseId: quiz.courseId, courseName: (db.courses.find(c => c.id === quiz.courseId) || {}).name || '', startedAt: Date.now(),
-        settings: { mode: 'manual', showWho: false, rankEach: true, finalPodium: true, speedPoints: true, ...settings },
-        questions: qs, roster, phase: 'lobby', qIndex: -1, deadline: null,
-        players: {}, answers: {}, asked: [], rejoinFails: 0,
-      };
+      const named = db.students.filter(s => !studentIds || (Array.isArray(studentIds) && studentIds.includes(s.id))).map(s => ({ ...s }));
+      assignShortNames(named);
+      session = makeRun(quiz, prep, { roster: prep.settings.anonymous ? [] : named });
+      // a sessão (código e turma) pode depois passar por outros questionários (📚)
+      session.room = { id: session.id, runs: [{ id: session.id, quizId: quiz.id, title: quiz.title }], roster: prep.settings.anonymous ? named : null };
+      saveSetup(quiz, setup);
       persistSession();
       io.to('players').emit('reload');
       io.in('players').socketsJoin('lobby'); io.in('players').socketsLeave('players');
       broadcast();
     };
     socket.on('host:start', guard(doStart));
+    // 📚 outro questionário na mesma sessão: o mesmo código, e quem já entrou continua ligado
+    socket.on('host:switch', guard((d, cb) => {
+      if (typeof cb !== 'function') cb = () => {};
+      const { quizId, settings, setup, fresh } = d && typeof d === 'object' ? d : {};
+      cb(switchQuiz(quizId, { settings, setup, fresh: !!fresh }));
+    }));
 
     // Diapositivo do PowerPoint a ser apresentado: { quizId, role: 'join' | 'question' | 'final', qid, mode, force }
     //  join → abre a sala deste quiz (se ainda não estiver aberta); question → começa essa pergunta; final → pódio
@@ -1434,20 +1573,26 @@ io.on('connection', socket => {
       if (!manual && role !== 'join' && lastSlide && lastSlide.key !== key && now - lastSlide.t < 2500) return cb({ ok: true, ignored: true });
       const quiz = db.quizzes.find(q => q.id === quizId);
       if (!quiz) return cb({ error: 'O questionário deste diapositivo já não existe.' });
-      // outra sessão a decorrer (com respostas): não se estraga sem o formador confirmar
-      const other = session && session.quizId !== quizId && session.phase !== 'end' && session.phase !== 'lobby';
-      if (other && !force) return cb({ conflict: session.quizTitle });
       const same = !!(session && session.quizId === quizId);
+      // A sessão chegou ao fim há pouco: continua a ser a mesma (voltar atrás num diapositivo, ou à entrada, não obriga
+      // os formandos a entrar outra vez). Passadas 3 h (outra aula), a entrada abre uma sessão nova.
+      const stale = !!session && session.phase === 'end' && now - (session.endedAt || 0) > 3 * 3600e3;
+      // outro questionário desta sessão a decorrer (ou com gente à espera): só se muda com o formador a confirmar
+      const busy = !!session && !same && !stale && session.phase !== 'end' && (session.phase !== 'lobby' || Object.keys(session.players).length > 0);
+      if (busy && !force) return cb({ conflict: session.quizTitle });
       if (same && session.phase === 'end' && role === 'final') return cb({ ok: true });
-      // A sessão deste questionário chegou ao fim há pouco: continua a ser a mesma (voltar atrás num diapositivo, ou à
-      // entrada, não obriga os formandos a entrar outra vez). Passadas 3 h (outra aula), a entrada abre uma sessão nova.
-      const stale = same && session.phase === 'end' && now - (session.endedAt || 0) > 3 * 3600e3;
       // "Recomeçar o quiz" no diapositivo de entrada: a sessão de um ensaio anterior fica guardada e abre-se outra
       const again = role === 'join' && restart && same && session.phase !== 'lobby';
       if (again) { session.endedAt = session.endedAt || now; persistSession(); }
-      if (!session || !same || other || again || (stale && role === 'join')) {
+      const slideSettings = { mode: mode === 'timed' ? 'timed' : 'manual', openJoin: true, rankEach: true, finalPodium: true, showPoll: true, speedPoints: true, revealMode: 'each' };
+      if (!session || again || (stale && (role === 'join' || !same))) {
         if (role === 'final') return cb({ ok: true });
-        doStart({ quizId, studentIds: [], settings: { mode: mode === 'timed' ? 'timed' : 'manual', openJoin: true, rankEach: true, finalPodium: true, showPoll: true, speedPoints: true, revealMode: 'each' } });
+        doStart({ quizId, studentIds: [], settings: slideSettings });
+      } else if (!same) {
+        if (role === 'final') return cb({ ok: true });
+        // outro questionário na mesma sessão: os formandos continuam ligados, com o mesmo código
+        const r = switchQuiz(quizId, { settings: slideSettings });
+        if (r.error) return cb(r);
       }
       if (role === 'question') {
         const k = session.questions.findIndex(q => q.id === qid);
@@ -1670,6 +1815,7 @@ io.on('connection', socket => {
   socket.join('lobby');
   socket.emit('roster', rosterForPlayers(socket));
   let me = null;
+  socket.data.bind = p => { me = p; };   // 📚 a sessão mudou de questionário: a mesma pessoa, no questionário novo
 
   // liga este dispositivo a um participante (novo token: só este telemóvel o pode usar)
   function attach(p, cb, back) {

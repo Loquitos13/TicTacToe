@@ -336,8 +336,9 @@ function slideCheck() {
 function slideConflict(title) {
   const d = document.createElement('div'); d.className = 'dlg dlg-keep';
   d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:grid;place-items:center;padding:16px';
-  d.innerHTML = `<div class="card center" style="max-width:520px"><h2>Está a decorrer outro quiz</h2><p>«${esc(title)}» ainda está aberto.</p>
-    <div class="row" style="justify-content:center"><button class="btn primary" id="cfYes">Terminar esse e começar este</button><button class="btn ghost" id="cfNo">Manter</button></div></div>`;
+  d.innerHTML = `<div class="card center" style="max-width:540px"><h2>Está a decorrer outro questionário</h2><p>«${esc(title)}» ainda está aberto.</p>
+    <p class="muted">Ao passar para este, os formandos continuam ligados, com o mesmo código. O que já foi respondido em «${esc(title)}» fica guardado (se voltares a ele, continua onde ficou).</p>
+    <div class="row" style="justify-content:center"><button class="btn primary" id="cfYes">Passar para este questionário</button><button class="btn ghost" id="cfNo">Manter</button></div></div>`;
   document.body.appendChild(d);
   $('#cfYes', d).onclick = () => { d.remove(); window.slideFire(true); };
   $('#cfNo', d).onclick = () => d.remove();

@@ -195,7 +195,8 @@ function onState(prev) {
     else { Sound.music('think'); if (timed() && !isPotatoQ()) { const end = Date.now() + S.remainingMs; tickTimer = setInterval(() => { const r = Math.ceil((end - Date.now()) / 1000); if (r <= 5 && r > 0) Sound.play(r <= 3 ? 'tock' : 'tick'); }, 1000); } }
   }
   setTimeout(renderLivePanel);
-  if (tab === 'game') renderGame(changed || pauseFlip || showAnswersList !== wasList || !!(prev && S && (prev.settings.teams || 0) !== (S.settings.teams || 0)));
+  const runFlip = !!(prev && S && prev.id !== S.id);   // 📚 a sessão passou para outro questionário
+  if (tab === 'game') renderGame(changed || pauseFlip || runFlip || showAnswersList !== wasList || !!(prev && S && (prev.settings.teams || 0) !== (S.settings.teams || 0)));
   runAutoInfo();
 }
 
@@ -245,7 +246,8 @@ function renderGame(full) {
   if (!S) return full ? (PROJ ? renderProjIdle(el) : SLIDE ? renderSlideIdle(el) : renderSetup(el)) : undefined;
   if (!full) return updateLive();
   const ph = S.phase;
-  let html = `<div id="stage"><div class="stage-top"><span>${S.courseName ? '🎓 ' + esc(S.courseName) + ' · ' : ''}📝 ${esc(S.quizTitle)}</span>
+  const runN = (S.room || []).length > 1 ? (S.room || []).findIndex(r => r.state === 'cur') + 1 : 0;
+  let html = `<div id="stage"><div class="stage-top"><span>${S.courseName ? '🎓 ' + esc(S.courseName) + ' · ' : ''}📝 ${esc(S.quizTitle)}${runN ? ` <small class="run-n" title="${esc((S.room || []).map((r, k) => (k + 1) + '. ' + r.title).join(' · '))}">📚 ${runN}.º questionário da sessão</small>` : ''}</span>
     <span>${isExamMode() ? '⏳ Tempo total' : isAuto() ? '🤖 Automático' : timed() ? '⏱ Por tempo' : '🎮 Manual'} · ${ph === 'lobby' ? 'Sala aberta' : ph === 'end' ? 'Final' : ph === 'exam' ? `${S.total} perguntas` : `Pergunta ${S.qIndex + 1} / ${S.total}`}</span></div>`;
   // no diapositivo de entrada (PowerPoint) vê-se sempre a sala: QR code e quem entrou
   const vph = slideJoinView() ? 'lobby' : ph;
@@ -850,13 +852,14 @@ function controlsHtml() {
     ${isExamMode() ? '' : `<label class="switch" id="qrSw" title="QR code pequeno no canto, durante as perguntas (para quem saiu ou chegou atrasado)"><input type="checkbox" id="setMiniQr" ${S.settings.miniQr !== false ? 'checked' : ''}> QR</label>`}
     ${!isExamMode() && ph !== 'lobby' && S.question && ph !== 'end' ? `<button class="btn small ghost" id="btnRedo" title="Volta a fazer esta atividade: os pontos que deu são anulados">🔁 Repetir</button>` : ''}
     ${isExamMode() ? '' : `<button class="btn small ghost" id="btnActs" title="Ir para qualquer atividade do questionário">📋 Atividades</button>`}
+    ${SLIDE || PROJ || ph === 'end' ? '' : `<button class="btn small ghost" id="btnSwitch" title="Passar a outro questionário com os mesmos formandos e o mesmo código (por exemplo, da revisão para a avaliação final)">📚 Questionário</button>`}
     ${SLIDE || PROJ ? '' : `<button class="btn small ${projOpen ? 'primary' : 'ghost'}" id="btnProj" title="Abre um separador só com o que se projeta (sem botões nem respostas antes do tempo). Arrasta-o para o projetor e faz duplo clique para ecrã inteiro.">${projOpen ? '📺 Projeção aberta' : '📺 Ecrã de projeção'}</button>`}
     ${SLIDE || PROJ || !['question', 'closed', 'reveal', 'leaderboard'].includes(ph) ? '' : `<button class="btn small ${liveShown() ? 'primary' : 'ghost'}" id="btnLive" title="Quem respondeu o quê, em direto (só neste separador)">🔎 Respostas</button>`}
     <button class="btn small ghost" id="btnPlayers">👥 Alunos</button>
     ${S.settings.anonymous || isExamMode() ? '' : `<button class="btn small ghost" id="btnTeams" title="Formar, refazer ou desfazer equipas a qualquer momento">${S.settings.teams ? '🧩 ' + S.settings.teams + ' equipas' + (S.settings.teamAnswer === 'rep' ? ' · 🎤' : '') : '🧩 Equipas'}</button>`}
     <button class="btn small ghost" id="btnFs">⛶ Ecrã inteiro</button>
     ${ph !== 'end' && ph !== 'exam' ? `<button class="btn small danger" id="btnEnd">Terminar</button>` : ''}
-    ${ph === 'end' ? `<button class="btn primary" id="btnGrid">📊 Ver grelha de resultados</button><button class="btn small ghost" id="btnClose">Fechar sessão</button>` : `<button class="btn primary ${allIn ? 'pulse' : ''}" id="btnNext">${label}</button>`}
+    ${ph === 'end' ? `<button class="btn primary" id="btnGrid">📊 Ver grelha de resultados</button>${SLIDE || PROJ ? '' : `<button class="btn" id="btnSwitch" title="Os mesmos formandos e o mesmo código, noutro questionário">📚 Outro questionário</button>`}<button class="btn small ghost" id="btnClose">Fechar sessão</button>` : `<button class="btn primary ${allIn ? 'pulse' : ''}" id="btnNext">${label}</button>`}
   </div>`;
 }
 
@@ -884,6 +887,7 @@ function bindGame() {
   on('btnPlayers', playersDialog);
   on('btnTeams', teamsDialog);
   on('btnActs', actsDialog);
+  on('btnSwitch', switchDialog);
   on('btnProj', openProj);
   on('btnLive', () => { liveOpen = !liveShown(); try { sessionStorage.setItem('aq_live', liveOpen ? '1' : '0'); } catch {} renderLivePanel(); renderGame(false); });
   on('btnRedo', () => sure('btnRedo', 'Repetir esta atividade? Os pontos que deu são anulados e toda a gente volta a responder.', () => socket.emit('host:goto', { k: S.qIndex, redo: true }, res => {
@@ -1079,6 +1083,74 @@ function actsDialog() {
     });
   });
 }
+// 📚 outro questionário na mesma sessão: os formandos continuam ligados, com o mesmo código. Cada questionário traz as
+// opções da última vez que foi usado; um que já passou por esta sessão pode continuar onde ficou ou começar de novo.
+function switchDialog() {
+  const d = document.createElement('div');
+  d.className = 'dlg'; d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:grid;place-items:center;padding:16px';
+  const qz = quizzes.filter(q => q.questions.length), runs = S.room || [];
+  const cs = courses.filter(c => qz.some(q => q.courseId === c.id)).sort((a, b) => (b.id === S.courseId) - (a.id === S.courseId));   // o curso da sessão primeiro
+  const done = id => runs.some(r => r.quizId === id && r.state !== 'cur');
+  // sugere o questionário seguinte ao atual (na lista do curso) que ainda não foi feito
+  const mine = qz.filter(q => q.courseId === S.courseId), at = mine.findIndex(q => q.id === S.quizId);
+  const pick = mine.slice(at + 1).find(q => !done(q.id)) || mine.find(q => q.id !== S.quizId && !done(q.id)) || qz.find(q => q.id !== S.quizId) || qz[0];
+  const busy = !['lobby', 'end'].includes(S.phase);
+  d.innerHTML = `<div class="card" style="width:min(760px,100%);max-height:90vh;overflow:auto"><h2>📚 Mudar de questionário</h2>
+    <p class="muted" style="margin-top:0">Os formandos continuam ligados, com o mesmo código (<b>${esc(S.code)}</b>): não precisam de entrar outra vez. Cada questionário tem as suas opções, os seus pontos e os seus resultados.</p>
+    ${runs.length > 1 ? `<p class="room-runs">Nesta sessão: ${runs.map(r => `<span class="rr ${r.state}">${r.state === 'cur' ? '▶' : r.state === 'end' ? '✓' : '⏸'} ${esc(r.title)}</span>`).join('')}</p>` : ''}
+    <div class="list">
+      <label>Questionário</label>
+      <select id="wQuiz">${cs.map(c => `<optgroup label="${esc(c.name)}">${qz.filter(q => q.courseId === c.id).map(q => `<option value="${q.id}" ${pick && q.id === pick.id ? 'selected' : ''}>${q.anonymous ? '🕶️ ' : ''}${esc(q.title)} (${q.questions.length})${q.id === S.quizId ? ' — o atual' : done(q.id) ? ' — já passou por esta sessão' : ''}</option>`).join('')}</optgroup>`).join('')}</select>
+      <p class="anon-note" id="wAnon" hidden></p>
+      <div id="wHow" class="w-how" hidden>
+        <label class="switch" id="wContL"><input type="radio" name="wHow" value="cont" checked> ↩ <span><b>Continuar onde ficou</b> — com as respostas e os pontos que já tinha</span></label>
+        <label class="switch"><input type="radio" name="wHow" value="fresh"> 🔄 <span><b>Começar de novo</b> — fica outro registo nos resultados</span></label>
+      </div>
+      <div id="wForm"></div>
+    </div>
+    ${busy ? `<p class="key-warn">${S.phase === 'exam' ? '⚠ A avaliação que está a decorrer é entregue já, como no fim do tempo.' : `⚠ «${esc(S.quizTitle)}» ainda não terminou: o que já foi respondido fica guardado e, se voltares a ele, continua onde ficou.`}</p>` : ''}
+    <p class="row" style="justify-content:flex-end;margin-bottom:0"><button class="btn ghost" id="wNo">Cancelar</button><button class="btn primary" id="wGo">📚 Mudar para este questionário</button></p></div>`;
+  document.body.appendChild(d);
+  const close = () => d.parentNode && d.parentNode.removeChild(d);
+  d.onclick = e => { if (e.target === d) close(); };
+  $('#wNo', d).onclick = close;
+  let form = null;
+  const sync = () => {
+    const q = qz.find(x => x.id === $('#wQuiz', d).value), cur = !!q && q.id === S.quizId, before = !!q && done(q.id);
+    const how = $('#wHow', d);
+    how.hidden = !cur && !before;
+    $('#wContL', d).hidden = cur;
+    if (cur) $('[name=wHow][value=fresh]', d).checked = true;
+    const cont = !how.hidden && $('[name=wHow][value=cont]', d).checked;
+    // a continuar, o questionário fica com as opções que tinha
+    if (!form || form.quizId !== (q && q.id)) { form = mountQuizForm($('#wForm', d), 'w_', q); form.quizId = q && q.id; }
+    $('#wForm', d).hidden = cont;
+    const a = $('#wAnon', d), anonFlip = !!q && !!q.anonymous !== !!S.settings.anonymous;
+    a.hidden = !anonFlip;
+    a.innerHTML = !anonFlip ? '' : q.anonymous ? '🕶️ <b>Questionário anónimo:</b> os formandos voltam a entrar (sem nome), com o mesmo código.' : '🙋 Este questionário <b>não é anónimo</b>: os formandos voltam a entrar com o nome, com o mesmo código.';
+    $('#wGo', d).textContent = cont ? '↩ Continuar este questionário' : '📚 Mudar para este questionário';
+  };
+  $('#wQuiz', d).onchange = sync; $$('[name=wHow]', d).forEach(r => r.onchange = sync);
+  sync();
+  $('#wGo', d).onclick = () => {
+    const go = () => {
+      const q = qz.find(x => x.id === $('#wQuiz', d).value); if (!q) return;
+      const how = $('#wHow', d), fresh = !how.hidden && $('[name=wHow][value=fresh]', d).checked, cont = !how.hidden && !fresh;
+      const msg = { quizId: q.id, fresh };
+      if (!cont) { msg.settings = form.settings(); msg.setup = form.setup(); }
+      $('#wGo', d).disabled = true; Sound.init();
+      socket.timeout(10000).emit('host:switch', msg, (err, res) => {
+        $('#wGo', d).disabled = false;
+        if (err || !res || res.error) return toast((res && res.error) || 'O servidor não respondeu. Tenta outra vez.', 5000);
+        if (msg.setup) q.setup = msg.setup;
+        close(); Sound.play('whoosh');
+        toast(res.continued ? `↩ De volta a «${q.title}», onde tinha ficado` : res.rejoin ? `📚 «${q.title}»: os formandos voltam a entrar com o mesmo código` : `📚 Agora: «${q.title}». Os formandos já estão na sala de espera.`, 5000);
+      });
+    };
+    if (!busy) return go();
+    if (confirm(S.phase === 'exam' ? 'A avaliação a decorrer é entregue já. Mudar de questionário?' : `«${S.quizTitle}» ainda não terminou. Mudar mesmo de questionário? (o que já foi respondido fica guardado)`)) go();
+  };
+}
 // equipas a meio da sessão (sem confirm(): no PowerPoint as caixas do browser não aparecem)
 function teamsDialog() {
   const d = document.createElement('div'), n = S.settings.teams || 0, ligados = connectedN(), rep = S.settings.teamAnswer === 'rep', R = S.reps || {}, rot = S.settings.repRotate !== false;
@@ -1160,55 +1232,7 @@ function renderSetup(el) {
         <label>Questionário</label>
         <select id="sQuiz"></select>
         <p class="anon-note" id="anonNote" hidden>🕶️ <b>Questionário anónimo:</b> os formandos entram só com o QR code, sem nome nem fotografia, e os resultados ficam por "Anónimo #código". Não há ranking nem pódio.</p>
-        <div class="final-box"><label class="switch"><input type="checkbox" id="sFinal"> 🎓 <b>Avaliação final</b> <span class="muted">— escolher o tempo, as respostas no fim e a nota</span></label>
-          <div id="finalOpts" hidden>
-            <label class="switch"><input type="radio" name="sFinT" value="timed" checked> ⏱ <span><b>Tempo por pergunta</b> — cada pergunta tem o seu tempo; passado esse tempo já não se responde</span></label>
-            <label class="switch"><input type="radio" name="sFinT" value="exam"> ⏳ <span><b>Tempo geral</b> — cada um ao seu ritmo: pode voltar atrás, rever e mudar as respostas até acabar o tempo:
-              <input type="number" id="sFinMin" min="1" max="300" value="30" style="width:70px"> min</span></label>
-            <label class="switch"><input type="checkbox" id="sFinAns" checked> Mostrar as respostas certas no fim</label>
-            <label class="switch"><input type="checkbox" id="sGrade" checked> Mostrar a nota a cada formando no fim, em
-              <select id="sGradeScale"><option value="20">0 a 20 valores</option><option value="100">0 a 100 %</option><option value="q">Qualitativa (Insuficiente · Suficiente · Elevado · Excelente)</option></select></label>
-            <p class="muted" style="margin:2px 0 0">Durante a avaliação os telemóveis não mostram certo/errado. A nota é a média das perguntas com resposta certa (as meio certas contam a parte certa); opiniões, votações e jogos ao vivo não contam. Os jogos ao vivo (batata quente) só funcionam com tempo por pergunta.</p>
-          </div></div>
-        <label>Como avançam as perguntas? <small class="muted">(aplica-se a todo o quiz)</small></label>
-        <div class="modes">
-          <label class="mode"><input type="radio" name="sMode" value="manual" checked><span><b>🎮 Manual</b><small>Tu abres cada pergunta e decides quando fechar. Depois mostras a sondagem, a resposta correta e o ranking ao teu ritmo.</small></span></label>
-          <label class="mode"><input type="radio" name="sMode" value="timed"><span><b>⏱ Por tempo</b><small>Cada pergunta tem tempo limite. Quando chega a 0 (ou todos respondem) deixa de aceitar respostas e passa sozinha para a sondagem. Depois avanças tu para a resposta correta.</small></span></label>
-          <label class="mode"><input type="radio" name="sMode" value="auto"><span><b>🤖 Totalmente automático</b><small>Tudo por tempo: respostas, sondagem, resposta correta, ranking e passagem para a pergunta seguinte, até ao pódio final. Só carregas em "Começar". Podes pausar ou avançar quando quiseres.</small></span></label>
-          <label class="mode"><input type="radio" name="sMode" value="exam"><span><b>⏳ Tempo total (cada um ao seu ritmo)</b><small>Cada formando recebe todas as perguntas no telemóvel e responde ao seu ritmo: pode andar para a frente e para trás e mudar respostas até entregar. Quando o tempo total acaba, tudo é entregue automaticamente.</small></span></label>
-        </div>
-        <div class="times" id="examRow" hidden>
-          <label>⏳ Tempo total para responder a todas as perguntas <span class="num-in"><input type="number" id="tTotal" min="1" max="300" value="10"> min</span></label>
-          <small class="muted">Sem sondagem, resposta correta nem ranking entre perguntas; cada resposta certa vale 1000 pontos (sem pontos por rapidez).</small>
-        </div>
-        <div class="times" id="timeRow" hidden>
-          <label>⏱ Tempo para responder
-            <select id="sTime"><option value="0">O definido em cada pergunta</option>${[10, 15, 20, 30, 45, 60, 90, 120].map(t => `<option value="${t}">${t} s (todas)</option>`).join('')}</select></label>
-          <div id="autoRow" class="times-grid" hidden>
-            <label>📊 Sondagem <span class="num-in"><input type="number" id="tPoll" min="2" max="120" value="5"> s</span></label>
-            <label>✅ Resposta correta <span class="num-in"><input type="number" id="tReveal" min="2" max="120" value="6"> s</span></label>
-            <label id="tBoardL">🏆 Ranking <span class="num-in"><input type="number" id="tBoard" min="2" max="120" value="8"> s</span></label>
-          </div>
-        </div>
-        <label>✅ Respostas corretas para os formandos</label>
-        <label class="switch"><input type="checkbox" id="sRevEach" checked> Mostrar a resposta correta depois de cada pergunta</label>
-        <label class="switch"><input type="checkbox" id="sRevEnd"> Mostrar todas as respostas corretas no fim</label>
-        <p class="muted" id="revealNote" hidden style="margin:-2px 0 0">Tu continuas a ver tudo: a resposta correta de cada pergunta (no teu ecrã, se ligares "👁 Ver respostas corretas") e a grelha de resultados. Os telemóveis não mostram certo/errado nem pontuação durante o quiz, e não há ranking depois de cada pergunta.</p>
-        <label>🏆 Ranking</label>
-        <select id="sRanking">
-          <option value="each">Depois de cada pergunta (Top 5) e pódio final</option>
-          <option value="end">Só o pódio final</option>
-          <option value="none">Sem ranking (ninguém vê posições nem pódio)</option>
-        </select>
-        <div class="row teams-opt"><label class="switch" style="padding:0"><input type="checkbox" id="sTeams"> 👥 <b>Jogar em equipas</b></label>
-          <select id="sTeamsN" disabled>${[2, 3, 4, 5, 6].map(n => `<option value="${n}">${n} equipas</option>`).join('')}</select></div>
-        <p class="muted" id="teamsNote" hidden style="margin:-2px 0 0">Cada formando entra na equipa com menos gente (podes baralhar ou mudar alguém na sala de espera). Cada um responde no seu telemóvel; a pontuação da equipa é a <b>média</b> dos pontos dos membros, por isso é justo mesmo com equipas de tamanhos diferentes. O ranking e o pódio passam a ser por equipas.</p>
-        <label class="switch"><input type="checkbox" id="sHide"> 📱 Esconder as perguntas nos telemóveis (só aparecem no teu ecrã)</label>
-        <p class="muted" id="hideNote" hidden style="margin:-2px 0 0">O teu ecrã passa a ser o único sítio com as perguntas e as opções: tem de estar projetado ou visível para todos. Os formandos só veem os botões A, B, C, D, o que torna inúteis as capturas de ecrã. Não se aplica ao modo "Tempo total".</p>
-        <label class="switch"><input type="checkbox" id="sPoll" checked> 📊 Mostrar a sondagem (quantos escolheram cada opção) depois de cada pergunta</label>
-        <label class="switch"><input type="checkbox" id="sWho"> Mostrar no ecrã quem respondeu o quê (fotos em cada opção)</label>
-        <label class="switch"><input type="checkbox" id="sSpeed" checked> Pontos extra por responder depressa</label>
-        <label class="switch"><input type="checkbox" id="sShuffle"> Baralhar a ordem das perguntas</label>
+        <div id="sForm"></div>
         <label class="switch"><input type="checkbox" id="sMySnd" ${Sound.isMuted() ? '' : 'checked'}> 🔊 Som neste computador (música e efeitos no projetor)</label>
         <label class="switch"><input type="checkbox" id="sPhSnd" checked> 📱 Som nos telemóveis dos formandos</label>
         <p class="muted" style="margin:4px 0">Independentemente destas opções, a grelha final regista sempre quem respondeu o quê.</p>
@@ -1228,28 +1252,108 @@ function renderSetup(el) {
       <div class="chips">${students.map(s => `<label class="chip"><input type="checkbox" class="sStu" value="${s.id}" checked>${avatar(s, 'sm')}${esc(s.name)}</label>`).join('')}</div>`}
     </div></div></div>`;
   const go = $('#sGo');
+  const curQuiz = () => qz.find(x => x.id === $('#sQuiz').value);
+  // as opções do questionário escolhido: as da última vez que foi usado (ou as de origem)
+  let form = null;
+  const mountForm = () => { form = mountQuizForm($('#sForm'), '', curQuiz()); };
   const fillQuiz = () => {
     const cid = $('#sCourse').value; try { localStorage.setItem('aq_course', cid); } catch {}
     $('#sQuiz').innerHTML = qz.filter(q => q.courseId === cid).map(q => `<option value="${q.id}">${q.anonymous ? '🕶️ ' : ''}${esc(q.title)} (${q.questions.length} perguntas)</option>`).join('');
-    syncAnon();
+    mountForm(); syncAnon();
   };
-  // questionário anónimo: sem ranking, sem "quem respondeu" e sem escolher formandos
+  // questionário anónimo: sem escolher formandos (o ranking e o "quem respondeu" desligam-se nas opções)
   const syncAnon = () => {
-    const qq = qz.find(x => x.id === $('#sQuiz').value), anon = !!(qq && qq.anonymous);
+    const qq = curQuiz(), anon = !!(qq && qq.anonymous);
     $('#anonNote').hidden = !anon;
-    $('#sRanking').disabled = anon; if (anon) $('#sRanking').value = 'none';
-    // explica porque é que "Abrir sala" está desligado (o questionário anónimo não precisa de alunos)
     const why = !qz.length ? 'Para abrir a sala, cria (ou importa) primeiro um questionário no separador 📝 Questionários.'
       : !qq ? 'Este curso ainda não tem questionários: escolhe outro curso ou importa um no separador 📝 Questionários.'
       : !anon && !$('#sOpen').checked && !$$('.sStu').some(c => c.checked) ? 'Marca pelo menos um aluno da turma, ou liga "Deixar entrar quem não está na lista".' : '';
     $('#openJoinL').hidden = anon;
     go.disabled = !!why; $('#goHint').hidden = !why; $('#goHint').textContent = why;
-    $('#sWho').disabled = anon; if (anon) $('#sWho').checked = false;
     const turma = $('.chips'); if (turma) turma.style.opacity = anon ? .35 : 1;
   };
-  $('#sQuiz').onchange = () => { syncAnon(); syncSetup(); };
+  $('#sQuiz').onchange = () => { mountForm(); syncAnon(); };
   fillQuiz();
   $('#sCourse').onchange = fillQuiz;
+  const ad = $('#addinDl'); if (ad) ad.onclick = async () => {
+    const r = await fetch('/api/addin-manifest', { headers: { 'x-host-token': PW } });
+    if (!r.ok) return toast((await r.json().catch(() => ({}))).error || 'Erro', 6000);
+    download('suplemento-powerpoint.xml', await r.text(), 'application/xml');
+  };
+  if ($('#allOn')) { $('#allOn').onclick = () => { $$('.sStu').forEach(c => c.checked = true); syncAnon(); }; $('#allOff').onclick = () => { $$('.sStu').forEach(c => c.checked = false); syncAnon(); }; }
+  $('#sMySnd').onchange = e => { Sound.init(); Sound.setMuted(!e.target.checked); };
+  $('#sOpen').onchange = syncAnon; $$('.sStu').forEach(c => c.onchange = syncAnon);
+  go.onclick = () => {
+    const ids = $$('.sStu').filter(c => c.checked).map(c => c.value), qq = curQuiz();
+    if (!ids.length && !(qq && qq.anonymous) && !$('#sOpen').checked) return toast('Escolhe pelo menos um aluno');
+    go.disabled = true; Sound.init();
+    const setup = form.setup();
+    socket.emit('host:start', { quizId: $('#sQuiz').value, studentIds: ids, settings: { ...form.settings(), openJoin: $('#sOpen').checked, phoneSound: $('#sPhSnd').checked }, setup });
+    if (qq) qq.setup = setup;
+  };
+}
+
+// ---------- Opções de um questionário (🚀 Nova sessão e 📚 Mudar de questionário) ----------
+// Ficam guardadas em cada questionário: da próxima vez que o escolheres, já vêm como da última vez.
+// P: prefixo dos ids (na janela de mudar de questionário, para não se confundirem com os da Nova sessão)
+function qfHtml(P) {
+  return `        <div class="final-box"><label class="switch"><input type="checkbox" id="${P}sFinal"> 🎓 <b>Avaliação final</b> <span class="muted">— escolher o tempo, as respostas no fim e a nota</span></label>
+          <div id="${P}finalOpts" hidden>
+            <label class="switch"><input type="radio" name="${P}sFinT" value="timed" checked> ⏱ <span><b>Tempo por pergunta</b> — cada pergunta tem o seu tempo; passado esse tempo já não se responde</span></label>
+            <label class="switch"><input type="radio" name="${P}sFinT" value="exam"> ⏳ <span><b>Tempo geral</b> — cada um ao seu ritmo: pode voltar atrás, rever e mudar as respostas até acabar o tempo:
+              <input type="number" id="${P}sFinMin" min="1" max="300" value="30" style="width:70px"> min</span></label>
+            <label class="switch"><input type="checkbox" id="${P}sFinAns" checked> Mostrar as respostas certas no fim</label>
+            <label class="switch"><input type="checkbox" id="${P}sGrade" checked> Mostrar a nota a cada formando no fim, em
+              <select id="${P}sGradeScale"><option value="20">0 a 20 valores</option><option value="100">0 a 100 %</option><option value="q">Qualitativa (Insuficiente · Suficiente · Elevado · Excelente)</option></select></label>
+            <p class="muted" style="margin:2px 0 0">Durante a avaliação os telemóveis não mostram certo/errado. A nota é a média das perguntas com resposta certa (as meio certas contam a parte certa); opiniões, votações e jogos ao vivo não contam. Os jogos ao vivo (batata quente) só funcionam com tempo por pergunta.</p>
+          </div></div>
+        <label>Como avançam as perguntas? <small class="muted">(aplica-se a todo o quiz)</small></label>
+        <div class="modes">
+          <label class="mode"><input type="radio" name="${P}sMode" value="manual" checked><span><b>🎮 Manual</b><small>Tu abres cada pergunta e decides quando fechar. Depois mostras a sondagem, a resposta correta e o ranking ao teu ritmo.</small></span></label>
+          <label class="mode"><input type="radio" name="${P}sMode" value="timed"><span><b>⏱ Por tempo</b><small>Cada pergunta tem tempo limite. Quando chega a 0 (ou todos respondem) deixa de aceitar respostas e passa sozinha para a sondagem. Depois avanças tu para a resposta correta.</small></span></label>
+          <label class="mode"><input type="radio" name="${P}sMode" value="auto"><span><b>🤖 Totalmente automático</b><small>Tudo por tempo: respostas, sondagem, resposta correta, ranking e passagem para a pergunta seguinte, até ao pódio final. Só carregas em "Começar". Podes pausar ou avançar quando quiseres.</small></span></label>
+          <label class="mode"><input type="radio" name="${P}sMode" value="exam"><span><b>⏳ Tempo total (cada um ao seu ritmo)</b><small>Cada formando recebe todas as perguntas no telemóvel e responde ao seu ritmo: pode andar para a frente e para trás e mudar respostas até entregar. Quando o tempo total acaba, tudo é entregue automaticamente.</small></span></label>
+        </div>
+        <div class="times" id="${P}examRow" hidden>
+          <label>⏳ Tempo total para responder a todas as perguntas <span class="num-in"><input type="number" id="${P}tTotal" min="1" max="300" value="10"> min</span></label>
+          <small class="muted">Sem sondagem, resposta correta nem ranking entre perguntas; cada resposta certa vale 1000 pontos (sem pontos por rapidez).</small>
+        </div>
+        <div class="times" id="${P}timeRow" hidden>
+          <label>⏱ Tempo para responder
+            <select id="${P}sTime"><option value="0">O definido em cada pergunta</option>${[10, 15, 20, 30, 45, 60, 90, 120].map(t => `<option value="${t}">${t} s (todas)</option>`).join('')}</select></label>
+          <div id="${P}autoRow" class="times-grid" hidden>
+            <label>📊 Sondagem <span class="num-in"><input type="number" id="${P}tPoll" min="2" max="120" value="5"> s</span></label>
+            <label>✅ Resposta correta <span class="num-in"><input type="number" id="${P}tReveal" min="2" max="120" value="6"> s</span></label>
+            <label id="${P}tBoardL">🏆 Ranking <span class="num-in"><input type="number" id="${P}tBoard" min="2" max="120" value="8"> s</span></label>
+          </div>
+        </div>
+        <label>✅ Respostas corretas para os formandos</label>
+        <label class="switch"><input type="checkbox" id="${P}sRevEach" checked> Mostrar a resposta correta depois de cada pergunta</label>
+        <label class="switch"><input type="checkbox" id="${P}sRevEnd"> Mostrar todas as respostas corretas no fim</label>
+        <p class="muted" id="${P}revealNote" hidden style="margin:-2px 0 0">Tu continuas a ver tudo: a resposta correta de cada pergunta (no teu ecrã, se ligares "👁 Ver respostas corretas") e a grelha de resultados. Os telemóveis não mostram certo/errado nem pontuação durante o quiz, e não há ranking depois de cada pergunta.</p>
+        <label>🏆 Ranking</label>
+        <select id="${P}sRanking">
+          <option value="each">Depois de cada pergunta (Top 5) e pódio final</option>
+          <option value="end">Só o pódio final</option>
+          <option value="none">Sem ranking (ninguém vê posições nem pódio)</option>
+        </select>
+        <div class="row teams-opt"><label class="switch" style="padding:0"><input type="checkbox" id="${P}sTeams"> 👥 <b>Jogar em equipas</b></label>
+          <select id="${P}sTeamsN" disabled>${[2, 3, 4, 5, 6].map(n => `<option value="${n}">${n} equipas</option>`).join('')}</select></div>
+        <p class="muted" id="${P}teamsNote" hidden style="margin:-2px 0 0">Cada formando entra na equipa com menos gente (podes baralhar ou mudar alguém na sala de espera). Cada um responde no seu telemóvel; a pontuação da equipa é a <b>média</b> dos pontos dos membros, por isso é justo mesmo com equipas de tamanhos diferentes. O ranking e o pódio passam a ser por equipas.</p>
+        <label class="switch"><input type="checkbox" id="${P}sHide"> 📱 Esconder as perguntas nos telemóveis (só aparecem no teu ecrã)</label>
+        <p class="muted" id="${P}hideNote" hidden style="margin:-2px 0 0">O teu ecrã passa a ser o único sítio com as perguntas e as opções: tem de estar projetado ou visível para todos. Os formandos só veem os botões A, B, C, D, o que torna inúteis as capturas de ecrã. Não se aplica ao modo "Tempo total".</p>
+        <label class="switch"><input type="checkbox" id="${P}sPoll" checked> 📊 Mostrar a sondagem (quantos escolheram cada opção) depois de cada pergunta</label>
+        <label class="switch"><input type="checkbox" id="${P}sWho"> Mostrar no ecrã quem respondeu o quê (fotos em cada opção)</label>
+        <label class="switch"><input type="checkbox" id="${P}sSpeed" checked> Pontos extra por responder depressa</label>
+        <label class="switch"><input type="checkbox" id="${P}sShuffle"> Baralhar a ordem das perguntas</label>
+`;
+}
+function mountQuizForm(root, P, quiz) {
+  root.innerHTML = qfHtml(P);
+  // só dentro deste bloco, com o prefixo nos ids e nos nomes
+  const tr = sel => sel.replace(/#([A-Za-z][\w-]*)/g, (m, id) => '#' + P + id).replace(/\[name=(\w+)\]/g, (m, n) => '[name=' + P + n + ']');
+  const $ = sel => root.querySelector(tr(sel)), $$ = sel => [...root.querySelectorAll(tr(sel))];
+  const anon = !!(quiz && quiz.anonymous);
   const syncSetup = () => {
     const m = $('[name=sMode]:checked').value;
     $('#timeRow').hidden = m === 'manual' || m === 'exam'; $('#autoRow').hidden = m !== 'auto'; $('#examRow').hidden = m !== 'exam';
@@ -1260,24 +1364,19 @@ function renderSetup(el) {
     ['#sRevEach', '#sPoll', '#sSpeed'].forEach(id => { $(id).disabled = ex; if (ex) $(id).checked = false; });
     if (!ex && $('#sRevEach').dataset.wasEx) { $('#sRevEach').checked = $('#sPoll').checked = $('#sSpeed').checked = true; }
     $('#sRevEach').dataset.wasEx = ex ? '1' : '';
+    // questionário anónimo: sem ranking nem "quem respondeu"
+    $('#sRanking').disabled = anon; if (anon) $('#sRanking').value = 'none';
+    $('#sWho').disabled = anon; if (anon) $('#sWho').checked = false;
     const rv = $('#sRevEach').checked ? 'each' : 'hidden', eachOpt = $('#sRanking option[value=each]');
     eachOpt.disabled = rv !== 'each';
     if (rv !== 'each' && $('#sRanking').value === 'each') $('#sRanking').value = 'end';
     $('#revealNote').hidden = rv === 'each';
     $('#tBoardL').hidden = $('#sRanking').value !== 'each';
     // equipas: precisam de ranking e não existem no questionário anónimo
-    const qq = qz.find(x => x.id === $('#sQuiz').value), noTeams = $('#sRanking').value === 'none' || !!(qq && qq.anonymous);
+    const noTeams = $('#sRanking').value === 'none' || anon;
     $('#sTeams').disabled = noTeams; if (noTeams) $('#sTeams').checked = false;
     $('#sTeamsN').disabled = !$('#sTeams').checked; $('#teamsNote').hidden = !$('#sTeams').checked;
   };
-  $('#sRevEach').onchange = syncSetup; $('#sHide').onchange = syncSetup; $('#sTeams').onchange = syncSetup;
-  $$('[name=sMode]').forEach(r => r.onchange = syncSetup); $('#sRanking').onchange = syncSetup; syncSetup();
-  const ad = $('#addinDl'); if (ad) ad.onclick = async () => {
-    const r = await fetch('/api/addin-manifest', { headers: { 'x-host-token': PW } });
-    if (!r.ok) return toast((await r.json().catch(() => ({}))).error || 'Erro', 6000);
-    download('suplemento-powerpoint.xml', await r.text(), 'application/xml');
-  };
-  if ($('#allOn')) { $('#allOn').onclick = () => { $$('.sStu').forEach(c => c.checked = true); syncAnon(); }; $('#allOff').onclick = () => { $$('.sStu').forEach(c => c.checked = false); syncAnon(); }; }
   // avaliação final: acerta as outras opções (continuam à vista para afinar)
   const syncFinal = () => {
     const on = $('#sFinal').checked; $('#finalOpts').hidden = !on;
@@ -1288,18 +1387,34 @@ function renderSetup(el) {
     $('#sRevEach').checked = false; $('#sRevEnd').checked = $('#sFinAns').checked;
     syncSetup();
   };
+  $('#sRevEach').onchange = syncSetup; $('#sHide').onchange = syncSetup; $('#sTeams').onchange = syncSetup;
+  $$('[name=sMode]').forEach(r => r.onchange = syncSetup); $('#sRanking').onchange = syncSetup;
   ['#sFinal', '#sFinAns', '#sFinMin', '#sGrade'].forEach(id => $(id).onchange = syncFinal); $$('[name=sFinT]').forEach(r => r.onchange = syncFinal);
-  $('#sMySnd').onchange = e => { Sound.init(); Sound.setMuted(!e.target.checked); };
-  $('#sOpen').onchange = syncAnon; $$('.sStu').forEach(c => c.onchange = syncAnon);
-  go.onclick = () => {
-    const ids = $$('.sStu').filter(c => c.checked).map(c => c.value);
-    const anonQ = (qz.find(x => x.id === $('#sQuiz').value) || {}).anonymous;
-    if (!ids.length && !anonQ && !$('#sOpen').checked) return toast('Escolhe pelo menos um aluno');
-    go.disabled = true; Sound.init();
-    socket.emit('host:start', { quizId: $('#sQuiz').value, studentIds: ids, settings: { mode: $('[name=sMode]:checked').value, fixedTime: +$('#sTime').value, revealMode: $('#sRevEach').checked ? 'each' : ($('#sRevEnd').checked ? 'end' : 'never'), revealEnd: $('#sRevEnd').checked,
+  // o estado de cada opção (para guardar no questionário e voltar a pôr da próxima vez)
+  const ctl = () => [...root.querySelectorAll('input, select')].filter(e => (e.type === 'radio' ? e.name : e.id) && (e.type === 'radio' ? e.name : e.id).startsWith(P));
+  const keyOf = e => (e.type === 'radio' ? e.name : e.id).slice(P.length);
+  const setup = () => {
+    const o = {};
+    ctl().forEach(e => { const k = keyOf(e); if (e.type === 'radio') { if (e.checked) o[k] = e.value; } else if (e.type === 'checkbox') o[k] = e.checked; else if (e.type === 'number') o[k] = +e.value; else o[k] = e.value; });
+    return o;
+  };
+  const apply = o => ctl().forEach(e => {
+    const k = keyOf(e); if (!(k in o)) return;
+    if (e.type === 'radio') e.checked = e.value === String(o[k]);
+    else if (e.type === 'checkbox') e.checked = !!o[k];
+    else if (e.tagName === 'SELECT') { if ([...e.options].some(x => x.value === String(o[k]))) e.value = String(o[k]); }
+    else e.value = o[k];
+  });
+  if (quiz && quiz.setup && typeof quiz.setup === 'object') apply(quiz.setup);
+  syncFinal(); syncSetup();
+  return {
+    setup,
+    // as opções como o servidor as recebe (as da sessão — entrada aberta, sons — juntam-se fora daqui)
+    settings: () => ({ mode: $('[name=sMode]:checked').value, fixedTime: +$('#sTime').value, revealMode: $('#sRevEach').checked ? 'each' : ($('#sRevEnd').checked ? 'end' : 'never'), revealEnd: $('#sRevEnd').checked,
       rankEach: $('#sRanking').value === 'each', finalPodium: $('#sRanking').value !== 'none', noRanking: $('#sRanking').value === 'none',
-      autoTimes: { poll: +$('#tPoll').value, reveal: +$('#tReveal').value, board: +$('#tBoard').value }, showPoll: $('#sPoll').checked, hideOnPhones: $('#sHide').checked, examMinutes: +$('#tTotal').value, showGrade: $('#sFinal').checked && $('#sGrade').checked, gradeScale: $('#sGradeScale').value === 'q' ? 'q' : +$('#sGradeScale').value, showWho: $('#sWho').checked, speedPoints: $('#sSpeed').checked, shuffle: $('#sShuffle').checked,
-      teams: $('#sTeams').checked ? +$('#sTeamsN').value : 0, openJoin: $('#sOpen').checked, phoneSound: $('#sPhSnd').checked } });
+      autoTimes: { poll: +$('#tPoll').value, reveal: +$('#tReveal').value, board: +$('#tBoard').value }, showPoll: $('#sPoll').checked, hideOnPhones: $('#sHide').checked, examMinutes: +$('#tTotal').value,
+      showGrade: $('#sFinal').checked && $('#sGrade').checked, gradeScale: $('#sGradeScale').value === 'q' ? 'q' : +$('#sGradeScale').value, showWho: $('#sWho').checked, speedPoints: $('#sSpeed').checked, shuffle: $('#sShuffle').checked,
+      teams: $('#sTeams').checked ? +$('#sTeamsN').value : 0 }),
   };
 }
 
@@ -1896,7 +2011,7 @@ async function renderResultsList() {
   el.innerHTML = `<div class="card"><div class="row"><h2 class="grow" style="margin:0">📊 Sessões realizadas</h2>
     <label class="muted">Curso</label><select id="rFilter"><option value="__all">Todos os cursos</option>${cnames.map(n => `<option value="${esc(n)}" ${n === f ? 'selected' : ''}>${esc(n || 'Sem curso')}</option>`).join('')}</select></div>
     <div class="list" style="margin-top:14px">${list.map(r => `<div class="item"><div class="grow"><b>${r.courseName ? `<span class="muted" style="font-weight:500">🎓 ${esc(r.courseName)} ·</span> ` : ''}${esc(r.quizTitle)}</b><br>
-    <small class="muted">${new Date(r.startedAt).toLocaleString('pt-PT')} · ${r.players} participantes${r.anonymous ? ' (🕶️ anónimo)' : ''} · ${r.questions} perguntas ${r.endedAt ? '' : '· <b>em curso / não terminada</b>'}</small></div>
+    <small class="muted">${new Date(r.startedAt).toLocaleString('pt-PT')} · ${r.players} participantes${r.anonymous ? ' (🕶️ anónimo)' : ''} · ${r.questions} perguntas${r.roomN ? ` · 📚 ${r.roomN}.º questionário da sessão ${esc(r.code)}` : ''} ${r.endedAt ? '' : r.left ? '· ⏸ ficou a meio' : '· <b>em curso / não terminada</b>'}</small></div>
     <button class="btn small primary" data-open="${r.id}">Ver grelha</button><button class="btn small danger" data-rm="${r.id}">✕</button></div>`).join('') || '<p class="muted">Ainda não há sessões.</p>'}</div></div>`;
   $('#rFilter').onchange = e => { resultsFilter = e.target.value === '__all' ? null : e.target.value; renderResultsList(); };
   $$('[data-open]').forEach(b => b.onclick = () => openResult(b.dataset.open));

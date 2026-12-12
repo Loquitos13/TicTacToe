@@ -1,0 +1,154 @@
+{
+  "title": "Sessão 14 · RGPD e proteção de dados",
+  "setup": {
+    "sFinal": false,
+    "sMode": "manual",
+    "sRevEach": true,
+    "sPoll": true,
+    "sRanking": "each",
+    "sWho": false
+  },
+  "questions": [
+    {
+      "type": "mc",
+      "poll": true,
+      "text": "Quando lhe pedem o NIF ou a data de nascimento numa loja, o que costuma fazer?",
+      "options": [
+        "Dou sempre, sem perguntar",
+        "Pergunto para que serve",
+        "Só dou se for obrigatório",
+        "Nunca pensei nisso"
+      ],
+      "correct": [],
+      "time": 60
+    },
+    {
+      "type": "mc",
+      "text": "Qual destas informações é um dado pessoal?",
+      "options": [
+        "O NIF da Oficina Norte, Lda.",
+        "O email geral info@oficina.pt",
+        "A matrícula do carro de um cliente",
+        "O preço de uma revisão"
+      ],
+      "correct": [
+        2
+      ],
+      "time": 60,
+      "explain": "Pela matrícula chega-se ao dono do carro. Os dados de uma empresa não são dados pessoais."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? «O RGPD só se aplica às grandes empresas.»",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: aplica-se a qualquer organização que trate dados pessoais, desde um trabalhador independente a uma escola ou uma câmara."
+    },
+    {
+      "type": "mc",
+      "text": "A oficina pede o nome e o telemóvel do cliente para fazer a reparação que ele encomendou. Qual é a base legal?",
+      "options": [
+        "Consentimento",
+        "Contrato",
+        "Interesses vitais",
+        "Interesse público"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Os dados são necessários para cumprir o serviço pedido, por isso não é preciso pedir consentimento."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? «Uma caixa já marcada a dizer “Aceito receber promoções” vale como consentimento.»",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: o consentimento exige um ato claro da pessoa. Caixas pré-marcadas não contam."
+    },
+    {
+      "type": "mc",
+      "text": "Um cliente pede uma cópia dos dados que a oficina tem sobre ele. O que deve acontecer?",
+      "options": [
+        "A oficina pode cobrar 20 €",
+        "Responde-se no prazo de um mês, de graça",
+        "Só responde se ele for lá pessoalmente",
+        "Não tem de responder"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "O exercício dos direitos é gratuito. O prazo é de um mês, prolongável por mais dois se a pessoa for avisada."
+    },
+    {
+      "type": "mc",
+      "text": "Mito ou facto? «Se um cliente pedir para apagar os dados, a oficina tem de apagar também as faturas.»",
+      "options": [
+        "Mito",
+        "Facto"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 30,
+      "explain": "É mito: as faturas guardam-se pelo prazo que a lei fiscal obriga. Apaga-se o que já não é necessário, como os dados usados para promoções."
+    },
+    {
+      "type": "mc",
+      "text": "A Marta enviou por engano a lista de clientes a um fornecedor. Qual é o primeiro passo?",
+      "options": [
+        "Conter o problema: pedir ao fornecedor que apague o email",
+        "Esperar para ver se alguém se queixa",
+        "Apagar a lista da oficina",
+        "Mudar de email"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 60,
+      "explain": "Primeiro contém-se e avalia-se o risco. Se houver risco, notifica-se a CNPD até 72 horas depois de saber."
+    },
+    {
+      "type": "mc",
+      "text": "Onde se faz uma queixa à CNPD?",
+      "options": [
+        "Só por carta registada",
+        "Online, no site da CNPD, de graça",
+        "Num balcão do banco",
+        "Na polícia"
+      ],
+      "correct": [
+        1
+      ],
+      "time": 60,
+      "explain": "Em www.cnpd.pt › Cidadãos › Participações."
+    },
+    {
+      "type": "mc",
+      "text": "Qual é a diferença entre pseudonimizar e anonimizar?",
+      "options": [
+        "Com a pseudonimização, a chave permite saber quem é; com a anonimização, já não é possível",
+        "São a mesma coisa",
+        "Anonimizar é trocar o nome por um código",
+        "Pseudonimizar apaga os dados"
+      ],
+      "correct": [
+        0
+      ],
+      "time": 60
+    }
+  ]
+}

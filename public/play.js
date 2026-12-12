@@ -20,10 +20,11 @@ socket.on('connect', () => { state = null; });
 socket.on('roster', r => {
   roster = r;
   const me = stored();
-  if (r.session && me && me.sessionId === r.session.id && !state) return reclaim(me);
+  // (📚 a sessão pode ter passado entretanto a outro questionário: continua a ser a mesma sessão)
+  if (r.session && me && (me.sessionId === r.session.id || (r.session.runs || []).includes(me.sessionId)) && !state) return reclaim(me);
   if (!state) render();
 });
-socket.on('state', s => { Sound.setForcedOff(!!(s.session && s.session.settings && s.session.settings.phoneSound === false)); if (!s.session) { state = null; roster = { session: null }; stopCamera(); render(); return; } teamNotice(state, s); repNotice(state, s); s.__at = Date.now(); if (state && state.session && !s.qNotStarted && !state.qNotStarted && !!s.qPaused !== !!state.qPaused && s.session.phase === 'question' && state.session.phase === 'question' && s.session.qIndex === state.session.qIndex) toast(s.qPaused ? '⏸ O formador parou o tempo' : '▶ O tempo voltou a contar', 2500); state = s; render(); pauseVeil(); });
+socket.on('state', s => { Sound.setForcedOff(!!(s.session && s.session.settings && s.session.settings.phoneSound === false)); if (!s.session) { state = null; roster = { session: null }; stopCamera(); render(); return; } teamNotice(state, s); repNotice(state, s); runNotice(state, s); s.__at = Date.now(); if (state && state.session && !s.qNotStarted && !state.qNotStarted && !!s.qPaused !== !!state.qPaused && s.session.phase === 'question' && state.session.phase === 'question' && s.session.qIndex === state.session.qIndex) toast(s.qPaused ? '⏸ O formador parou o tempo' : '▶ O tempo voltou a contar', 2500); state = s; render(); pauseVeil(); });
 // tempo parado (a pergunta abre parada até o formador carregar em ▶ Começar): véu por cima da pergunta
 function pauseVeil() {
   // palavras cruzadas: vão guardando palavra a palavra, por isso a pergunta continua "aberta" depois de guardar
@@ -48,6 +49,15 @@ function repNotice(old, s) {
   if (same && !old.answered && s.answered && s.byRep && !(s.question && s.question.type === 'cross')) toast(`🎤 ${s.byRep} respondeu pela equipa`, 3500);
   const ph = s.session.phase;
   if (s.rep && s.rep.me && (ph === 'ready' || ph === 'question') && !(same && old.rep && old.rep.me)) { toast('🎤 É a tua vez: respondes pela tua equipa!', 4000); navigator.vibrate && navigator.vibrate([80, 50, 80]); }
+}
+// 📚 o formador passou a outro questionário na mesma sessão: continuas dentro (o telemóvel guarda a sessão nova)
+function runNotice(old, s) {
+  if (!s.session || !s.me) return;
+  const m = stored();
+  if (m && m.studentId === s.me.studentId && m.sessionId !== s.session.id) store({ ...m, sessionId: s.session.id });
+  if (old && old.session && old.me && old.me.studentId === s.me.studentId && old.session.id !== s.session.id) {
+    toast(`📚 Novo questionário: «${s.session.quizTitle}»`, 5000); Sound.play('whoosh'); navigator.vibrate && navigator.vibrate([60, 40, 60]);
+  }
 }
 // o formador formou, refez ou desfez as equipas a meio da sessão
 function teamNotice(old, s) {
@@ -158,8 +168,31 @@ function render() {
 // só redesenha quando algo muda (evita cintilar)
 function set(key, html, bind) {
   if (key === lastKey) return;
+  closeZoom();   // outra pergunta ou outra fase: fecha a imagem ampliada
   lastKey = key; app.innerHTML = html; bind && bind();
 }
+// Imagem da pergunta: num telemóvel fica pequena (e a página não deixa ampliar com dois dedos).
+// Tocar nela abre-a em grande, no tamanho real (até 3 × a largura do ecrã): desliza-se para ver o resto e fecha-se no ✕.
+// A dica «toca para ampliar» só aparece quando a imagem está mesmo reduzida.
+const qimgHtml = src => `<img class="qimg" src="${esc(src)}" alt=""><div class="qimg-hint" hidden>🔍 Toca na imagem para a ver em grande</div>`;
+function closeZoom() { const z = document.getElementById('imgZoom'); if (z) z.remove(); }
+document.addEventListener('load', e => {
+  const im = e.target;
+  if (im && im.matches && im.matches('img.qimg') && im.naturalWidth > im.clientWidth * 1.15 && im.nextElementSibling) im.nextElementSibling.hidden = false;
+}, true);
+document.addEventListener('click', e => {
+  const im = e.target && e.target.closest && e.target.closest('img.qimg');
+  if (!im) return;
+  closeZoom();
+  const z = document.createElement('div'); z.id = 'imgZoom'; z.className = 'zoom-ov';
+  z.innerHTML = `<div class="zoom-top"><span>Desliza para ver a imagem toda</span><button class="zoom-x" aria-label="Fechar">✕</button></div><div class="zoom-sc"><img alt=""></div>`;
+  const big = z.querySelector('.zoom-sc img');
+  const fit = () => { const W = z.querySelector('.zoom-sc').clientWidth; big.style.width = Math.round(Math.max(W, Math.min(big.naturalWidth, W * 3))) + 'px'; };
+  big.onload = fit; big.src = im.getAttribute('src');
+  document.body.appendChild(z);
+  if (big.complete && big.naturalWidth) fit();
+  z.querySelector('.zoom-x').onclick = closeZoom;
+});
 
 function header() {
   const m = state.me;
@@ -188,9 +221,9 @@ function renderGameInner() {
   clearInterval(exClock);
   if (ph !== 'lobby') stopCamera();
   if (ph === 'lobby') {
-    if (s.settings.anonymous) return set('lobby-anon', header() + `<div class="middle"><div class="big-emoji bounce">🕶️</div><h1>Estás dentro! 🎉</h1>
+    if (s.settings.anonymous) return set('lobby-anon' + s.id, header() + `<div class="middle"><div class="big-emoji bounce">🕶️</div><h1>Estás dentro! 🎉</h1>
       <p>Participas de forma <b>anónima</b>.<br>Olha para o ecrã do formador — o questionário vai começar<span class="dots"></span></p></div>`);
-    return set('lobby' + state.me.studentId + (state.me.photo || '') + JSON.stringify([state.me.team, state.me.teammates, state.me.isRep]), header() + `<div class="middle">${avatar(state.me, 'xl bounce')}<h1>Olá, ${esc(state.me.name.split(' ')[0])}! 🎉</h1>${teamCard(true, true)}<p>Estás dentro. Olha para o ecrã do formador.<br>O jogo vai começar<span class="dots"></span></p>
+    return set('lobby' + s.id + state.me.studentId + (state.me.photo || '') + JSON.stringify([state.me.team, state.me.teammates, state.me.isRep]), header() + `<div class="middle">${avatar(state.me, 'xl bounce')}<h1>Olá, ${esc(state.me.name.split(' ')[0])}! 🎉</h1>${teamCard(true, true)}<p style="margin:4px 0 0;opacity:.85">📝 ${esc(s.quizTitle)}</p><p>Estás dentro. Olha para o ecrã do formador.<br>O jogo vai começar<span class="dots"></span></p>
       <button class="btn ghost" id="notMe" style="margin-top:10px">Não sou ${esc(state.me.name)}</button></div>`, () => {
       $('#notMe').onclick = () => send('player:leave', res => {
         if (res && res.error) return toast(res.error, 4500);
@@ -239,7 +272,7 @@ function renderGameInner() {
       cloud: `☁️ Escreve até ${q.words || 3} palavra${(q.words || 3) > 1 ? 's' : ''}`, rank: '🔢 Toca nas opções pela ordem: 1º, 2º, 3º…', scramble: '🔤 Toca nas letras pela ordem para formar a palavra', guess: `🟩 Adivinha a palavra de ${q.len} letras`, hangman: '🪢 Escolhe letras — cada erro e o boneco perde uma peça!', cross: '✏️ Toca numa pista (ou numa casa) e escreve a palavra', number: '🔢 Escolhe o número', match: '🔗 Para cada item, toca na letra certa', spot: (q.spots || 1) > 1 ? `🎯 Encontra os ${q.spots} sítios na imagem` : '🎯 Toca no sítio certo da imagem' }[t];
     if (cwTeam) set('cwt' + s.qIndex + JSON.stringify([state.myValue, state.rep.name, state.myFin]), header() + qmeta() + `${q.hidden ? onScreenNote : `<div class="qtext">${esc(q.text)}</div>`}
       ${timedMode ? '<div class="timebar"><div id="tb"></div></div>' : ''}${crossTeamHtml(q, state.myValue, state.rep.name, state.myFin)}`);
-    else set('q' + s.qIndex, header() + qmeta() + `${q.hidden ? onScreenNote : t === 'fill' && q.parts ? '' : `<div class="qtext slide-up">${esc(q.text)}</div>`}${q.image && t !== 'spot' && t !== 'hangman' ? `<img class="qimg" src="${esc(q.image)}">` : ''}
+    else set('q' + s.qIndex, header() + qmeta() + `${q.hidden ? onScreenNote : t === 'fill' && q.parts ? '' : `<div class="qtext slide-up">${esc(q.text)}</div>`}${q.image && t !== 'spot' && t !== 'hangman' ? qimgHtml(q.image) : ''}
       ${timedMode ? '<div class="timebar"><div id="tb"></div></div>' : `<p class="center" style="margin:10px 0;opacity:.85">${hint}</p>`}
       ${w.html}`, () => {
       w.bind((value, btn, meta, done) => {
@@ -521,7 +554,7 @@ function renderExam() {
   set('ex' + exIdx + JSON.stringify(ex.mine), header() + top + `
     <div class="ex-chips">${ex.questions.map((_, i) => `<button class="ex-chip ${ex.mine[i] != null ? 'done' : ''} ${i === exIdx ? 'cur' : ''}" data-go="${i}">${i + 1}</button>`).join('')}</div>
     <div class="qmeta"><span>Pergunta ${exIdx + 1} de ${n}</span><span>${mine != null ? '✅ respondida' : ''}</span></div>
-    ${(q.type === 'fill' && q.parts) ? '' : `<div class="qtext">${esc(q.text)}</div>`}${q.image && q.type !== 'spot' && q.type !== 'hangman' ? `<img class="qimg" src="${esc(q.image)}">` : ''}
+    ${(q.type === 'fill' && q.parts) ? '' : `<div class="qtext">${esc(q.text)}</div>`}${q.image && q.type !== 'spot' && q.type !== 'hangman' ? qimgHtml(q.image) : ''}
     ${exW.html}
     <div class="ex-nav"><button class="btn ghost" id="exPrev" ${exIdx === 0 ? 'disabled' : ''}>← Anterior</button>
       ${exIdx < n - 1 ? `<button class="btn ghost" id="exNext">Seguinte →</button>` : `<button class="btn primary" id="exEnd">Rever e entregar ✅</button>`}</div>

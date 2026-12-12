@@ -24,6 +24,8 @@ const TYPES = ['mc', 'tf', 'fill', 'open', 'scale', 'cloud', 'rank', 'scramble',
 const { buildCrossword, cwNorm } = require('./public/crossword.js');
 const LETTERS = 'ABCDEF';
 const norm = t => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+// chave de uma palavra do completar espaços: como norm, mas uma palavra só de símbolos (=, #, %) conta pelo próprio símbolo
+const wordKey = w => norm(w) || String(w ?? '').replace(/\s+/g, '');
 const BLANK_RE = /\[\[([^\]]+?)\]\]/g;
 
 function typeOf(q) { return TYPES.includes(q.type) ? q.type : 'mc'; }
@@ -87,7 +89,7 @@ function displayText(q) { return typeOf(q) === 'fill' ? String(q.text).replace(B
 // banco de palavras de uma pergunta de completar (sem repetidos, ordenado de forma estável)
 function wordBank(q) {
   const seen = new Set(), out = [];
-  for (const w of [...(q.blanks || []), ...(q.options || [])]) { const k = norm(w); if (k && !seen.has(k)) { seen.add(k); out.push(w); } }
+  for (const w of [...(q.blanks || []), ...(q.options || [])]) { const k = wordKey(w); if (k && !seen.has(k)) { seen.add(k); out.push(w); } }
   return out.sort((a, b) => a.localeCompare(b, 'pt'));
 }
 
@@ -211,10 +213,10 @@ function grade(q, raw) {
   }
   if (t === 'fill') {
     if (!Array.isArray(raw) || raw.length !== q.blanks.length) return { error: 'Preenche todos os espaços.' };
-    const bank = new Set(wordBank(q).map(norm));
+    const bank = new Set(wordBank(q).map(wordKey));
     const value = raw.map(w => String(w ?? '').slice(0, 60));
-    if (value.some(w => !bank.has(norm(w)))) return { error: 'Resposta inválida.' };
-    const right = value.filter((w, i) => norm(w) === norm(q.blanks[i])).length;
+    if (value.some(w => !bank.has(wordKey(w)))) return { error: 'Resposta inválida.' };
+    const right = value.filter((w, i) => wordKey(w) === wordKey(q.blanks[i])).length;
     return { entry: { value, correct: right === q.blanks.length, frac: right / q.blanks.length, right } };
   }
   if (t === 'cloud') {
@@ -507,4 +509,4 @@ function hangMask(q, letters) {
   return hangWords(q).map(w => [...cwNorm(w)].map(c => set.has(c) ? c : '_').join('')).filter(Boolean).join(' ');
 }
 const hangFrac = (q, wrong) => Math.max(0.3, 1 - 0.6 * wrong / (q.maxWrong || 7));
-module.exports = { isPotatoMc, hangShape, hangMask, hangFrac, potatoAnswer, qualOf, finalGrade, potatoCheck, zonesOf, spotCount, matchOrder, forPhone, guessColors, guessFrac, cwNorm, scrambleTiles, scrambleShape, rankOrder, cloudWords, plainCorrect, plainAnswer,  TYPES, typeOf, isGraded, blanksOf, displayText, wordBank, cleanQuestion, grade, answerText, answerShort, correctText, correctShort, publicQuestion, solutionOf, norm };
+module.exports = { isPotatoMc, hangShape, hangMask, hangFrac, potatoAnswer, qualOf, finalGrade, potatoCheck, zonesOf, spotCount, matchOrder, forPhone, guessColors, guessFrac, cwNorm, scrambleTiles, scrambleShape, rankOrder, cloudWords, plainCorrect, plainAnswer,  TYPES, typeOf, isGraded, blanksOf, displayText, wordBank, cleanQuestion, grade, answerText, answerShort, correctText, correctShort, publicQuestion, solutionOf, norm, wordKey };

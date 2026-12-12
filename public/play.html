@@ -181,7 +181,13 @@
   .pot-scores div.me { background: #ffd93d; color: #1f1147; }
   .grade-box b.qual { font-size: 2em; }
   .grade-box { margin: 10px auto 2px; font-size: 1.1em; font-weight: 700; } .grade-box b { font-size: 3em; line-height: 1; color: #16a34a; }
-  .qimg { max-width: 100%; max-height: 28vh; border-radius: 12px; margin: 10px auto 0; display: block; }
+  .qimg { max-width: 100%; max-height: 28vh; border-radius: 12px; margin: 10px auto 0; display: block; cursor: zoom-in; }
+  .qimg-hint { text-align: center; font-size: .85em; opacity: .85; margin: 4px 0 0; } .qimg-hint[hidden] { display: none; }
+  .zoom-ov { position: fixed; inset: 0; z-index: 9000; background: #140d33; display: flex; flex-direction: column; }
+  .zoom-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 12px 10px; color: #fff; }
+  .zoom-x { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; background: #ffd93d; color: #1f1147; font-size: 1.4em; font-weight: 700; cursor: pointer; }
+  .zoom-sc { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .zoom-sc img { display: block; max-width: none; height: auto; background: #fff; }
   .timebar { height: 10px; background: rgba(255,255,255,.2); border-radius: 99px; overflow: hidden; margin: 12px 0; }
   .timebar div { height: 100%; background: #ffd93d; width: 100%; transform-origin: left; }
   .answers { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); flex: 1; align-content: stretch; }

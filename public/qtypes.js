@@ -31,10 +31,10 @@ const qnorm = t => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLow
 function sentenceHtml(parts, slot) {
   return parts.map((p, i) => esc(p) + (i < parts.length - 1 ? slot(i) : '')).join('');
 }
-// banco de palavras (as certas + as extra), sem repetidos e por ordem alfabética
+// banco de palavras (as certas + as extra), sem repetidos e por ordem alfabética (uma palavra só de símbolos, = ou #, conta pelo próprio símbolo)
 function bankOf(q) {
   const seen = new Set(), out = [];
-  for (const w of [...fillBlanksOf(q.text), ...(q.options || [])]) { const k = qnorm(w); if (k && !seen.has(k)) { seen.add(k); out.push(w); } }
+  for (const w of [...fillBlanksOf(q.text), ...(q.options || [])]) { const k = qnorm(w) || String(w ?? '').replace(/\s+/g, ''); if (k && !seen.has(k)) { seen.add(k); out.push(w); } }
   return out.sort((a, b) => a.localeCompare(b, 'pt'));
 }
 // texto da pergunta para títulos (espaços como ____)
