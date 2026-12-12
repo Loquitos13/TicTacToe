@@ -143,6 +143,7 @@ function persistSession() {
     submitted: session.submitted || null,
     guesses: session.guesses || null,
     hangs: session.hangs || null,
+    retries: session.retries || null,   // avaliação final: quantas vezes cada um recomeçou cada palavra (adivinha, forca)
     answers: session.answers,
     asked: session.asked,
     reps: session.reps || null,
@@ -156,6 +157,8 @@ function persistSession() {
 
 function currentQ() { return session && session.qIndex >= 0 ? session.questions[session.qIndex] : null; }
 function answersFor(i) { return (session.answers[i] ||= {}); }
+// avaliação final: quantas vezes este formando recomeçou a palavra i (adivinha, forca)
+const wordRetries = (i, sid) => (((session.retries || {})[i] || {})[sid] || 0);
 
 function ranking() {
   return Object.values(session.players)
@@ -568,12 +571,18 @@ function playerView(p) {
   // modo do representante: os colegas acompanham o jogo do representante (forca, adivinha)
   const repOf = p.team != null && session.reps ? session.reps[p.team] : null;
   const viewSid = (mine && mine.byRep) || (repMode() && repOf && repOf !== p.studentId ? repOf : p.studentId);
+  // avaliação final (tempo geral): quem falhou uma palavra pode recomeçá-la até acabar o tempo. O telemóvel mostra a
+  // tentativa que está a fazer (a resposta anterior fica guardada até a nova acabar); retry = quantas vezes recomeçou
+  const exPh = session.phase === 'exam';
   const myGuess = (i, sid = p.studentId) => { const tries = ((session.guesses || {})[i] || {})[sid] || [], a = (session.answers[i] || {})[p.studentId], qq = session.questions[i] || {};
-    const solved = !!(a && a.correct) || tries.some(t => t.colors.every(c => c === 'g'));
-    return { tries: tries.map(t => ({ word: t.word, colors: t.colors })), done: !!a, solved: !!(a && a.correct), hint: qq.hint && !solved && tries.length >= (qq.hintAfter || 3) ? qq.hint : null }; };
+    const hit = tries.some(t => t.colors.every(c => c === 'g')), n = exPh ? wordRetries(i, sid) : 0;
+    const solved = exPh ? hit : !!(a && a.correct) || hit;
+    return { tries: tries.map(t => ({ word: t.word, colors: t.colors })), done: exPh ? hit || tries.length >= (qq.maxTries || 6) : !!a, solved: exPh ? hit : !!(a && a.correct), retry: n,
+      hint: qq.hint && !solved && (n > 0 || tries.length >= (qq.hintAfter || 3)) ? qq.hint : null }; };
   if (q && Q.typeOf(q) === 'guess') v.guess = myGuess(session.qIndex, viewSid);
   const myHang = (i, sid = p.studentId) => { const qq = session.questions[i], st = ((session.hangs || {})[i] || {})[sid] || { letters: [], wrong: 0 }, a = (session.answers[i] || {})[p.studentId];
-    return { letters: st.letters, wrong: st.wrong, mask: Q.hangMask(qq, st.letters), done: !!a, solved: !!(a && a.correct) }; };
+    const mask = Q.hangMask(qq, st.letters), hit = !mask.includes('_');
+    return { letters: st.letters, wrong: st.wrong, mask, done: exPh ? hit || st.wrong >= (qq.maxWrong || 7) : !!a, solved: exPh ? hit : !!(a && a.correct), retry: exPh ? wordRetries(i, sid) : 0 }; };
   if (q && Q.typeOf(q) === 'hangman') v.hang = myHang(session.qIndex, viewSid);
   if (q && Q.typeOf(q) === 'potato') v.potato = potatoView(false, p);
   if (session.phase === 'exam') {
@@ -609,7 +618,8 @@ function playerView(p) {
       const qq = session.questions[i], a = (session.answers[i] || {})[p.studentId];
       const hide = !!session.settings.hideOnPhones, t = Q.typeOf(qq);
       return { type: t, text: hide ? '' : Q.displayText(qq), options: hide ? qq.options.map(() => '') : qq.options, correct: qq.correct, solution: Q.solutionOf(qq), graded: Q.isGraded(qq),
-        mine: a ? (a.option ?? a.value) : null, ok: a ? a.correct : false, right: a ? a.right : null, mineText: a ? Q.answerText(qq, a) : null };
+        mine: a ? (a.option ?? a.value) : null, ok: a ? a.correct : false, right: a ? a.right : null, mineText: a ? Q.answerText(qq, a) : null,
+        credit: a && typeof a.credit === 'number' ? a.credit : null };
     });
   }
   if (q && rv === 'each' && ['reveal', 'leaderboard'].includes(session.phase)) {
@@ -796,6 +806,14 @@ function crossPoints(q, entry, prev, timeMs, speed) {
   const base = t => speed ? 1000 * (1 - Math.min(t, T) / T / 2) : 1000;
   return Math.round(ws.reduce((s, w, k) => entry.value[k] === w.word ? s + base(entry.okAt[k]) / ws.length : s, 0));
 }
+// avaliação final: acertar depois de recomeçar a palavra (adivinha, forca) vale metade — a tentativa falhada já deu
+// pistas (as cores, as letras que existem). n = quantas vezes recomeçou; falhar outra vez continua a valer 0.
+function retryCredit(entry, n) {
+  if (!n) return entry;
+  entry.retry = n;
+  if (entry.correct) { entry.credit = 0.5; entry.frac = Math.round(entry.frac * 50) / 100; }
+  return entry;
+}
 function examRecompute(p) { p.score = session.questions.reduce((t, _, i) => t + (((session.answers[i] || {})[p.studentId] || {}).points || 0), 0); }
 
 function advance() {
@@ -826,6 +844,7 @@ function resetQuestion(i) {
   delete session.answers[i];
   if (session.guesses) delete session.guesses[i];
   if (session.hangs) delete session.hangs[i];
+  if (session.retries) delete session.retries[i];
   if (session.potato && session.potato.qIndex === i) { clearTimeout(potatoTimer); session.potato = null; }
   if (session.interrupted) delete session.interrupted[i];
   session.asked = session.asked.filter(k => k !== i);
@@ -1319,11 +1338,11 @@ function syncSessionQuiz(quiz) {
   if (Q.typeOf(session.questions[session.qIndex] || {}) === 'potato') order.forEach(o => { if (o.oldIdx === session.qIndex) o.q = old[o.oldIdx]; });
   const to = i => order.findIndex(o => o.oldIdx === i);
   const pick = src => { const out = {}; order.forEach((o, k) => { if (o.oldIdx >= 0 && src && src[o.oldIdx]) out[k] = src[o.oldIdx]; }); return out; };
-  const answers = pick(session.answers), guesses = pick(session.guesses), hangs = pick(session.hangs), interrupted = pick(session.interrupted);
+  const answers = pick(session.answers), guesses = pick(session.guesses), hangs = pick(session.hangs), retries = pick(session.retries), interrupted = pick(session.interrupted);
   session.asked = session.asked.map(to).filter(k => k >= 0);
   if (session.qIndex >= 0) session.qIndex = to(session.qIndex);
   if (session.potato) session.potato.qIndex = to(session.potato.qIndex);
-  session.questions = order.map(o => o.q); session.answers = answers; session.guesses = guesses; session.hangs = hangs; session.interrupted = interrupted;
+  session.questions = order.map(o => o.q); session.answers = answers; session.guesses = guesses; session.hangs = hangs; session.retries = retries; session.interrupted = interrupted;
   session.quizTitle = quiz.title;
   persistSession(); broadcast();
   return { added: order.filter(o => o.oldIdx < 0).length, removed: old.length - order.filter(o => o.oldIdx >= 0).length, total: order.length };
@@ -1975,19 +1994,21 @@ io.on('connection', socket => {
     if (!q || Q.typeOf(q) !== 'guess') return cb({ error: 'Pedido inválido.' });
     if (exam ? (Date.now() > session.deadline || (session.submitted || {})[me.studentId]) : session.phase !== 'question') return cb({ error: 'Tempo esgotado' });
     if (!exam && session.qPausedLeft) return cb({ error: '⏸ Espera: o formador ainda não pôs o tempo a contar.' });
-    const ans = answersFor(i);
-    if (ans[me.studentId]) return cb({ error: 'Já terminaste esta palavra.' });
+    const ans = answersFor(i), secret = Q.cwNorm(q.answer);
+    // avaliação final: conta a tentativa atual (quem falhou pode recomeçar a palavra; a resposta anterior fica até esta acabar)
+    if (exam ? (((session.guesses || {})[i] || {})[me.studentId] || []).some(t => t.word === secret) : ans[me.studentId]) return cb({ error: 'Já terminaste esta palavra.' });
     if (!exam) { const rb = repBlock(me); if (rb) return cb({ error: rb }); }
-    const secret = Q.cwNorm(q.answer), word = Q.cwNorm(data && data.word);
+    const word = Q.cwNorm(data && data.word);
     if (word.length !== secret.length) return cb({ error: `A palavra tem ${secret.length} letras.` });
     const tries = ((session.guesses ||= {})[i] ||= {})[me.studentId] ||= [];
-    if (tries.length >= (q.maxTries || 6)) return cb({ error: 'Já não tens tentativas.' });
+    if (tries.length >= (q.maxTries || 6)) return cb({ error: exam ? 'Já não tens tentativas. Podes recomeçar a palavra.' : 'Já não tens tentativas.' });
     const colors = Q.guessColors(secret, word), solved = word === secret;
     const ms = exam ? Date.now() - session.examStart : Date.now() - session.questionStartedAt;
     tries.push({ word, colors, ms });
     let points = 0;
     if (solved || tries.length >= (q.maxTries || 6)) {
       const entry = { value: tries.map(t => t.word), colors: tries.map(t => t.colors), tries: tries.length, correct: solved, frac: solved ? Q.guessFrac(q, tries.length) : 0 };
+      if (exam) retryCredit(entry, wordRetries(i, me.studentId));
       points = pointsFor(q, entry, exam ? 0 : ms, exam ? false : session.settings.speedPoints);
       ans[me.studentId] = { ...entry, timeMs: ms, points, at: Date.now() };
       if (exam) examRecompute(me); else { me.score += points; shareTeamAnswer(i, me); }
@@ -2006,11 +2027,12 @@ io.on('connection', socket => {
     if (exam ? (Date.now() > session.deadline || (session.submitted || {})[me.studentId]) : session.phase !== 'question') return cb({ error: 'Tempo esgotado' });
     if (!exam && session.qPausedLeft) return cb({ error: '⏸ Espera: o formador ainda não pôs o tempo a contar.' });
     const ans = answersFor(i);
-    if (ans[me.studentId]) return cb({ error: 'Já terminaste esta palavra.' });
+    const st = ((session.hangs ||= {})[i] ||= {})[me.studentId] ||= { letters: [], wrong: 0 };
+    // avaliação final: conta a tentativa atual (quem perdeu pode recomeçar a palavra)
+    if (exam ? !Q.hangMask(q, st.letters).includes('_') || st.wrong >= (q.maxWrong || 7) : ans[me.studentId]) return cb({ error: 'Já terminaste esta palavra.' });
     if (!exam) { const rb = repBlock(me); if (rb) return cb({ error: rb }); }
     const L = Q.cwNorm(data && data.letter);
     if (L.length !== 1) return cb({ error: 'Escolhe uma letra.' });
-    const st = ((session.hangs ||= {})[i] ||= {})[me.studentId] ||= { letters: [], wrong: 0 };
     if (st.letters.includes(L)) return cb({ error: 'Já escolheste essa letra.' });
     const secret = Q.cwNorm(q.answer), hit = secret.includes(L);
     st.letters.push(L); if (!hit) st.wrong++;
@@ -2019,12 +2041,13 @@ io.on('connection', socket => {
     let points = 0;
     if (solved || lost) {
       const entry = { value: st.letters.slice(), wrong: st.wrong, correct: solved, frac: solved ? Q.hangFrac(q, st.wrong) : 0 };
+      if (exam) retryCredit(entry, wordRetries(i, me.studentId));
       points = pointsFor(q, entry, exam ? 0 : st.ms, exam ? false : session.settings.speedPoints);
       ans[me.studentId] = { ...entry, timeMs: st.ms, points, at: Date.now() };
       if (exam) examRecompute(me); else { me.score += points; shareTeamAnswer(i, me); }
     }
     persistSession();
-    cb({ ok: true, hit, mask, wrong: st.wrong, letters: st.letters, solved, done: solved || lost, answer: lost ? String(q.answer) : undefined });
+    cb({ ok: true, hit, mask, wrong: st.wrong, letters: st.letters, solved, done: solved || lost, answer: lost && !exam ? String(q.answer) : undefined });
     if (!exam && timedMode() && allAnswered()) closeQuestion(); else if (!exam && repMode()) broadcast(); else notifyAnswer(me);
   });
 
@@ -2042,6 +2065,38 @@ io.on('connection', socket => {
     if (Q.typeOf(qq) === 'open') { const mm = cleanMeta(data.meta, prevA && prevA.meta) || {}; mm.invisible = Math.max(invisibleCount(data.value), (prevA && prevA.meta && prevA.meta.invisible) || 0); answersFor(i)[me.studentId].meta = mm; }
     examRecompute(me);
     persistSession(); cb({ ok: true }); notifyAnswer(me);
+  });
+  // avaliação final: recomeçar uma palavra falhada (adivinha a palavra, forca) — tentativas novas, a mesma palavra.
+  // A resposta falhada fica guardada até a nova tentativa acabar (se o tempo acabar a meio, fica a falhada).
+  socket.on('player:retryWord', (data, cb) => {
+    if (typeof cb !== 'function') cb = () => {};
+    if (!session || !me || me.socketId !== socket.id || session.players[me.studentId] !== me) return cb({ error: 'Não identificado' });
+    if (session.phase !== 'exam' || Date.now() > session.deadline) return cb({ error: 'O tempo terminou.' });
+    if ((session.submitted || {})[me.studentId]) return cb({ error: 'Já entregaste.' });
+    const i = parseInt(data && data.q, 10), q = session.questions[i], t = q && Q.typeOf(q), sid = me.studentId;
+    if (t !== 'guess' && t !== 'hangman') return cb({ error: 'Pedido inválido.' });
+    if (t === 'guess') {
+      const tries = ((session.guesses || {})[i] || {})[sid] || [];
+      if (tries.some(x => x.word === Q.cwNorm(q.answer))) return cb({ error: 'Já acertaste esta palavra.' });
+      if (tries.length < (q.maxTries || 6)) return cb({ error: 'Ainda tens tentativas nesta palavra.' });
+      session.guesses[i][sid] = [];
+    } else {
+      const st = ((session.hangs || {})[i] || {})[sid] || { letters: [], wrong: 0 };
+      if (!Q.hangMask(q, st.letters).includes('_')) return cb({ error: 'Já acertaste esta palavra.' });
+      if (st.wrong < (q.maxWrong || 7)) return cb({ error: 'Ainda podes continuar esta palavra.' });
+      session.hangs[i][sid] = { letters: [], wrong: 0 };
+    }
+    const n = wordRetries(i, sid) + 1;
+    ((session.retries ||= {})[i] ||= {})[sid] = n;
+    persistSession(); cb({ ok: true, retry: n, hint: t === 'guess' && q.hint ? q.hint : undefined }); notifyAnswer(me);
+  });
+  // avaliação final: quem entregou pode voltar às respostas enquanto houver tempo
+  socket.on('player:unsubmit', (cb) => {
+    if (typeof cb !== 'function') cb = () => {};
+    if (!session || !me || me.socketId !== socket.id || session.players[me.studentId] !== me) return cb({ error: 'Não identificado' });
+    if (session.phase !== 'exam' || Date.now() > session.deadline) return cb({ error: 'O tempo terminou.' });
+    if (session.submitted) delete session.submitted[me.studentId];
+    persistSession(); cb({ ok: true }); broadcast();
   });
   socket.on('player:submit', (cb) => {
     if (typeof cb !== 'function') cb = () => {};

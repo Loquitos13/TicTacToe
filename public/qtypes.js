@@ -17,7 +17,9 @@ function finalGradeOf(questions, answers, asked, sid, scale = 20) {
   if (scale === 'q') { const pct = finalGradeOf(questions, answers, asked, sid, 100); return pct == null ? null : `${qualOf(pct)} (${pct}%)`; }
   const idx = asked.filter(i => { const q = questions[i]; if (!q || qType(q) === 'potato') return false; return qGraded(q) || Object.values(answers[i] || {}).some(a => a.correct != null); });
   if (!idx.length) return null;
-  const sum = idx.reduce((s, i) => { const a = (answers[i] || {})[sid]; if (!a) return s; return s + (a.correct === true ? 1 : typeof a.frac === 'number' ? Math.max(0, Math.min(1, a.frac)) : 0); }, 0);
+  // (como no servidor: certa = 1, ou a parte em credit — na avaliação final, acertar depois de recomeçar a palavra vale metade)
+  const part = v => Math.max(0, Math.min(1, v));
+  const sum = idx.reduce((s, i) => { const a = (answers[i] || {})[sid]; if (!a) return s; return s + (a.correct === true ? (typeof a.credit === 'number' ? part(a.credit) : 1) : typeof a.frac === 'number' ? part(a.frac) : 0); }, 0);
   return scale === 100 ? Math.round(sum / idx.length * 100) : Math.round(sum / idx.length * 200) / 10;
 }
 const fmtGrade = (g, scale = 20) => g == null ? '—' : String(g).replace('.', ',') + (scale === 100 ? '%' : '');
@@ -79,7 +81,9 @@ function plainCorrectOf(q) {
 function plainAnswerOf(q, a) {
   if (!a) return '';
   const t = qType(q);
-  if (t === 'hangman') return `${a.correct ? 'Acertou' : 'Não acertou'} com ${a.wrong || 0} erro(s) · letras: ${(a.value || []).join(' ') || '—'}`;
+  // na avaliação final com tempo geral, quem falhou a palavra pode recomeçá-la (acertar depois disso vale metade)
+  const rt = a.retry ? (a.correct ? ', depois de recomeçar: vale metade' : ', depois de recomeçar') : '';
+  if (t === 'hangman') return `${a.correct ? 'Acertou' : 'Não acertou'}${rt} com ${a.wrong || 0} erro(s) · letras: ${(a.value || []).join(' ') || '—'}`;
   if (t === 'potato') return `Palavras: ${(a.value || []).join(', ') || '—'} · ${a.points || 0} pontos${a.booms ? ` · rebentou ${a.booms}×` : ''}`;
   if (t === 'mc' || t === 'tf') return q.options[a.option];
   if (t === 'fill') return fillSentenceOf(q, a.value || []);
@@ -90,7 +94,7 @@ function plainAnswerOf(q, a) {
   if (t === 'number') return String(a.value) + (a.correct ? '' : ` (a resposta era ${q.answer})`);
   if (t === 'match') return (q.pairs || []).map((p, i) => `${p.left} → ${((q.pairs || [])[(a.value || [])[i]] || {}).right || '—'}${(a.value || [])[i] === i ? ' ✓' : ' ✗'}`).join('; ');
   if (t === 'spot') return spotCountQ(q) > 1 ? `Encontrou ${a.right || 0} de ${spotCountQ(q)}` : a.correct ? 'Tocou na zona certa' : 'Tocou fora da zona certa';
-  if (t === 'guess') return `Tentativas: ${(a.value || []).join(', ')}${a.correct ? ` — acertou à ${a.tries}ª` : ' — não acertou'}`;
+  if (t === 'guess') return `Tentativas: ${(a.value || []).join(', ')}${a.correct ? ` — acertou à ${a.tries}ª` : ' — não acertou'}${rt}`;
   if (t === 'cross') return ((q.cross || {}).words || []).map((w, k) => `${w.n} ${w.dir === 'a' ? 'horizontal' : 'vertical'}: ${(a.value || [])[k] || '(em branco)'}${(a.value || [])[k] === w.word ? ' ✓' : ' ✗'}`).join('; ');
   return String(a.value ?? '');
 }

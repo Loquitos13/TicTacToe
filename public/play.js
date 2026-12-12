@@ -237,7 +237,7 @@ function renderGameInner() {
     set('ready' + s.qIndex, header() + qmeta() + `<div class="middle"><h1 class="slide-up">Prepara-te! 🧠</h1>
       ${state.question.hidden ? onScreenNote : `<div class="qtext pop-in" style="width:100%">${esc(state.question.text)}</div>`}
       <div class="ready-n" id="rn">3</div></div>`);
-    const end = performance.now() + state.remainingMs;
+    const end = performance.now() + state.remainingMs - Math.max(0, Date.now() - (state.__at || Date.now()));
     const tick = () => { const el = $('#rn'); if (!el) return; el.textContent = Math.max(1, Math.ceil((end - performance.now()) / 1000)); if (end > performance.now()) timerRaf = requestAnimationFrame(tick); };
     tick();
     return;
@@ -288,7 +288,7 @@ function renderGameInner() {
     });
     if (!timedMode) return;
     if (state.qPaused) { const tb = $('#tb'); if (tb) tb.style.transform = `scaleX(${state.remainingMs / (q.time * 1000)})`; return; }
-    const end = performance.now() + state.remainingMs, total = q.time * 1000;
+    const end = performance.now() + state.remainingMs - Math.max(0, Date.now() - (state.__at || Date.now())), total = q.time * 1000;   // (desde que o estado chegou)
     const tick = () => { const tb = $('#tb'); if (!tb) return; const r = Math.max(0, end - performance.now()); tb.style.transform = `scaleX(${r / total})`; if (r > 0) timerRaf = requestAnimationFrame(tick); };
     tick();
     return;
@@ -376,7 +376,7 @@ function renderGameInner() {
       ${state.review ? `<h2 style="margin:10px 0 0">As respostas corretas</h2><div class="review">${state.review.map((r, i) => `
         <div class="rv-item ${r.mine == null ? 'none' : r.ok === true ? 'ok' : r.ok === false ? 'bad' : 'none'}"><div class="rv-q">${r.text ? `${i + 1}. ${esc(r.text)}` : `Pergunta ${i + 1}`}</div>
           <div class="rv-a">${r.type === 'scale' ? '⭐ Escala de opinião' : r.type === 'cloud' ? '☁️ Nuvem de palavras' : r.type === 'number' ? '✅ ' + esc(String(r.solution.answer)) : r.type === 'match' ? '✅ ' + (r.solution.pairs || []).map(p => `${esc(p.left)} → ${esc(p.right)}`).join(' · ') : r.type === 'spot' ? '🎯 ' + ((r.solution.zones || []).length > 1 ? `${r.solution.zones.length} zonas marcadas na imagem` : 'Zona marcada na imagem') : r.type === 'scramble' || r.type === 'guess' || r.type === 'hangman' ? '✅ ' + esc(String(r.solution.answer || '').toUpperCase()) : r.type === 'cross' ? '✅ ' + (r.solution.words || []).map(w => `${w.n}${w.dir === 'a' ? '→' : '↓'} ${esc(w.display.toUpperCase())}`).join(' · ') : r.type === 'rank' ? ((r.solution.order || []).length ? '✅ ' + r.solution.order.map((o, k) => `${k + 1}. ${esc(o)}`).join(' · ') : '🔢 Ranking de opinião') : r.type === 'fill' ? '✅ ' + (r.solution.blanks || []).map(esc).join(' · ') : r.type === 'open' ? '📝 Validada pelo formador' + ((r.solution.accepted || []).length ? ' · modelo: ' + r.solution.accepted.map(esc).join(' · ') : '') : '✅ ' + r.correct.map(k => optLabel(r.options, k)).join(' | ')}</div>
-          <div class="rv-m">${r.mine == null ? 'Não respondeste' : `A tua: ${r.type === 'mc' || r.type === 'tf' || !r.type ? optLabel(r.options, r.mine) : esc(r.mineText || '')} ${r.ok === true ? '✓' : r.ok === false ? '✗' : ''}`}</div></div>`).join('')}</div>` : ''}
+          <div class="rv-m">${r.mine == null ? 'Não respondeste' : `A tua: ${r.type === 'mc' || r.type === 'tf' || !r.type ? optLabel(r.options, r.mine) : esc(r.mineText || '')} ${r.ok === true ? (r.credit != null && r.credit < 1 ? '✓ (½)' : '✓') : r.ok === false ? '✗' : ''}`}</div></div>`).join('')}</div>` : ''}
       ${(!state.review || !state.review.some(r => r.graded || r.ok != null)) && m.score == null ? `<div class="result none" style="margin-top:6px"><div class="big-emoji">📨</div><h2>Respostas enviadas!</h2>
         <p>Respondeste a ${state.answeredCount ?? 0} de ${s.total} perguntas. As tuas respostas foram registadas.</p></div>` : ''}
       <p>Obrigado por participares! 💜</p></div>`);
@@ -511,16 +511,20 @@ function renderPhotoStep() {
 }
 
 // ---------- Modo tempo total: todas as perguntas, ao seu ritmo ----------
-let exIdx = 0, exConfirm = false, exClock = null, exWarned = false;
+let exIdx = 0, exConfirm = false, exClock = null, exWarned = false, exEndFlushed = false;
 function exClockStart() {
   clearInterval(exClock);
-  const end = performance.now() + state.exam.remainingMs;
+  // o tempo que faltava quando o estado chegou, menos o que já passou desde então (mudar de pergunta volta a desenhar o
+  // ecrã com o mesmo estado: sem isto, o relógio voltava atrás a cada mudança e a gravação antes do fim chegava tarde)
+  const end = performance.now() + state.exam.remainingMs - Math.max(0, Date.now() - (state.__at || Date.now()));
   const f = () => {
     const el = $('#exClock'); if (!el) return;
     const r = Math.max(0, end - performance.now()), m = Math.floor(r / 60000), sec = Math.floor(r / 1000) % 60;
     el.textContent = `⏳ ${m}:${String(sec).padStart(2, '0')}`;
     el.classList.toggle('hurry', r < 60000);
     if (r < 60000 && r > 0 && !exWarned) { exWarned = true; toast('Falta menos de 1 minuto! ⏰', 3500); Sound.play('tock'); navigator.vibrate && navigator.vibrate(200); }
+    // mesmo antes de acabar: guarda o que estiver por guardar na pergunta aberta (as respostas fecham no fim do tempo)
+    if (r < 3000) { if (!exEndFlushed && examFlush && r > 0) { exEndFlushed = true; examFlush(); } } else exEndFlushed = false;
   };
   f(); exClock = setInterval(f, 250);
 }
@@ -532,7 +536,11 @@ function renderExam() {
   const top = `<div class="ex-top"><span id="exClock" class="ex-clock">⏳</span><span>${done}/${n} respondidas</span></div>`;
   if (ex.submitted) {
     set('ex-sent', header() + top + `<div class="middle"><div class="big-emoji pop-in">📨</div><h1>Entregue!</h1>
-      <p>Respondeste a ${done} de ${n} perguntas.<br>Aguarda que o tempo acabe ou que o formador termine<span class="dots"></span></p></div>`);
+      <p>Respondeste a ${done} de ${n} perguntas.<br>Aguarda que o tempo acabe ou que o formador termine<span class="dots"></span></p>
+      <p style="opacity:.85">Queres mudar alguma resposta? Ainda podes voltar, enquanto houver tempo.</p>
+      <button class="btn ghost" id="exUnsubmit">✏️ Voltar às respostas</button></div>`, () => {
+      $('#exUnsubmit').onclick = () => { exConfirm = false; send('player:unsubmit', res => { if (res && res.error) toast(res.error, 3500); }); };
+    });
     return exClockStart();
   }
   if (exConfirm) {
@@ -540,7 +548,7 @@ function renderExam() {
     set('ex-confirm' + done, header() + top + `<div class="middle"><div class="big-emoji">📨</div><h1 style="font-size:1.5em">Entregar as respostas?</h1>
       <p>Respondeste a <b>${done} de ${n}</b> perguntas.${missing.length ? '<br>Ainda não respondeste a:' : ''}</p>
       ${missing.length ? `<div class="ex-chips">${missing.map(i => `<button class="ex-chip" data-go="${i}">${i + 1}</button>`).join('')}</div>` : ''}
-      <p style="opacity:.85">Depois de entregar já não podes mudar as respostas.</p>
+      <p style="opacity:.85">Mesmo depois de entregar, podes voltar e mudar as respostas enquanto houver tempo. Quando todos entregarem, a avaliação termina.</p>
       <button class="btn primary" id="exSubmit" style="width:100%">✅ Entregar</button>
       <button class="btn ghost" id="exBack">← Voltar às perguntas</button></div>`, () => {
       $$('[data-go]').forEach(b => b.onclick = () => { exIdx = +b.dataset.go; exConfirm = false; render(); });
@@ -551,9 +559,10 @@ function renderExam() {
   }
   exIdx = Math.max(0, Math.min(n - 1, exIdx));
   const q = ex.questions[exIdx], mine = ex.mine[exIdx], exW = answerWidget(q, mine, true);
-  set('ex' + exIdx + JSON.stringify(ex.mine), header() + top + `
+  const ws = q.type === 'guess' ? (ex.guess || {})[exIdx] : q.type === 'hangman' ? (ex.hang || {})[exIdx] : null;   // palavra (adivinha, forca)
+  set('ex' + exIdx + JSON.stringify(ex.mine) + '|' + ((ws && ws.retry) || 0), header() + top + `
     <div class="ex-chips">${ex.questions.map((_, i) => `<button class="ex-chip ${ex.mine[i] != null ? 'done' : ''} ${i === exIdx ? 'cur' : ''}" data-go="${i}">${i + 1}</button>`).join('')}</div>
-    <div class="qmeta"><span>Pergunta ${exIdx + 1} de ${n}</span><span>${mine != null ? '✅ respondida' : ''}</span></div>
+    <div class="qmeta"><span>Pergunta ${exIdx + 1} de ${n}</span><span>${ws && ws.retry && !ws.done ? '🔄 recomeçada' : mine != null ? '✅ respondida' : ''}</span></div>
     ${(q.type === 'fill' && q.parts) ? '' : `<div class="qtext">${esc(q.text)}</div>`}${q.image && q.type !== 'spot' && q.type !== 'hangman' ? qimgHtml(q.image) : ''}
     ${exW.html}
     <div class="ex-nav"><button class="btn ghost" id="exPrev" ${exIdx === 0 ? 'disabled' : ''}>← Anterior</button>
@@ -606,6 +615,26 @@ let hiddenCount = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenCount++; });
 // Desenha a forma de responder conforme o tipo. cur = resposta atual (modo tempo total).
 // Devolve { html, bind(onAnswer) }; onAnswer(valor) recebe o índice, o número, as palavras ou o texto.
+// avaliação final: palavra falhada (adivinha, forca) → «Recomeçar a palavra» (tentativas novas, a mesma palavra).
+// Pode recomeçar-se até acabar o tempo; acertar depois de recomeçar vale metade.
+const retryHtml = (exam, done, solved, rn) => !exam ? '' : done && !solved
+  ? `<div class="w-retry"><p>Podes recomeçar esta palavra até acabar o tempo, com tentativas novas. Se acertares depois de recomeçar, vale metade.</p><button class="btn primary" id="wRetry">🔄 Recomeçar a palavra</button></div>`
+  : !done && rn ? `<p class="w-retry-note">🔄 Recomeçaste esta palavra: se acertares, vale metade.</p>` : '';
+function bindRetry(at) {
+  const b = $('#wRetry'); if (!b) return;
+  b.onclick = () => {
+    if (b.disabled) return; b.disabled = true;
+    send('player:retryWord', { q: at }, res => {
+      b.disabled = false;
+      if (!res || res.error) return toast((res && res.error) || 'Erro', 3500);
+      const q = state.exam.questions[at];
+      if (q.type === 'hangman') (state.exam.hang ||= {})[at] = { letters: [], wrong: 0, mask: (q.shape || []).map(n => '_'.repeat(n)).join(' '), done: false, solved: false, retry: res.retry };
+      else (state.exam.guess ||= {})[at] = { tries: [], done: false, solved: false, retry: res.retry, hint: res.hint || null };
+      Sound.play('pop'); navigator.vibrate && navigator.vibrate(30);
+      render();
+    });
+  };
+}
 function answerWidget(q, cur, exam) {
   const t = q.type || 'mc';
   if (t === 'scale') return {
@@ -630,18 +659,19 @@ function answerWidget(q, cur, exam) {
     // adivinha a palavra: cada tentativa vai ao servidor, que devolve as cores (a palavra não está no telemóvel)
     const g0 = exam ? ((state.exam.guess || {})[exIdx] || { tries: [] }) : (state.guess || { tries: [] });
     let tries = g0.tries.slice(), done = !!g0.done, solved = !!g0.solved, typed = '', busy = false;
-    const L = q.len, at = exam ? exIdx : null;
+    const L = q.len, at = exam ? exIdx : null, rn = exam ? g0.retry || 0 : 0;   // rn: quantas vezes recomeçou a palavra (avaliação final)
     const keyState = () => { const st = {}, rk = { r: 1, y: 2, g: 3 }; tries.forEach(tr => [...tr.word].forEach((ch, i) => { const c = tr.colors[i]; if (!st[ch] || rk[c] > rk[st[ch]]) st[ch] = c; })); return st; };
-    const msg = () => done ? (solved ? `🎉 Acertaste à ${tries.length}ª tentativa!` : '😵 Acabaram as tentativas') : `Tentativa ${tries.length + 1} de ${q.maxTries}`;
+    const msg = () => done ? (solved ? (rn ? '🎉 Acertaste depois de recomeçar (vale metade)' : `🎉 Acertaste à ${tries.length}ª tentativa!`) : exam ? '😵 Não acertaste esta palavra' : '😵 Acabaram as tentativas')
+      : `Tentativa ${tries.length + 1} de ${q.maxTries}${rn ? ' · recomeçada' : ''}`;
     const kb = () => { const st = keyState();
       return ['QWERTYUIOP', 'ASDFGHJKL', '⏎ZXCVBNM⌫'].map(row => `<div class="kb-row">${[...row].map(k => {
         const label = k === '⏎' ? 'OK' : k, cls = k === '⏎' ? 'wide go' : k === '⌫' ? 'wide' : (st[k] || '');
         return `<button class="kb-k ${cls}" data-k="${k}" ${done ? 'disabled' : ''}>${label}</button>`; }).join('')}</div>`).join(''); };
     return {
-      html: `<div id="gwHint" class="gw-hint" ${g0.hint ? '' : 'hidden'}>💡 Dica: ${esc(g0.hint || '')}</div><div id="gw">${guessBoardHtml(q, tries, typed, !done)}</div><p class="gw-msg" id="gwMsg">${msg()}</p><div class="kb" id="kb">${kb()}</div>`,
+      html: `<div id="gwHint" class="gw-hint" ${g0.hint ? '' : 'hidden'}>💡 Dica: ${esc(g0.hint || '')}</div><div id="gw">${guessBoardHtml(q, tries, typed, !done)}</div><p class="gw-msg" id="gwMsg">${msg()}</p><div id="wRetryBox">${retryHtml(exam, done, solved, rn)}</div><div class="kb" id="kb">${kb()}</div>`,
       bind: () => {
         let flipRow = -1;   // linha a animar (só a que acabou de ser enviada, uma vez)
-        const paint = () => { const b = $('#gw'); if (!b) return; b.innerHTML = guessBoardHtml(q, tries, typed, !done, flipRow); flipRow = -1; $('#kb').innerHTML = kb(); $('#gwMsg').textContent = msg(); bindKeys(); };
+        const paint = () => { const b = $('#gw'); if (!b) return; b.innerHTML = guessBoardHtml(q, tries, typed, !done, flipRow); flipRow = -1; $('#kb').innerHTML = kb(); $('#gwMsg').textContent = msg(); $('#wRetryBox').innerHTML = retryHtml(exam, done, solved, rn); bindRetry(at); bindKeys(); };
         const tryWord = () => {
           if (typed.length < L) { const row = $('#gw .gw-row.cur'); if (row) { row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake'); } return toast(`A palavra tem ${L} letras`); }
           busy = true;
@@ -655,8 +685,9 @@ function answerWidget(q, cur, exam) {
             paint();
             if (!done) return;
             if (exam) {
-              state.exam.mine[at] = tries.map(x => x.word); (state.exam.guess ||= {})[at] = { tries, done, solved };
-              setTimeout(() => { if (exIdx !== at) return; const nf = state.exam.questions.findIndex((_, i) => i > at && state.exam.mine[i] == null); if (nf >= 0) exIdx = nf; render(); }, 1600);
+              state.exam.mine[at] = tries.map(x => x.word); (state.exam.guess ||= {})[at] = { ...g0, tries, done, solved };
+              // acertou: passa à próxima sem resposta; falhou: fica aqui (pode recomeçar a palavra agora ou mais tarde)
+              setTimeout(() => { if (exIdx !== at) return; if (solved) { const nf = state.exam.questions.findIndex((_, i) => i > at && state.exam.mine[i] == null); if (nf >= 0) exIdx = nf; } render(); }, 1600);
             } else {
               // só se ainda for esta palavra: se o formador já passou à atividade seguinte, não a dá como respondida
               const mine = state.guess = { tries, done, solved };
@@ -666,7 +697,7 @@ function answerWidget(q, cur, exam) {
         };
         const press = k => { if (done || busy) return; if (k === '⌫') typed = typed.slice(0, -1); else if (k === '⏎') return tryWord(); else if (typed.length < L) typed += k; paint(); };
         const bindKeys = () => $$('#kb .kb-k').forEach(b => b.onclick = () => press(b.dataset.k));
-        bindKeys();
+        bindKeys(); bindRetry(at);
         // teclado físico (computador / teclado bluetooth)
         if (window._gwKey) document.removeEventListener('keydown', window._gwKey);
         window._gwKey = e => { if (!$('#gw') || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key === 'Enter' ? '⏎' : e.key === 'Backspace' ? '⌫' : cwNorm(e.key); if (k.length === 1 || k === '⏎' || k === '⌫') { e.preventDefault(); press(k); } };
@@ -677,20 +708,22 @@ function answerWidget(q, cur, exam) {
   if (t === 'hangman') {
     // forca: cada letra vai ao servidor (a palavra não está no telemóvel); a cada erro o boneco perde uma peça
     const h0 = exam ? ((state.exam.hang || {})[exIdx] || null) : state.hang;
-    const at = exam ? exIdx : null, max = q.maxWrong || 7;
+    const at = exam ? exIdx : null, max = q.maxWrong || 7, rn = exam && h0 ? h0.retry || 0 : 0;
     let letters = h0 ? h0.letters.slice() : [], wrong = h0 ? h0.wrong : 0, mask = h0 ? h0.mask : (q.shape || []).map(n => '_'.repeat(n)).join(' ');
     let done = !!(h0 && h0.done), solved = !!(h0 && h0.solved), busy = false, fresh = null, reveal = '';
-    const msg = () => done ? (solved ? `🎉 Acertaste${wrong ? ` com ${wrong} erro${wrong > 1 ? 's' : ''}` : ' sem erros'}!` : `😵 Era «${reveal || '…'}»`) : `Erros: ${wrong} de ${max}`;
+    // na avaliação final a palavra não aparece quando se perde (dá para recomeçar)
+    const msg = () => done ? (solved ? (rn ? '🎉 Acertaste depois de recomeçar (vale metade)' : `🎉 Acertaste${wrong ? ` com ${wrong} erro${wrong > 1 ? 's' : ''}` : ' sem erros'}!`)
+      : exam ? '😵 O boneco ficou completo: não acertaste' : `😵 Era «${reveal || '…'}»`) : `Erros: ${wrong} de ${max}${rn ? ' · recomeçada' : ''}`;
     const kb = () => ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map(row => `<div class="kb-row">${[...row].map(k => {
       const used = letters.includes(k), hit = used && mask.includes(k);
       return `<button class="kb-k ${used ? (hit ? 'g' : 'r') : ''}" data-k="${k}" ${used || done ? 'disabled' : ''}>${k}</button>`; }).join('')}</div>`).join('');
     // com imagem (ex.: um sinal de segurança como pista), a imagem fica ao lado do boneco: o teclado continua à vista
     const draw = () => `<div class="hm-wrap">${hangmanSvg(wrong, max, solved, fresh)}</div>`;
-    const box = () => `${q.image ? `<div class="hm-top">${draw()}<img class="hm-sign" src="${esc(q.image)}" alt=""></div>` : draw()}${hangWordHtml(mask)}<p class="gw-msg">${msg()}</p><div class="kb" id="hmKb">${kb()}</div>`;
+    const box = () => `${q.image ? `<div class="hm-top">${draw()}<img class="hm-sign" src="${esc(q.image)}" alt=""></div>` : draw()}${hangWordHtml(mask)}<p class="gw-msg">${msg()}</p>${retryHtml(exam, done, solved, rn)}<div class="kb" id="hmKb">${kb()}</div>`;
     return {
       html: `<div id="hmBox">${box()}</div>`,
       bind: () => {
-        const paint = () => { const b = $('#hmBox'); if (!b) return; b.innerHTML = box(); fresh = null; bindKeys(); };
+        const paint = () => { const b = $('#hmBox'); if (!b) return; b.innerHTML = box(); fresh = null; bindKeys(); bindRetry(at); };
         const press = k => {
           if (done || busy || letters.includes(k)) return;
           busy = true;
@@ -703,8 +736,8 @@ function answerWidget(q, cur, exam) {
             paint();
             if (!done) return;
             if (exam) {
-              state.exam.mine[at] = letters; (state.exam.hang ||= {})[at] = { letters, wrong, mask, done, solved };
-              setTimeout(() => { if (exIdx !== at) return; const nf = state.exam.questions.findIndex((_, i) => i > at && state.exam.mine[i] == null); if (nf >= 0) exIdx = nf; render(); }, 1800);
+              state.exam.mine[at] = letters; (state.exam.hang ||= {})[at] = { ...(h0 || {}), letters, wrong, mask, done, solved };
+              setTimeout(() => { if (exIdx !== at) return; if (solved) { const nf = state.exam.questions.findIndex((_, i) => i > at && state.exam.mine[i] == null); if (nf >= 0) exIdx = nf; } render(); }, 1800);
             } else {
               const mine = state.hang = { letters, wrong, mask, done, solved };   // (como na adivinha: só se ainda for esta palavra)
               setTimeout(() => { if (state && state.hang === mine) { state.answered = true; render(); } }, 1800);
@@ -712,7 +745,7 @@ function answerWidget(q, cur, exam) {
           });
         };
         const bindKeys = () => $$('#hmKb .kb-k').forEach(b => b.onclick = () => press(b.dataset.k));
-        bindKeys();
+        bindKeys(); bindRetry(at);
         if (window._hmKey) document.removeEventListener('keydown', window._hmKey);
         window._hmKey = e => { if (!$('#hmBox') || e.ctrlKey || e.metaKey || e.altKey) return; const k = cwNorm(e.key); if (k.length === 1 && /[A-Z]/.test(k)) { e.preventDefault(); press(k); } };
         document.addEventListener('keydown', window._hmKey);
@@ -729,6 +762,7 @@ function answerWidget(q, cur, exam) {
       return `<div class="scr-slots">${shape.map(n => `<div class="scr-word">${Array.from({ length: n }, () => { const idx = k++, i = picked[idx]; return `<button class="scr-slot ${i != null ? 'on' : ''}" data-s="${idx}">${i != null ? esc(tiles[i]) : ''}</button>`; }).join('')}</div>`).join('')}</div>
         <div class="scr-tiles">${tiles.map((ch, i) => `<button class="scr-t ${picked.includes(i) ? 'used' : ''}" data-t="${i}" ${picked.includes(i) ? 'disabled' : ''}>${esc(ch)}</button>`).join('')}</div>`; };
     return {
+      draft: () => picked.length === total ? word() : null,
       html: `<div id="scrBox">${html()}</div><div class="row" style="margin-top:12px;flex-wrap:nowrap"><button class="btn ghost" id="scrReset" style="flex:none">↺ Limpar</button>
         <button class="btn primary" id="scrSend" style="flex:1" ${picked.length === total ? '' : 'disabled'}>${exam ? '💾 Guardar' : '📨 Enviar'}</button></div>`,
       bind: on => {
@@ -923,6 +957,7 @@ function answerWidget(q, cur, exam) {
     const html = () => items.map((it, k) => { const pos = order.indexOf(it.i);
       return `<button class="rank-item opt-${k % 6} ${pos >= 0 ? 'on' : ''}" data-i="${it.i}"><span class="rank-n">${pos >= 0 ? pos + 1 + 'º' : ''}</span><span class="letter">${it.letter}</span><span class="rank-t">${esc(it.text)}</span></button>`; }).join('');
     return {
+      draft: () => order.length === items.length ? order.slice() : null,
       html: `<div class="rank-list" id="rankList">${html()}</div>
         <div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="btn ghost" id="rankReset" style="flex:none">↺ Limpar</button>
         <button class="btn primary" id="rankSend" style="flex:1" ${order.length === items.length ? '' : 'disabled'}>${exam ? '💾 Guardar ordem' : '📨 Enviar ordem'}</button></div>`,
@@ -973,6 +1008,7 @@ function answerWidget(q, cur, exam) {
     let sel = vals.findIndex(v => !v);   // espaço escolhido (realçado): a palavra em que se toca vai para aqui
     const slot = i => `<button class="slot ${vals[i] ? 'filled' : ''} ${i === sel ? 'sel' : ''}" data-b="${i}">${vals[i] ? esc(vals[i]) : (i + 1)}</button>`;
     return {
+      draft: () => vals.every(Boolean) ? vals.slice() : null,
       html: `<div class="fill-phone">${q.parts ? sentenceHtml(q.parts, slot) : Array.from({ length: n }, (_, i) => `<div>Espaço ${i + 1}: ${slot(i)}</div>`).join('')}</div>
         <p class="center" style="margin:8px 0 6px;opacity:.85">Toca num espaço e depois na palavra (ou arrasta-a). Para corrigir, põe outra por cima.</p>
         <div class="wbank">${q.bank.map(w => `<button class="wchip" data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div>

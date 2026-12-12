@@ -152,6 +152,13 @@ Nos resultados, quem não estava marcado aparece como "(extra)". Se a desligar, 
 
 Durante a avaliação os telemóveis não mostram certo/errado. A nota é a média das perguntas com resposta certa: as meio certas contam a parte certa, e opiniões, votações e jogos ao vivo não contam. A grelha de resultados e o Excel têm sempre a coluna **Nota**. Pode juntar no mesmo questionário perguntas e jogos (cruzadas, adivinha, correspondência, encontrar na imagem, batata quente…). Exemplo pronto: `exemplos/avaliacao-final-formatacao.json`.
 
+**⏳ Tempo geral: voltar atrás e mudar em todas as atividades.** Até o tempo acabar, cada formando pode voltar a qualquer pergunta (pelos números no topo) e mudar a resposta. O telemóvel mostra a resposta que ficou guardada; muda-se e guarda-se outra vez. Isto vale para escolha múltipla, verdadeiro/falso, completar espaços, ordenar, correspondência, encontrar na imagem, adivinhar o número, resposta livre, nuvem, escala, letras baralhadas e palavras cruzadas.
+- **Palavra secreta e forca:** quem falhar pode carregar em **🔄 Recomeçar a palavra**: a mesma palavra, com tentativas novas, quantas vezes quiser até o tempo acabar. Na avaliação, a forca não mostra a palavra quando se perde. **Acertar depois de recomeçar vale metade**, porque a tentativa falhada já deu pistas (as cores, as letras que existem). Uma palavra certa fica certa. Na grelha de resultados (Excel) aparece «recomeçou (½)», e no fim o telemóvel mostra «✓ (½)».
+- **O que ficou por guardar não se perde:** uma resposta completa guarda-se sozinha ao mudar de pergunta, ao sair da app e mesmo antes de o tempo acabar.
+- **Entregar também se desfaz:** no ecrã «Entregue!» há **✏️ Voltar às respostas**, enquanto houver tempo. Quando todos entregam, a avaliação termina mais cedo.
+- **No fim do tempo as respostas fecham:** a partir daí já nada entra. Uma palavra recomeçada que ficou a meio conta como a tentativa anterior (falhada).
+- Com **⏱ tempo por pergunta** não se volta atrás: cada pergunta fecha quando acaba o seu tempo.
+
 ## 4. Durante a sessão
 **🎮 Jogo**: escolhe o curso, o questionário e os alunos e clica em **Abrir sala**. Aparece o QR code.
 Cada sala aberta tem um **código único** (ex.: `K7P4QX`), que vai dentro do QR code e aparece por baixo dele. Sem o código certo não se entra, e o código de uma sessão anterior deixa de funcionar.

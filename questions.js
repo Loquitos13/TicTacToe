@@ -290,10 +290,12 @@ function grade(q, raw) {
 }
 
 // Textos para a grelha / Excel
+// avaliação final: a palavra foi recomeçada (adivinha, forca); acertar depois de recomeçar vale metade
+const retryTxt = a => a && a.retry ? (a.correct ? ', depois de recomeçar: vale metade' : ', depois de recomeçar') : '';
 function answerText(q, a) {
   if (!a) return '';
   const t = typeOf(q);
-  if (t === 'hangman') return `${a.correct ? 'Acertou' : 'Não acertou'} · ${a.wrong || 0} erro(s) · letras: ${(a.value || []).join(' ')}`;
+  if (t === 'hangman') return `${a.correct ? 'Acertou' : 'Não acertou'}${retryTxt(a)} · ${a.wrong || 0} erro(s) · letras: ${(a.value || []).join(' ')}`;
   if (t === 'potato') return `${(a.value || []).length ? (a.value || []).join(', ') + ' · ' : ''}${a.points || 0} pts${a.booms ? ` · ${a.booms} explos${a.booms > 1 ? 'ões' : 'ão'}` : ''}`;
   if (t === 'number') return String(a.value);
   if (t === 'match') return q.pairs.map((p, i) => `${p.left} → ${(q.pairs[(a.value || [])[i]] || {}).right || '—'}`).join(' | ');
@@ -303,12 +305,12 @@ function answerText(q, a) {
   if (t === 'cloud') return (a.value || []).join(', ');
   if (t === 'rank') return (a.value || []).map((k, pos) => `${pos + 1}. ${q.options[k]}`).join(' | ');
   if (t === 'cross') return q.cross.words.map((w, k) => `${w.n}${w.dir === 'a' ? '→' : '↓'} ${(a.value || [])[k] || '—'}`).join(' | ');
-  if (t === 'guess') return (a.value || []).join(' → ') + (a.correct ? ` (acertou à ${a.tries}ª)` : ' (não acertou)');
+  if (t === 'guess') return (a.value || []).join(' → ') + (a.correct ? ` (acertou à ${a.tries}ª${retryTxt(a)})` : ` (não acertou${retryTxt(a)})`);
   return String(a.value ?? '');
 }
 function answerShort(q, a) {
   const t = typeOf(q);
-  if (t === 'hangman') return a.correct ? `✓ ${a.wrong || 0} erros` : '✗';
+  if (t === 'hangman') return (a.correct ? `✓ ${a.wrong || 0} erros` : '✗') + (a.retry ? ` · recomeçou${a.correct ? ' (½)' : ''}` : '');
   if (t === 'potato') return `🥔 ${a.points || 0}`;
   if (t === 'number') return String(a.value);
   if (t === 'match') return `${a.right ?? 0}/${q.pairs.length}`;
@@ -320,7 +322,7 @@ function answerShort(q, a) {
   if (t === 'rank') return q.ordered ? `${a.right ?? 0}/${q.options.length}` : '1º ' + String(q.options[(a.value || [])[0]] || '').slice(0, 14);
   if (t === 'cloud') { const j = (a.value || []).join(', '); return j.slice(0, 18) + (j.length > 18 ? '…' : ''); }
   if (t === 'cross') return `${a.right ?? 0}/${q.cross.words.length}`;
-  if (t === 'guess') return a.correct ? `${a.tries}ª tent.` : `✗ ${(a.value || []).length} tent.`;
+  if (t === 'guess') return (a.correct ? `${a.tries}ª tent.` : `✗ ${(a.value || []).length} tent.`) + (a.retry ? ` · recomeçou${a.correct ? ' (½)' : ''}` : '');
   if (t === 'scramble') return String(a.value || '').toUpperCase().slice(0, 18);
   return String(a.value || '').slice(0, 18) + (String(a.value || '').length > 18 ? '…' : '');
 }
@@ -426,7 +428,7 @@ function plainCorrect(q) {
 function plainAnswer(q, a) {
   if (!a) return '';
   const t = typeOf(q);
-  if (t === 'hangman') return `${a.correct ? 'Acertou' : 'Não acertou'} com ${a.wrong || 0} erro(s) · letras: ${(a.value || []).join(' ') || '—'}`;
+  if (t === 'hangman') return `${a.correct ? 'Acertou' : 'Não acertou'}${retryTxt(a)} com ${a.wrong || 0} erro(s) · letras: ${(a.value || []).join(' ') || '—'}`;
   if (t === 'potato') return `Palavras: ${(a.value || []).join(', ') || '—'} · ${a.points || 0} pontos${a.booms ? ` · rebentou ${a.booms}×` : ''}`;
   if (t === 'number') return String(a.value) + (a.correct ? '' : ` (a resposta era ${q.answer})`);
   if (t === 'match') return q.pairs.map((p, i) => `${p.left} → ${(q.pairs[(a.value || [])[i]] || {}).right || '—'}${(a.value || [])[i] === i ? ' ✓' : ' ✗'}`).join('; ');
@@ -438,7 +440,7 @@ function plainAnswer(q, a) {
   if (t === 'rank') return (a.value || []).map((k, pos) => `${pos + 1}. ${q.options[k]}`).join('; ');
   if (t === 'scramble') return String(a.value || '').toUpperCase();
   if (t === 'cross') return q.cross.words.map((w, k) => `${w.n} ${w.dir === 'a' ? 'horizontal' : 'vertical'}: ${(a.value || [])[k] || '(em branco)'}${(a.value || [])[k] === w.word ? ' ✓' : ' ✗'}`).join('; ');
-  if (t === 'guess') return `Tentativas: ${(a.value || []).join(', ')}${a.correct ? ` — acertou à ${a.tries}ª` : ' — não acertou'}`;
+  if (t === 'guess') return `Tentativas: ${(a.value || []).join(', ')}${a.correct ? ` — acertou à ${a.tries}ª` : ' — não acertou'}${retryTxt(a)}`;
   return String(a.value ?? '');
 }
 
@@ -497,7 +499,9 @@ function finalGrade(questions, answers, asked, sid, scale = 20) {
   if (scale === 'q') { const pct = finalGrade(questions, answers, asked, sid, 100); return pct == null ? null : qualOf(pct); }
   const idx = asked.filter(i => { const q = questions[i]; if (!q || typeOf(q) === 'potato') return false; return isGraded(q) || Object.values(answers[i] || {}).some(a => a.correct != null); });
   if (!idx.length) return null;
-  const sum = idx.reduce((s, i) => { const a = (answers[i] || {})[sid]; if (!a) return s; return s + (a.correct === true ? 1 : typeof a.frac === 'number' ? Math.max(0, Math.min(1, a.frac)) : 0); }, 0);
+  // certa conta 1 (ou a parte em credit: na avaliação final, acertar depois de recomeçar a palavra vale metade); meio certa conta a parte certa
+  const part = v => Math.max(0, Math.min(1, v));
+  const sum = idx.reduce((s, i) => { const a = (answers[i] || {})[sid]; if (!a) return s; return s + (a.correct === true ? (typeof a.credit === 'number' ? part(a.credit) : 1) : typeof a.frac === 'number' ? part(a.frac) : 0); }, 0);
   return scale === 100 ? Math.round(sum / idx.length * 100) : Math.round(sum / idx.length * 200) / 10;
 }
 // forca: tamanho de cada palavra, letras já descobertas ("_" nas outras) e pontuação (menos erros, mais pontos)
