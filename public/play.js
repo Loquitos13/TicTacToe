@@ -528,6 +528,22 @@ function exClockStart() {
   };
   f(); exClock = setInterval(f, 250);
 }
+// estado de cada pergunta na avaliação, pelo que está guardado: 'full' (completa), 'part' (incompleta: palavras cruzadas
+// com palavras por preencher, imagem com menos sítios do que os pedidos, palavra secreta ou forca começada — ou recomeçada —
+// e por acabar) ou null (não respondida). As outras só se guardam completas.
+function exStatus(i) {
+  const ex = state.exam, q = ex.questions[i], v = ex.mine[i];
+  const w = q.type === 'guess' ? (ex.guess || {})[i] : q.type === 'hangman' ? (ex.hang || {})[i] : null;
+  if (w && !w.done && (w.retry || (w.tries || w.letters || []).length)) return 'part';
+  if (v == null) return null;
+  if (q.type === 'cross') return q.cross.words.every((wd, k) => String((Array.isArray(v) && v[k]) || '').length >= wd.len) ? 'full' : 'part';
+  if (q.type === 'spot') return Array.isArray(v) && v.length / 2 >= (q.spots || 1) ? 'full' : 'part';
+  return 'full';
+}
+// o ícone (.ex-ico) é um círculo cheio, meio cheio ou vazio, desenhado no CSS (não depende da letra do telemóvel)
+const EX_ST = { full: { one: 'Completa', many: 'completas' }, part: { one: 'Incompleta', many: 'incompletas' }, none: { one: 'Não respondida', many: 'não respondidas' } };
+const exMetaTxt = i => { const ex = state.exam, q = ex.questions[i], w = q.type === 'guess' ? (ex.guess || {})[i] : q.type === 'hangman' ? (ex.hang || {})[i] : null, s = exStatus(i);
+  return w && w.retry && !w.done ? '🔄 recomeçada' : s === 'full' ? '✅ completa' : s === 'part' ? '🟠 incompleta' : ''; };
 // rascunho da pergunta aberta no exame: também se guarda quando o aluno sai da app (iPhone pode recarregar a página)
 let examFlush = null;
 document.addEventListener('visibilitychange', () => { if (document.hidden && examFlush && state && state.session.phase === 'exam') examFlush(); });
@@ -544,11 +560,15 @@ function renderExam() {
     return exClockStart();
   }
   if (exConfirm) {
-    const missing = ex.questions.map((_, i) => i).filter(i => ex.mine[i] == null);
-    set('ex-confirm' + done, header() + top + `<div class="middle"><div class="big-emoji">📨</div><h1 style="font-size:1.5em">Entregar as respostas?</h1>
-      <p>Respondeste a <b>${done} de ${n}</b> perguntas.${missing.length ? '<br>Ainda não respondeste a:' : ''}</p>
-      ${missing.length ? `<div class="ex-chips">${missing.map(i => `<button class="ex-chip" data-go="${i}">${i + 1}</button>`).join('')}</div>` : ''}
-      <p style="opacity:.85">Mesmo depois de entregar, podes voltar e mudar as respostas enquanto houver tempo. Quando todos entregarem, a avaliação termina.</p>
+    // antes de entregar: o estado de cada pergunta (completa, incompleta, não respondida); tocar numa volta a ela
+    const st = ex.questions.map((_, i) => exStatus(i) || 'none'), cnt = k => st.filter(s => s === k).length;
+    const qLabel = q => esc(q.text || QTYPE_LABEL[q.type] || 'Pergunta');   // texto escondido nos telemóveis: o tipo
+    set('ex-confirm' + st.join(','), header() + top + `<div class="ex-review"><h1>📨 Entregar as respostas?</h1>
+      <div class="ex-sum">${['full', 'part', 'none'].filter(k => cnt(k)).map(k => `<span class="ex-st st-${k}"><i class="ex-ico"></i>${cnt(k)} ${cnt(k) === 1 ? EX_ST[k].one.toLowerCase() : EX_ST[k].many}</span>`).join('')}</div>
+      <div class="ex-list">${ex.questions.map((q, i) => `<button class="ex-row st-${st[i]}" data-go="${i}" title="Voltar à pergunta ${i + 1}">
+        <span class="ex-n">${i + 1}</span><span class="ex-t">${qLabel(q)}</span><span class="ex-st"><i class="ex-ico"></i>${EX_ST[st[i]].one}</span></button>`).join('')}</div>
+      <p class="ex-tip">${cnt('full') === n ? '🎉 Todas as perguntas estão completas.' : 'Toca numa pergunta para voltar a ela.'}</p>
+      <p class="ex-tip">Mesmo depois de entregar, podes voltar e mudar as respostas enquanto houver tempo. Quando todos entregarem, a avaliação termina.</p>
       <button class="btn primary" id="exSubmit" style="width:100%">✅ Entregar</button>
       <button class="btn ghost" id="exBack">← Voltar às perguntas</button></div>`, () => {
       $$('[data-go]').forEach(b => b.onclick = () => { exIdx = +b.dataset.go; exConfirm = false; render(); });
@@ -561,22 +581,24 @@ function renderExam() {
   const q = ex.questions[exIdx], mine = ex.mine[exIdx], exW = answerWidget(q, mine, true);
   const ws = q.type === 'guess' ? (ex.guess || {})[exIdx] : q.type === 'hangman' ? (ex.hang || {})[exIdx] : null;   // palavra (adivinha, forca)
   set('ex' + exIdx + JSON.stringify(ex.mine) + '|' + ((ws && ws.retry) || 0), header() + top + `
-    <div class="ex-chips">${ex.questions.map((_, i) => `<button class="ex-chip ${ex.mine[i] != null ? 'done' : ''} ${i === exIdx ? 'cur' : ''}" data-go="${i}">${i + 1}</button>`).join('')}</div>
-    <div class="qmeta"><span>Pergunta ${exIdx + 1} de ${n}</span><span>${ws && ws.retry && !ws.done ? '🔄 recomeçada' : mine != null ? '✅ respondida' : ''}</span></div>
+    <div class="ex-chips">${ex.questions.map((_, i) => `<button class="ex-chip ${ex.mine[i] != null ? 'done' : ''} ${exStatus(i) === 'part' ? 'part' : ''} ${i === exIdx ? 'cur' : ''}" data-go="${i}">${i + 1}</button>`).join('')}</div>
+    <div class="qmeta"><span>Pergunta ${exIdx + 1} de ${n}</span><span id="exMetaSt">${exMetaTxt(exIdx)}</span></div>
     ${(q.type === 'fill' && q.parts) ? '' : `<div class="qtext">${esc(q.text)}</div>`}${q.image && q.type !== 'spot' && q.type !== 'hangman' ? qimgHtml(q.image) : ''}
     ${exW.html}
     <div class="ex-nav"><button class="btn ghost" id="exPrev" ${exIdx === 0 ? 'disabled' : ''}>← Anterior</button>
       ${exIdx < n - 1 ? `<button class="btn ghost" id="exNext">Seguinte →</button>` : `<button class="btn primary" id="exEnd">Rever e entregar ✅</button>`}</div>
     ${exIdx < n - 1 ? `<button class="btn ghost ex-submit-link" id="exEnd">Entregar</button>` : ''}`, () => {
-    const flush = examFlush = () => {
+    // then: depois de o servidor guardar (ou logo, se não houver nada por guardar)
+    const flush = examFlush = then => {
       const d = exW.draft && exW.draft(), at = exIdx;
-      if (d == null || JSON.stringify(d) === JSON.stringify(state.exam.mine[at])) return;
-      send('player:examAnswer', { q: at, value: d }, res => { if (!res.error) state.exam.mine[at] = d; });
+      if (d == null || JSON.stringify(d) === JSON.stringify(state.exam.mine[at])) { if (typeof then === 'function') then(); return; }
+      send('player:examAnswer', { q: at, value: d }, res => { if (!res.error) state.exam.mine[at] = d; if (typeof then === 'function') then(); });
     };
     $$('[data-go]').forEach(b => b.onclick = () => { flush(); exIdx = +b.dataset.go; render(); });
     $('#exPrev').onclick = () => { flush(); exIdx--; render(); };
     const nx = $('#exNext'); if (nx) nx.onclick = () => { flush(); exIdx++; render(); };
-    $$('#exEnd').forEach(b => b.onclick = () => { flush(); exConfirm = true; render(); });
+    // entregar: primeiro guarda a pergunta aberta, para o resumo já mostrar o estado certo dela
+    $$('#exEnd').forEach(b => b.onclick = () => { $$('#exEnd').forEach(x => x.disabled = true); flush(() => { exConfirm = true; render(); }); });
     exW.bind((opt, btn, meta) => {
       const at = exIdx;
       send('player:examAnswer', { q: at, value: opt, meta }, res => {
@@ -590,6 +612,10 @@ function renderExam() {
       });
     });
   });
+  // as cores dos números e o estado da pergunta aberta seguem o que está guardado (ex.: a 1.ª tentativa de uma palavra
+  // deixa-a incompleta), sem voltar a desenhar a pergunta que está a ser respondida
+  $$('.ex-chips .ex-chip[data-go]').forEach(b => { const k = +b.dataset.go; b.classList.toggle('done', ex.mine[k] != null); b.classList.toggle('part', exStatus(k) === 'part'); });
+  const ms = $('#exMetaSt'); if (ms) ms.textContent = exMetaTxt(exIdx);
   exClockStart();
 }
 
