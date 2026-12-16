@@ -122,33 +122,486 @@
       "explain": "Primeiro contém-se e avalia-se o risco. Se houver risco, notifica-se a CNPD até 72 horas depois de saber."
     },
     {
-      "type": "mc",
-      "text": "Onde se faz uma queixa à CNPD?",
-      "options": [
-        "Só por carta registada",
-        "Online, no site da CNPD, de graça",
-        "Num balcão do banco",
-        "Na polícia"
-      ],
-      "correct": [
-        1
-      ],
-      "time": 60,
-      "explain": "Em www.cnpd.pt › Cidadãos › Participações."
+      "type": "hangman",
+      "text": "Forca (1 de 20): O R do RGPD",
+      "answer": "REGULAMENTO",
+      "maxWrong": 6,
+      "time": 90
     },
     {
-      "type": "mc",
-      "text": "Qual é a diferença entre pseudonimizar e anonimizar?",
+      "type": "hangman",
+      "text": "Forca (2 de 20): A pessoa a quem os dados dizem respeito",
+      "answer": "TITULAR",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (3 de 20): Qualquer operação com dados: registar, guardar, enviar, apagar",
+      "answer": "TRATAMENTO",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (4 de 20): Quem trata os dados por conta de outro, como a empresa de contabilidade",
+      "answer": "SUBCONTRATANTE",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (5 de 20): O princípio de usar só os dados necessários",
+      "answer": "MINIMIZAÇÃO",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (6 de 20): Para que servem os dados: só para isso",
+      "answer": "FINALIDADE",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (7 de 20): Livre, específico, informado e inequívoco",
+      "answer": "CONSENTIMENTO",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (8 de 20): A base legal para tratar os dados de uma reparação encomendada",
+      "answer": "CONTRATO",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (9 de 20): Tornar impossível saber quem é a pessoa, nem com uma chave",
+      "answer": "ANONIMIZAR",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (10 de 20): Uma das categorias especiais de dados",
+      "answer": "SAÚDE",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (11 de 20): O direito de pedir uma cópia dos seus dados",
+      "answer": "ACESSO",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (12 de 20): O direito de corrigir dados errados",
+      "answer": "RETIFICAÇÃO",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (13 de 20): O direito a ser esquecido",
+      "answer": "APAGAMENTO",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (14 de 20): Levar os dados para outro serviço",
+      "answer": "PORTABILIDADE",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (15 de 20): O direito que faz parar o marketing",
+      "answer": "OPOSIÇÃO",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (16 de 20): Um email com dados enviado à pessoa errada é uma … de dados",
+      "answer": "VIOLAÇÃO",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (17 de 20): O que a empresa faz à CNPD em 72 horas, se houver risco",
+      "answer": "NOTIFICAR",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (18 de 20): No site da CNPD, é o nome do formulário de queixa",
+      "answer": "PARTICIPAÇÃO",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (19 de 20): Pode chegar a 20 milhões de euros",
+      "answer": "COIMA",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "hangman",
+      "text": "Forca (20 de 20): Exercer os direitos é…",
+      "answer": "GRATUITO",
+      "maxWrong": 6,
+      "time": 90
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (1 de 9): adivinhe a palavra de 5 letras",
+      "answer": "DADOS",
+      "maxTries": 6,
+      "hint": "Os pessoais identificam uma pessoa",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (2 de 9): adivinhe a palavra de 5 letras",
+      "answer": "LEGAL",
+      "maxTries": 6,
+      "hint": "Há seis bases …",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (3 de 9): adivinhe a palavra de 5 letras",
+      "answer": "LIVRE",
+      "maxTries": 6,
+      "hint": "O consentimento tem de ser …",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (4 de 9): adivinhe a palavra de 5 letras",
+      "answer": "CAIXA",
+      "maxTries": 6,
+      "hint": "Se já vem marcada, não conta como consentimento",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (5 de 9): adivinhe a palavra de 5 letras",
+      "answer": "CHAVE",
+      "maxTries": 6,
+      "hint": "Na pseudonimização, guarda-se à parte",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (6 de 9): adivinhe a palavra de 5 letras",
+      "answer": "PRAZO",
+      "maxTries": 6,
+      "hint": "Um mês para responder a um pedido é o …",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (7 de 9): adivinhe a palavra de 5 letras",
+      "answer": "HORAS",
+      "maxTries": 6,
+      "hint": "72 … para notificar a CNPD",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (8 de 9): adivinhe a palavra de 5 letras",
+      "answer": "COIMA",
+      "maxTries": 6,
+      "hint": "Até 20 milhões de euros ou 4 %",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "guess",
+      "text": "Palavra secreta (9 de 9): adivinhe a palavra de 5 letras",
+      "answer": "CLARA",
+      "maxTries": 6,
+      "hint": "A linguagem do aviso às pessoas deve ser …",
+      "hintAfter": 3,
+      "time": 120
+    },
+    {
+      "type": "potato",
+      "text": "🥔 Batata quente: respondam à pergunta e passem a batata!",
+      "time": 30,
+      "fuseMin": 20,
+      "fuseMax": 40,
+      "pts": 100,
+      "penalty": 50,
+      "rounds": [
+        {
+          "theme": "Sessão 14 · RGPD",
+          "questions": [
+            {
+              "q": "Qual destas informações é um dado pessoal?",
+              "options": [
+                "O NIF da Oficina Norte, Lda.",
+                "O email geral info@oficina.pt",
+                "A matrícula do carro de um cliente",
+                "O preço de uma revisão"
+              ],
+              "correct": 2,
+              "a": "Pela matrícula chega-se ao dono do carro. Os dados de uma empresa não são dados pessoais."
+            },
+            {
+              "q": "Mito ou facto? «O RGPD só se aplica às grandes empresas.»",
+              "options": [
+                "Mito",
+                "Facto"
+              ],
+              "correct": 0,
+              "a": "É mito: aplica-se a qualquer organização que trate dados pessoais, desde um trabalhador independente a uma escola ou uma câmara."
+            },
+            {
+              "q": "A oficina pede o nome e o telemóvel do cliente para fazer a reparação que ele encomendou. Qual é a base legal?",
+              "options": [
+                "Consentimento",
+                "Contrato",
+                "Interesses vitais",
+                "Interesse público"
+              ],
+              "correct": 1,
+              "a": "Os dados são necessários para cumprir o serviço pedido, por isso não é preciso pedir consentimento."
+            },
+            {
+              "q": "Mito ou facto? «Uma caixa já marcada a dizer “Aceito receber promoções” vale como consentimento.»",
+              "options": [
+                "Mito",
+                "Facto"
+              ],
+              "correct": 0,
+              "a": "É mito: o consentimento exige um ato claro da pessoa. Caixas pré-marcadas não contam."
+            },
+            {
+              "q": "Um cliente pede uma cópia dos dados que a oficina tem sobre ele. O que deve acontecer?",
+              "options": [
+                "A oficina pode cobrar 20 €",
+                "Responde-se no prazo de um mês, de graça",
+                "Só responde se ele for lá pessoalmente",
+                "Não tem de responder"
+              ],
+              "correct": 1,
+              "a": "O exercício dos direitos é gratuito. O prazo é de um mês, prolongável por mais dois se a pessoa for avisada."
+            },
+            {
+              "q": "Mito ou facto? «Se um cliente pedir para apagar os dados, a oficina tem de apagar também as faturas.»",
+              "options": [
+                "Mito",
+                "Facto"
+              ],
+              "correct": 0,
+              "a": "É mito: as faturas guardam-se pelo prazo que a lei fiscal obriga. Apaga-se o que já não é necessário, como os dados usados para promoções."
+            },
+            {
+              "q": "A Marta enviou por engano a lista de clientes a um fornecedor. Qual é o primeiro passo?",
+              "options": [
+                "Conter o problema: pedir ao fornecedor que apague o email",
+                "Esperar para ver se alguém se queixa",
+                "Apagar a lista da oficina",
+                "Mudar de email"
+              ],
+              "correct": 0,
+              "a": "Primeiro contém-se e avalia-se o risco. Se houver risco, notifica-se a CNPD até 72 horas depois de saber."
+            },
+            {
+              "q": "Que regulamento europeu protege os dados pessoais, e desde quando se aplica?",
+              "options": [
+                "O RGPD (Regulamento (UE) 2016/679), desde 25 de maio de 2018",
+                "O RGPD, desde 1 de janeiro de 2020",
+                "A Lei dos Cookies, desde 2002",
+                "O Código do Consumidor, desde 2016"
+              ],
+              "correct": 0,
+              "a": "O RGPD, Regulamento (UE) 2016/679, aplicado desde 25 de maio de 2018."
+            },
+            {
+              "q": "Quem fiscaliza o cumprimento do RGPD em Portugal?",
+              "options": [
+                "A CNPD, Comissão Nacional de Proteção de Dados",
+                "A ASAE",
+                "A Autoridade Tributária",
+                "A PSP"
+              ],
+              "correct": 0,
+              "a": "A CNPD, Comissão Nacional de Proteção de Dados."
+            },
+            {
+              "q": "Qual é a diferença entre pseudonimizar e anonimizar?",
+              "options": [
+                "Pseudonimizar: com a chave à parte, volta-se a saber quem é. Anonimizar: já não há forma de saber",
+                "São a mesma coisa",
+                "Anonimizar é trocar o nome por um código e guardar a chave",
+                "Pseudonimizar apaga os dados de vez"
+              ],
+              "correct": 0,
+              "a": "Pseudonimizar é pôr um código no lugar do nome e guardar a chave à parte, por isso volta-se a saber quem é. Anonimizar é quando já não há forma de saber."
+            },
+            {
+              "q": "Quais destas são duas categorias especiais de dados?",
+              "options": [
+                "Saúde e religião",
+                "Nome e morada",
+                "Email e telemóvel",
+                "NIF e matrícula do carro"
+              ],
+              "correct": 0,
+              "a": "Por exemplo: saúde, religião, opiniões políticas, origem étnica, filiação sindical, impressão digital."
+            },
+            {
+              "q": "Quanto tempo tem uma empresa para responder a um pedido de acesso?",
+              "options": [
+                "Um mês (mais dois, avisando a pessoa), de graça",
+                "Uma semana",
+                "Três meses, a pagar",
+                "Um ano"
+              ],
+              "correct": 0,
+              "a": "Um mês, prolongável por mais dois avisando a pessoa. É gratuito."
+            },
+            {
+              "q": "Em quantas horas se notifica a CNPD de uma violação de dados com risco?",
+              "options": [
+                "Até 72 horas depois de saber",
+                "Até 24 horas",
+                "Até 30 dias",
+                "Não é preciso notificar"
+              ],
+              "correct": 0,
+              "a": "Até 72 horas depois de saber."
+            },
+            {
+              "q": "Onde se faz uma queixa à CNPD?",
+              "options": [
+                "Online, em www.cnpd.pt › Cidadãos › Participações, de graça",
+                "Só por carta registada",
+                "Num balcão dos CTT",
+                "Na Loja do Cidadão, a pagar"
+              ],
+              "correct": 0,
+              "a": "Online, em www.cnpd.pt › Cidadãos › Participações. É gratuito."
+            },
+            {
+              "q": "Qual é a coima máxima mais alta do RGPD?",
+              "options": [
+                "Até 20 milhões de euros ou 4 % do volume de negócios anual",
+                "Até 5 mil euros",
+                "Até 1 milhão de euros",
+                "Não há coimas"
+              ],
+              "correct": 0,
+              "a": "Até 20 milhões de euros ou 4 % do volume de negócios anual."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "cross",
+      "text": "Palavras cruzadas do RGPD: preencham a grelha no telemóvel (cada palavra certa dá pontos)",
+      "time": 300,
+      "entries": [
+        {
+          "word": "CONSENTIMENTO",
+          "clue": "Livre, específico, informado e inequívoco"
+        },
+        {
+          "word": "FINALIDADE",
+          "clue": "Para que servem os dados"
+        },
+        {
+          "word": "APAGAMENTO",
+          "clue": "Direito a ser esquecido"
+        },
+        {
+          "word": "CONTRATO",
+          "clue": "Base legal de uma reparação encomendada"
+        },
+        {
+          "word": "VIOLAÇÃO",
+          "clue": "Uma pen perdida com dados é uma …"
+        },
+        {
+          "word": "TITULAR",
+          "clue": "A pessoa a quem os dados dizem respeito"
+        },
+        {
+          "word": "ACESSO",
+          "clue": "Direito de pedir uma cópia dos dados"
+        },
+        {
+          "word": "CHAVE",
+          "clue": "Na pseudonimização, guarda-se à parte"
+        },
+        {
+          "word": "SAÚDE",
+          "clue": "Categoria especial de dados"
+        },
+        {
+          "word": "COIMA",
+          "clue": "Pode chegar a 20 milhões de euros"
+        },
+        {
+          "word": "CNPD",
+          "clue": "Fiscaliza o RGPD em Portugal"
+        },
+        {
+          "word": "BCC",
+          "clue": "Campo para enviar a muitos sem mostrar os endereços"
+        }
+      ]
+    },
+    {
+      "type": "fill",
+      "text": "O RGPD: O RGPD é o Regulamento europeu [[2016/679]] e aplica-se desde [[2018]]. Em Portugal, é completado pela Lei n.º [[58/2019]] e quem fiscaliza é a [[CNPD]]. Dado [[pessoal]] é tudo o que identifica uma pessoa.",
       "options": [
-        "Com a pseudonimização, a chave permite saber quem é; com a anonimização, já não é possível",
-        "São a mesma coisa",
-        "Anonimizar é trocar o nome por um código",
-        "Pseudonimizar apaga os dados"
+        "2020",
+        "polícia",
+        "público"
       ],
-      "correct": [
-        0
+      "time": 90
+    },
+    {
+      "type": "fill",
+      "text": "Consentimento e bases legais: Há [[seis]] bases legais. Para uma reparação encomendada, a base é o [[contrato]]. O consentimento tem de ser livre, específico, informado e [[inequívoco]]. Caixas já [[marcadas]] não contam.",
+      "options": [
+        "três",
+        "obrigatório",
+        "vazias"
       ],
-      "time": 60
+      "time": 90
+    },
+    {
+      "type": "fill",
+      "text": "Direitos e violações: Exercer os direitos é [[gratuito]] e a resposta chega num [[mês]]. Uma violação de dados com risco notifica-se à CNPD em [[72]] horas. As queixas à CNPD fazem-se [[online]].",
+      "options": [
+        "pago",
+        "ano",
+        "24",
+        "por carta"
+      ],
+      "time": 90
     }
   ]
 }

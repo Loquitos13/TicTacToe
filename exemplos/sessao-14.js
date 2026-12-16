@@ -1,5 +1,5 @@
 // Sessão 14 · três questionários para a mesma sessão (mesmo código, os formandos não voltam a entrar):
-//   1.ª parte — RGPD e proteção de dados: as perguntas da apresentação (diagnóstico, quizzes, mito ou facto, quiz final)
+//   1.ª parte — RGPD e proteção de dados: as perguntas da apresentação (diagnóstico, quizzes, mito ou facto) e os jogos do RGPD
 //   2.ª parte — Revisão de todos os temas da UC 00294 (38 perguntas, duas por tema), antes da avaliação final
 //   3.ª parte — Avaliação final (23 perguntas, 5 com imagem): tempo geral, cada um ao seu ritmo, pode voltar atrás e mudar
 // node exemplos/sessao-14.js  → cria exemplos/sessao-14.json, sessao-14-revisao.json e sessao-14-avaliacao.json (prontos a importar)
@@ -11,48 +11,188 @@ const mf = (text, c, explain) => mc('Mito ou facto? ' + text, ['Mito', 'Facto'],
 const L = 'ABCD';
 
 // =====================================================================================================
-// 1.ª parte · RGPD e proteção de dados (as perguntas e as explicações são as da lista da sessão)
+// 1.ª parte · RGPD e proteção de dados, pela ordem da apresentação (antes do intervalo): a votação de diagnóstico,
+// os 4 quizzes com os 3 mitos ou factos pelo meio e, no diapositivo 32, os jogos do RGPD (15 min: o formador escolhe
+// quantas rondas faz de cada jogo, em 📋 Atividades). As perguntas, as palavras, as dicas e as respostas são as da lista
+// da sessão; nas 8 perguntas novas da batata quente, as opções erradas são minhas.
 // =====================================================================================================
+const { buildCrossword } = require('../public/crossword');
+const Q = require('../questions');
+// jogos como nas sessões 12 e 13: forca, palavra secreta (a dica só aparece depois de 3 tentativas falhadas) e completar
+const forca = (answer, hint, k, n) => ({ type: 'hangman', text: `Forca (${k} de ${n}): ${hint}`, answer, maxWrong: 6, time: 90 });
+const cores = (answer, hint, k, n) => ({ type: 'guess', text: `Palavra secreta (${k} de ${n}): adivinhe a palavra de ${[...answer.normalize('NFD').replace(/\p{M}/gu, '')].length} letras`,
+  answer, maxTries: 6, hint, hintAfter: 3, time: 120 });
+const espacos = (text, extra) => ({ type: 'fill', text, options: extra, time: 90 });   // [[palavra]] em cada espaço; as palavras a mais baralham o banco
+
+// ---------- perguntas da apresentação (também vão para a batata quente, com as mesmas respostas) ----------
+const Q9 = ['Qual destas informações é um dado pessoal?',
+  ['O NIF da Oficina Norte, Lda.', 'O email geral info@oficina.pt', 'A matrícula do carro de um cliente', 'O preço de uma revisão'], 2,
+  'Pela matrícula chega-se ao dono do carro. Os dados de uma empresa não são dados pessoais.'];
+const M12 = ['«O RGPD só se aplica às grandes empresas.»', 0,
+  'É mito: aplica-se a qualquer organização que trate dados pessoais, desde um trabalhador independente a uma escola ou uma câmara.'];
+const Q14 = ['A oficina pede o nome e o telemóvel do cliente para fazer a reparação que ele encomendou. Qual é a base legal?',
+  ['Consentimento', 'Contrato', 'Interesses vitais', 'Interesse público'], 1,
+  'Os dados são necessários para cumprir o serviço pedido, por isso não é preciso pedir consentimento.'];
+const M16 = ['«Uma caixa já marcada a dizer “Aceito receber promoções” vale como consentimento.»', 0,
+  'É mito: o consentimento exige um ato claro da pessoa. Caixas pré-marcadas não contam.'];
+const Q22 = ['Um cliente pede uma cópia dos dados que a oficina tem sobre ele. O que deve acontecer?',
+  ['A oficina pode cobrar 20 €', 'Responde-se no prazo de um mês, de graça', 'Só responde se ele for lá pessoalmente', 'Não tem de responder'], 1,
+  'O exercício dos direitos é gratuito. O prazo é de um mês, prolongável por mais dois se a pessoa for avisada.'];
+const M23 = ['«Se um cliente pedir para apagar os dados, a oficina tem de apagar também as faturas.»', 0,
+  'É mito: as faturas guardam-se pelo prazo que a lei fiscal obriga. Apaga-se o que já não é necessário, como os dados usados para promoções.'];
+const Q27 = ['A Marta enviou por engano a lista de clientes a um fornecedor. Qual é o primeiro passo?',
+  ['Conter o problema: pedir ao fornecedor que apague o email', 'Esperar para ver se alguém se queixa', 'Apagar a lista da oficina', 'Mudar de email'], 0,
+  'Primeiro contém-se e avalia-se o risco. Se houver risco, notifica-se a CNPD até 72 horas depois de saber.'];
+
+// ---------- jogos do RGPD (diapositivo 32) ----------
+// 1) adivinhar a palavra (forca), 20 palavras
+const FORCA = [
+  ['REGULAMENTO', 'O R do RGPD'],
+  ['TITULAR', 'A pessoa a quem os dados dizem respeito'],
+  ['TRATAMENTO', 'Qualquer operação com dados: registar, guardar, enviar, apagar'],
+  ['SUBCONTRATANTE', 'Quem trata os dados por conta de outro, como a empresa de contabilidade'],
+  ['MINIMIZAÇÃO', 'O princípio de usar só os dados necessários'],
+  ['FINALIDADE', 'Para que servem os dados: só para isso'],
+  ['CONSENTIMENTO', 'Livre, específico, informado e inequívoco'],
+  ['CONTRATO', 'A base legal para tratar os dados de uma reparação encomendada'],
+  ['ANONIMIZAR', 'Tornar impossível saber quem é a pessoa, nem com uma chave'],
+  ['SAÚDE', 'Uma das categorias especiais de dados'],
+  ['ACESSO', 'O direito de pedir uma cópia dos seus dados'],
+  ['RETIFICAÇÃO', 'O direito de corrigir dados errados'],
+  ['APAGAMENTO', 'O direito a ser esquecido'],
+  ['PORTABILIDADE', 'Levar os dados para outro serviço'],
+  ['OPOSIÇÃO', 'O direito que faz parar o marketing'],
+  ['VIOLAÇÃO', 'Um email com dados enviado à pessoa errada é uma … de dados'],
+  ['NOTIFICAR', 'O que a empresa faz à CNPD em 72 horas, se houver risco'],
+  ['PARTICIPAÇÃO', 'No site da CNPD, é o nome do formulário de queixa'],
+  ['COIMA', 'Pode chegar a 20 milhões de euros'],
+  ['GRATUITO', 'Exercer os direitos é…'],
+];
+// 2) palavra secreta, 9 palavras de 5 letras
+const SECRETA = [
+  ['DADOS', 'Os pessoais identificam uma pessoa'],
+  ['LEGAL', 'Há seis bases …'],
+  ['LIVRE', 'O consentimento tem de ser …'],
+  ['CAIXA', 'Se já vem marcada, não conta como consentimento'],
+  ['CHAVE', 'Na pseudonimização, guarda-se à parte'],
+  ['PRAZO', 'Um mês para responder a um pedido é o …'],
+  ['HORAS', '72 … para notificar a CNPD'],
+  ['COIMA', 'Até 20 milhões de euros ou 4 %'],
+  ['CLARA', 'A linguagem do aviso às pessoas deve ser …'],
+];
+// 3) batata quente, 15 perguntas: as 7 da apresentação (diapositivos 9, 12, 14, 16, 22, 23 e 27) e mais estas 8
+//    (escolha múltipla, como nas outras sessões: a certa é a resposta da lista; a resposta completa aparece depois)
+const BQ = [
+  ['Que regulamento europeu protege os dados pessoais, e desde quando se aplica?',
+    ['O RGPD (Regulamento (UE) 2016/679), desde 25 de maio de 2018', 'O RGPD, desde 1 de janeiro de 2020', 'A Lei dos Cookies, desde 2002', 'O Código do Consumidor, desde 2016'], 0,
+    'O RGPD, Regulamento (UE) 2016/679, aplicado desde 25 de maio de 2018.'],
+  ['Quem fiscaliza o cumprimento do RGPD em Portugal?',
+    ['A CNPD, Comissão Nacional de Proteção de Dados', 'A ASAE', 'A Autoridade Tributária', 'A PSP'], 0,
+    'A CNPD, Comissão Nacional de Proteção de Dados.'],
+  ['Qual é a diferença entre pseudonimizar e anonimizar?',
+    ['Pseudonimizar: com a chave à parte, volta-se a saber quem é. Anonimizar: já não há forma de saber', 'São a mesma coisa',
+      'Anonimizar é trocar o nome por um código e guardar a chave', 'Pseudonimizar apaga os dados de vez'], 0,
+    'Pseudonimizar é pôr um código no lugar do nome e guardar a chave à parte, por isso volta-se a saber quem é. Anonimizar é quando já não há forma de saber.'],
+  ['Quais destas são duas categorias especiais de dados?',
+    ['Saúde e religião', 'Nome e morada', 'Email e telemóvel', 'NIF e matrícula do carro'], 0,
+    'Por exemplo: saúde, religião, opiniões políticas, origem étnica, filiação sindical, impressão digital.'],
+  ['Quanto tempo tem uma empresa para responder a um pedido de acesso?',
+    ['Um mês (mais dois, avisando a pessoa), de graça', 'Uma semana', 'Três meses, a pagar', 'Um ano'], 0,
+    'Um mês, prolongável por mais dois avisando a pessoa. É gratuito.'],
+  ['Em quantas horas se notifica a CNPD de uma violação de dados com risco?',
+    ['Até 72 horas depois de saber', 'Até 24 horas', 'Até 30 dias', 'Não é preciso notificar'], 0,
+    'Até 72 horas depois de saber.'],
+  ['Onde se faz uma queixa à CNPD?',
+    ['Online, em www.cnpd.pt › Cidadãos › Participações, de graça', 'Só por carta registada', 'Num balcão dos CTT', 'Na Loja do Cidadão, a pagar'], 0,
+    'Online, em www.cnpd.pt › Cidadãos › Participações. É gratuito.'],
+  ['Qual é a coima máxima mais alta do RGPD?',
+    ['Até 20 milhões de euros ou 4 % do volume de negócios anual', 'Até 5 mil euros', 'Até 1 milhão de euros', 'Não há coimas'], 0,
+    'Até 20 milhões de euros ou 4 % do volume de negócios anual.'],
+];
+const potQ = ([q, options, c, a]) => ({ q, options, correct: c, a });
+const potM = ([q, c, a]) => ({ q: 'Mito ou facto? ' + q, options: ['Mito', 'Facto'], correct: c, a });
+// 4) palavras cruzadas, 12 pistas (a app faz a grelha sozinha: a numeração pode não ser a da lista)
+// (por esta ordem a grelha fica com 13 × 12 casas em vez de 14 × 15: casas maiores no telemóvel;
+//  a numeração e as direções são as que a app escolhe ao montar a grelha)
+const CRUZADAS = [
+  ['CONSENTIMENTO', 'Livre, específico, informado e inequívoco'],
+  ['FINALIDADE', 'Para que servem os dados'],
+  ['APAGAMENTO', 'Direito a ser esquecido'],
+  ['CONTRATO', 'Base legal de uma reparação encomendada'],
+  ['VIOLAÇÃO', 'Uma pen perdida com dados é uma …'],
+  ['TITULAR', 'A pessoa a quem os dados dizem respeito'],
+  ['ACESSO', 'Direito de pedir uma cópia dos dados'],
+  ['CHAVE', 'Na pseudonimização, guarda-se à parte'],
+  ['SAÚDE', 'Categoria especial de dados'],
+  ['COIMA', 'Pode chegar a 20 milhões de euros'],
+  ['CNPD', 'Fiscaliza o RGPD em Portugal'],
+  ['BCC', 'Campo para enviar a muitos sem mostrar os endereços'],
+];
+// 5) completar espaços, 3 textos (as palavras a mais são as da lista)
+const ESPACOS = [
+  ['O RGPD: O RGPD é o Regulamento europeu [[2016/679]] e aplica-se desde [[2018]]. Em Portugal, é completado pela Lei n.º [[58/2019]] e quem fiscaliza é a [[CNPD]]. Dado [[pessoal]] é tudo o que identifica uma pessoa.',
+    ['2020', 'polícia', 'público']],
+  ['Consentimento e bases legais: Há [[seis]] bases legais. Para uma reparação encomendada, a base é o [[contrato]]. O consentimento tem de ser livre, específico, informado e [[inequívoco]]. Caixas já [[marcadas]] não contam.',
+    ['três', 'obrigatório', 'vazias']],
+  ['Direitos e violações: Exercer os direitos é [[gratuito]] e a resposta chega num [[mês]]. Uma violação de dados com risco notifica-se à CNPD em [[72]] horas. As queixas à CNPD fazem-se [[online]].',
+    ['pago', 'ano', '24', 'por carta']],
+];
+
 const rgpd = [
-  // diagnóstico · votação (não há resposta certa)
+  // 19:04 · diapositivo 4 · votação de diagnóstico (não há resposta certa)
   poll('Quando lhe pedem o NIF ou a data de nascimento numa loja, o que costuma fazer?',
     ['Dou sempre, sem perguntar', 'Pergunto para que serve', 'Só dou se for obrigatório', 'Nunca pensei nisso']),
-  // quiz 1 · o que é um dado pessoal?
-  mc('Qual destas informações é um dado pessoal?',
-    ['O NIF da Oficina Norte, Lda.', 'O email geral info@oficina.pt', 'A matrícula do carro de um cliente', 'O preço de uma revisão'], 2,
-    'Pela matrícula chega-se ao dono do carro. Os dados de uma empresa não são dados pessoais.'),
-  // mito ou facto 1
-  mf('«O RGPD só se aplica às grandes empresas.»', 0,
-    'É mito: aplica-se a qualquer organização que trate dados pessoais, desde um trabalhador independente a uma escola ou uma câmara.'),
-  // quiz 2 · base legal
-  mc('A oficina pede o nome e o telemóvel do cliente para fazer a reparação que ele encomendou. Qual é a base legal?',
-    ['Consentimento', 'Contrato', 'Interesses vitais', 'Interesse público'], 1,
-    'Os dados são necessários para cumprir o serviço pedido, por isso não é preciso pedir consentimento.'),
-  // mito ou facto 2
-  mf('«Uma caixa já marcada a dizer “Aceito receber promoções” vale como consentimento.»', 0,
-    'É mito: o consentimento exige um ato claro da pessoa. Caixas pré-marcadas não contam.'),
-  // quiz 3 · direitos
-  mc('Um cliente pede uma cópia dos dados que a oficina tem sobre ele. O que deve acontecer?',
-    ['A oficina pode cobrar 20 €', 'Responde-se no prazo de um mês, de graça', 'Só responde se ele for lá pessoalmente', 'Não tem de responder'], 1,
-    'O exercício dos direitos é gratuito. O prazo é de um mês, prolongável por mais dois se a pessoa for avisada.'),
-  // mito ou facto 3
-  mf('«Se um cliente pedir para apagar os dados, a oficina tem de apagar também as faturas.»', 0,
-    'É mito: as faturas guardam-se pelo prazo que a lei fiscal obriga. Apaga-se o que já não é necessário, como os dados usados para promoções.'),
-  // quiz 4 · violação de dados
-  mc('A Marta enviou por engano a lista de clientes a um fornecedor. Qual é o primeiro passo?',
-    ['Conter o problema: pedir ao fornecedor que apague o email', 'Esperar para ver se alguém se queixa', 'Apagar a lista da oficina', 'Mudar de email'], 0,
-    'Primeiro contém-se e avalia-se o risco. Se houver risco, notifica-se a CNPD até 72 horas depois de saber.'),
-  // quiz final · pergunta 1
-  mc('Onde se faz uma queixa à CNPD?',
-    ['Só por carta registada', 'Online, no site da CNPD, de graça', 'Num balcão do banco', 'Na polícia'], 1,
-    'Em www.cnpd.pt › Cidadãos › Participações.'),
-  // quiz final · pergunta 2
-  mc('Qual é a diferença entre pseudonimizar e anonimizar?',
-    ['Com a pseudonimização, a chave permite saber quem é; com a anonimização, já não é possível', 'São a mesma coisa', 'Anonimizar é trocar o nome por um código', 'Pseudonimizar apaga os dados'], 0),
+  // 19:17 · diapositivo 9 · quiz: o que é um dado pessoal?
+  mc(...Q9),
+  // 19:26 · diapositivo 12 · mito ou facto
+  mf(...M12),
+  // 19:31 · diapositivo 14 · quiz: qual é a base legal?
+  mc(...Q14),
+  // 19:37 · diapositivo 16 · mito ou facto
+  mf(...M16),
+  // 19:51 · diapositivo 22 · quiz: o pedido de acesso
+  mc(...Q22),
+  // 19:54 · diapositivo 23 · mito ou facto
+  mf(...M23),
+  // 20:03 · diapositivo 27 · quiz: o email para o fornecedor
+  mc(...Q27),
+  // 20:15 · diapositivo 32 · jogos do RGPD (15 min)
+  ...FORCA.map(([w, h], k) => forca(w, h, k + 1, FORCA.length)),
+  ...SECRETA.map(([w, h], k) => cores(w, h, k + 1, SECRETA.length)),
+  { type: 'potato', text: '🥔 Batata quente: respondam à pergunta e passem a batata!', time: 30, fuseMin: 20, fuseMax: 40, pts: 100, penalty: 50,
+    rounds: [{ theme: 'Sessão 14 · RGPD', questions: [potQ(Q9), potM(M12), potQ(Q14), potM(M16), potQ(Q22), potM(M23), potQ(Q27), ...BQ.map(potQ)] }] },
+  { type: 'cross', text: 'Palavras cruzadas do RGPD: preencham a grelha no telemóvel (cada palavra certa dá pontos)', time: 300,
+    entries: CRUZADAS.map(([word, clue]) => ({ word, clue })) },
+  ...ESPACOS.map(([t, extra]) => espacos(t, extra)),
 ];
-// confere com a lista da sessão: C · Mito · B · Mito · B · Mito · A · B · A
-const keyR = rgpd.filter(q => !q.poll).map(q => q.options.length === 2 ? q.options[q.correct[0]] : L[q.correct[0]]).join(' ');
-if (keyR !== 'C Mito B Mito B Mito A B A') throw new Error('RGPD: respostas trocadas: ' + keyR);
+// confere com a lista da sessão: C · Mito · B · Mito · B · Mito · A
+const keyR = rgpd.filter(q => q.type === 'mc' && !q.poll).map(q => q.options.length === 2 ? q.options[q.correct[0]] : L[q.correct[0]]).join(' ');
+if (keyR !== 'C Mito B Mito B Mito A') throw new Error('RGPD: respostas trocadas: ' + keyR);
+const nR = t => rgpd.filter(q => q.type === t).length;
+const wantR = { mc: 8, hangman: 20, guess: 9, potato: 1, cross: 1, fill: 3 };
+for (const [t, n] of Object.entries(wantR)) if (nR(t) !== n) throw new Error(`RGPD: ${t} = ${nR(t)} (devia ser ${n})`);
+const potR = rgpd.find(q => q.type === 'potato').rounds[0].questions;
+if (potR.length !== 15 || potR.slice(0, 7).map(x => x.options.length === 2 ? x.options[x.correct] : L[x.correct]).join(' ') !== keyR) throw new Error('batata quente: as 7 da apresentação não batem certo');
+for (const q of rgpd) {
+  if ((q.options || []).some(o => o.length > 120) || potR.some(x => x.options.some(o => o.length > 120) || x.q.length > 300 || x.a.length > 300)) throw new Error('opção comprida: ' + q.text);
+  if (q.type === 'hangman' && !/^[\p{L} -]{2,30}$/u.test(q.answer)) throw new Error('forca: ' + q.answer);
+  if (q.type === 'guess' && [...q.answer.normalize('NFD').replace(/\p{M}/gu, '')].length !== 5) throw new Error('palavra secreta: ' + q.answer);
+  if (q.type === 'fill') {
+    const bl = [...q.text.matchAll(/\[\[([^\]]+?)\]\]/g)].map(m => m[1].toLowerCase());
+    if (bl.length < 4 || new Set(bl).size !== bl.length || q.options.some(o => bl.includes(o.toLowerCase()))) throw new Error('completar: ' + q.text.slice(0, 40));
+  }
+  // passa pela mesma limpeza que a app faz ao importar: nada pode ficar de fora
+  let nId = 0; const c = Q.cleanQuestion(q, () => 'q' + ++nId);
+  if (!c) throw new Error('a app recusa: ' + q.text.slice(0, 50));
+  if (q.type === 'cross' && c.cross.words.length !== CRUZADAS.length) throw new Error(`cruzadas: ficaram de fora ${CRUZADAS.length - c.cross.words.length} palavras`);
+  if (q.type === 'potato' && c.rounds[0].questions.length !== 15) throw new Error('batata quente: a app ficou com ' + c.rounds[0].questions.length + ' perguntas');
+  if (q.type === 'fill') {
+    const want = [...q.text.matchAll(/\[\[([^\]]+?)\]\]/g)].map(m => m[1]), bank = Q.wordBank(c).map(w => w.toLowerCase());
+    if (Q.blanksOf(c.text).join('|') !== want.join('|')) throw new Error('completar: a app leu outros espaços: ' + Q.blanksOf(c.text).join('|'));
+    if ([...want, ...q.options].some(w => !bank.includes(w.toLowerCase())) || bank.length !== want.length + q.options.length) throw new Error('completar: banco de palavras: ' + bank.join(', '));
+  }
+}
+const cwR = buildCrossword(CRUZADAS.map(([word, clue]) => ({ word, clue })));
 
 // =====================================================================================================
 // 2.ª parte · Revisão de todos os temas (do documento do formador: 38 perguntas, duas por cada um dos 19 temas)
@@ -272,6 +412,6 @@ fs.writeFileSync(path.join(__dirname, 'sessao-14-revisao.json'), JSON.stringify(
 const exame = { sFinal: true, sFinT: 'exam', sFinMin: 30, sFinAns: true, sGrade: true, sGradeScale: '20', sMode: 'exam', sRevEach: false, sRevEnd: true,
   sPoll: false, sSpeed: false, sHide: false, sRanking: 'none', sTeams: false, sShuffle: false, sWho: true };
 fs.writeFileSync(path.join(__dirname, 'sessao-14-avaliacao.json'), JSON.stringify({ title: 'Sessão 14 · Avaliação final (UC 00294)', setup: exame, questions: avaliacao }, null, 2));
-console.log('ok · RGPD', rgpd.length, 'perguntas (votação 1, escolha múltipla 6, mito ou facto 3)',
+console.log('ok · RGPD', rgpd.length, 'atividades:', Object.keys(wantR).map(t => `${t} ${nR(t)}`).join(', '), `(votação 1, quizzes 4, mitos 3; cruzadas ${cwR.rows}×${cwR.cols})`,
   '· Revisão', revisao.length, 'perguntas:', Object.keys(want).map(t => `${t} ${count(t)}`).join(', '),
   '· Avaliação', avaliacao.length, 'perguntas:', Object.keys(wantA).map(t => `${t} ${countA(t)}`).join(', '), '(5 com imagem)');

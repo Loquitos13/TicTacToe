@@ -394,7 +394,7 @@ function renderGameInner() {
           <div class="rv-m">${r.mine == null ? 'Não respondeste' : `A tua: ${r.type === 'mc' || r.type === 'tf' || !r.type ? optLabel(r.options, r.mine) : esc(r.mineText || '')} ${r.ok === true ? (r.credit != null && r.credit < 1 ? '✓ (½)' : '✓') : r.ok === false ? '✗' : ''}`}</div></div>`).join('')}</div>` : ''}
       ${held ? '<p class="muted">⏳ A confirmar as tuas respostas…</p>' : (!state.review || !state.review.some(r => r.graded || r.ok != null)) && m.score == null ? `<div class="result none" style="margin-top:6px"><div class="big-emoji">📨</div><h2>Respostas enviadas!</h2>
         <p>Respondeste a ${state.answeredCount ?? 0} de ${s.total} perguntas. As tuas respostas foram registadas.</p></div>` : ''}
-      <p>Obrigado por participares! 💜</p></div>`);
+      <p>Obrigado por participares!</p></div>`);
     if (isNew) { Sound.play('fanfare'); Confetti.burst(200); }
   }
 }
