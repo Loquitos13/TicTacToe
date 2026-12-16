@@ -774,6 +774,9 @@ const isExam = () => session && session.settings.mode === 'exam';
 const EXAM_GRACE = 1500, LATE_MS = 15 * 60e3;
 const examOpen = () => session && session.phase === 'exam' && Date.now() <= session.deadline + EXAM_GRACE;
 function armExamTimer() { clearTimeout(timer); timer = setTimeout(endExam, Math.max(0, session.deadline - Date.now()) + EXAM_GRACE + 100); }
+// ninguém precisa de carregar em nada para a avaliação acabar: além do temporizador, o relógio de parede é visto a cada
+// segundo (se o computador adormeceu e acordou, ou o temporizador se atrasou, fecha na mesma assim que passar a hora)
+setInterval(() => { if (session && session.phase === 'exam' && session.deadline && Date.now() > session.deadline + EXAM_GRACE + 100) endExam(); }, 1000).unref();
 function startExam() {
   session.phase = 'exam';
   session.examStart = Date.now();
@@ -2113,6 +2116,14 @@ io.on('connection', socket => {
     if (!(session.lateDone || {})[me.studentId]) { (session.lateDone ||= {})[me.studentId] = true; persistSession(); }
     cb({ ok: true });
     io.to(socket.id).emit('state', playerView(me));
+  });
+  // o telemóvel voltou a acender (ecrã desbloqueado, voltou à app) ou o relógio dele chegou a 0:00: manda-lhe o estado
+  // atual, para acertar o relógio pelo do servidor (a resposta também mostra que a ligação está viva)
+  socket.on('player:sync', cb => {
+    if (typeof cb !== 'function') cb = () => {};
+    if (!session || !me || me.socketId !== socket.id || session.players[me.studentId] !== me) return cb({ error: 'Não identificado' });
+    io.to(socket.id).emit('state', playerView(me));
+    cb({ ok: true });
   });
   // avaliação final: recomeçar uma palavra falhada (adivinha a palavra, forca) — tentativas novas, a mesma palavra.
   // A resposta falhada fica guardada até a nova tentativa acabar (se o tempo acabar a meio, fica a falhada).

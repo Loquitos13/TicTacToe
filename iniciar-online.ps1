@@ -79,7 +79,17 @@ try {
   # 5. abre o painel do formador daqui a 4 segundos (o servidor já está pronto)
   Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', "Start-Sleep -Seconds 4; Start-Process 'http://localhost:$porta/host.html'"
 
-  # 6. servidor + túnel (fica a correr nesta janela; fecha a janela para desligar)
+  # 6. enquanto esta janela estiver aberta, o Windows não põe o computador a dormir sozinho (o ecrã pode desligar-se):
+  #    uma avaliação de meia hora sem tocar no computador não fica parada a meio. Ao fechar a janela, volta ao normal.
+  #    (ES_CONTINUOUS 0x80000000 + ES_SYSTEM_REQUIRED 0x1 = 2147483649; vale enquanto esta janela estiver a correr)
+  try {
+    Add-Type -Namespace QuizAoVivo -Name Energia -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);'
+    if ([QuizAoVivo.Energia]::SetThreadExecutionState([uint32]2147483649) -ne 0) {
+      Write-Host 'Enquanto esta janela estiver aberta, o computador não adormece sozinho.' -ForegroundColor Cyan
+    }
+  } catch { }
+
+  # 7. servidor + túnel (fica a correr nesta janela; fecha a janela para desligar)
   Write-Host 'A ligar o servidor e o túnel... (fecha esta janela para desligar tudo)' -ForegroundColor Green
   npm run online
 }

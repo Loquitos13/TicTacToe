@@ -27,8 +27,8 @@ socket.on('roster', r => {
   if (stale) { stale = false; state = null; }   // a sessão fechou (ou mudou) enquanto estava sem ligação
   if (!state) render();
 });
-socket.on('state', s => { Sound.setForcedOff(!!(s.session && s.session.settings && s.session.settings.phoneSound === false)); if (!s.session) { state = null; roster = { session: null }; stopCamera(); render(); return; } teamNotice(state, s); repNotice(state, s); runNotice(state, s); s.__at = Date.now();
-  if (typeof s.now === 'number') srvClock = { now: s.now, at: performance.now() };
+socket.on('state', s => { Sound.setForcedOff(!!(s.session && s.session.settings && s.session.settings.phoneSound === false)); if (!s.session) { state = null; roster = { session: null }; stopCamera(); render(); return; } teamNotice(state, s); repNotice(state, s); runNotice(state, s); s.__at = Date.now(); s.__pt = performance.now();
+  if (typeof s.now === 'number') srvClock = { now: s.now, at: s.__pt, wall: s.__at };
   if (s.exam && s.me) exAdopt(s); if (state && state.session && !s.qNotStarted && !state.qNotStarted && !!s.qPaused !== !!state.qPaused && s.session.phase === 'question' && state.session.phase === 'question' && s.session.qIndex === state.session.qIndex) toast(s.qPaused ? '⏸ O formador parou o tempo' : '▶ O tempo voltou a contar', 2500); state = s; render(); pauseVeil();
   exReady = !!s.me; if (exReady && exPending()) exPushAll(); exNet(); exMaybeDone(); });
 // tempo parado (a pergunta abre parada até o formador carregar em ▶ Começar): véu por cima da pergunta
@@ -527,9 +527,14 @@ function renderPhotoStep() {
 // a qualquer pergunta e muda-se a resposta. O relógio está sempre à vista (barra fixa no topo).
 let exIdx = 0, exConfirm = false, exClock = null, exWarned = false, exEndFlushed = false;
 let exGen = 0, exLocked = false, exReturned = '', exPollT = null;
+// tempo que passou desde um instante (pt = performance.now() e wall = Date.now() desse instante). Com o ecrã bloqueado o
+// telemóvel adormece e o relógio interno do browser pode parar (ao acordar, o relógio da avaliação mostrava tempo a mais);
+// o relógio da hora do telemóvel não para, mas pode ser acertado para trás. Conta o maior dos dois. Se a hora do telemóvel
+// saltar para a frente, o relógio chega a 0:00 cedo demais, pergunta ao servidor e continua (exLock → exResync).
+const sinceMs = (pt, wall) => Math.max(0, performance.now() - pt, Date.now() - wall);
 // relógio do servidor (para datar as respostas guardadas sem rede)
 let srvClock = null;
-const serverNow = () => srvClock ? srvClock.now + (performance.now() - srvClock.at) : Date.now();
+const serverNow = () => srvClock ? srvClock.now + sinceMs(srvClock.at, srvClock.wall) : Date.now();
 
 // ---------- nada se perde: fila de respostas neste telemóvel ----------
 // Cada resposta (e cada alteração) fica logo guardada neste telemóvel e segue para o servidor. Sem rede, fica na fila
@@ -677,7 +682,21 @@ function exLock() {
   exLocked = true; clearInterval(exPollT);
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   exPushAll(); exOverlay(exLockHtml());
+  exResync();   // confirma com o servidor (se a hora do telemóvel estava adiantada, ainda há tempo e volta às perguntas)
 }
+// O telemóvel voltou a acender (ecrã desbloqueado, voltou à app, a rede voltou): pede o estado ao servidor para acertar
+// o relógio. Depois de dormir, a ligação pode parecer ligada sem estar (e o browser só dá por isso ao fim de quase um
+// minuto): se o servidor não responder em 5 s, volta a ligar já (o telemóvel volta a entrar sozinho, nada se perde).
+let exSyncPt = -1e9, exSyncWall = 0;
+function exResync() {
+  if (!state || !state.session || state.session.phase !== 'exam' || !state.me) return;
+  if (sinceMs(exSyncPt, exSyncWall) < 2000) return;
+  exSyncPt = performance.now(); exSyncWall = Date.now();
+  if (!socket.connected) return;   // já está a voltar a ligar sozinho (e o estado chega quando voltar a entrar)
+  socket.timeout(5000).emit('player:sync', err => { if (err && socket.connected) { socket.disconnect(); socket.connect(); } });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) exResync(); });
+['pageshow', 'focus', 'online'].forEach(ev => window.addEventListener(ev, exResync));
 // o formador deu mais tempo: volta a desenhar a pergunta (e a guardar sozinho)
 function exUnlock() { exLocked = false; exOverlay(''); exGen++; setTimeout(() => { if (state && state.exam && !state.exam.ended) render(); }, 0); }
 
@@ -686,10 +705,12 @@ function exClockStart() {
   if (!state.exam || state.exam.ended) return;
   // o tempo que faltava quando o estado chegou, menos o que já passou desde então (mudar de pergunta volta a desenhar o
   // ecrã com o mesmo estado: sem isto, o relógio voltava atrás a cada mudança e a gravação antes do fim chegava tarde)
-  const end = performance.now() + state.exam.remainingMs - Math.max(0, Date.now() - (state.__at || Date.now()));
-  if (exLocked && end - performance.now() > 1000) exUnlock();   // o formador deu mais tempo
+  // (o tempo que passou conta também o que o telemóvel esteve a dormir com o ecrã bloqueado: ver sinceMs)
+  const rem0 = state.exam.remainingMs, pt0 = state.__pt != null ? state.__pt : performance.now(), wall0 = state.__at || Date.now();
+  const left = () => rem0 - sinceMs(pt0, wall0);
+  if (exLocked && left() > 1000) exUnlock();   // o formador deu mais tempo (ou a hora do telemóvel estava adiantada)
   const f = () => {
-    const r = Math.max(0, end - performance.now()), m = Math.floor(r / 60000), sec = Math.floor(r / 1000) % 60;
+    const r = Math.max(0, left()), m = Math.floor(r / 60000), sec = Math.floor(r / 1000) % 60;
     $$('#exClock, [data-exclock]').forEach(el => { el.textContent = `⏳ ${m}:${String(sec).padStart(2, '0')}`; el.classList.toggle('hurry', r < 60000); });
     if (r < 60000 && r > 0 && !exWarned) { exWarned = true; toast('Falta menos de 1 minuto! ⏰', 3500); Sound.play('tock'); navigator.vibrate && navigator.vibrate(200); }
     // mesmo antes de acabar: guarda o que estiver por guardar na pergunta aberta (as respostas fecham no fim do tempo)

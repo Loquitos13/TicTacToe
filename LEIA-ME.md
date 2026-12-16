@@ -155,6 +155,12 @@ Nos resultados, quem não estava marcado aparece como "(extra)". Se a desligar, 
 Durante a avaliação os telemóveis não mostram certo/errado. A nota é a média das perguntas com resposta certa: as meio certas contam a parte certa, e opiniões, votações e jogos ao vivo não contam. A grelha de resultados e o Excel têm sempre a coluna **Nota**. Pode juntar no mesmo questionário perguntas e jogos (cruzadas, adivinha, correspondência, encontrar na imagem, batata quente…). Exemplo pronto: `exemplos/avaliacao-final-formatacao.json`.
 
 **⏳ Tempo geral: a avaliação só termina quando o tempo acaba.**
+- **Não precisas de mexer em nada.** Abres a sala e carregas em **Começar**. A partir daí, a avaliação corre sozinha: cada um responde ao seu ritmo e, quando o tempo acaba, fecha sozinha nos telemóveis, no projetor e nos resultados.
+  - **Quem chega atrasado** entra com o link e o nome e fica com o tempo que falta, não com o tempo todo.
+  - **Podes fechar o painel** ou mudar de separador: a avaliação continua, porque o relógio é o do servidor. Ao voltar ao painel, está lá tudo.
+  - **Jogos ao vivo**, como a batata quente, ficam de fora sozinhos neste modo.
+  - **Telemóvel com o ecrã bloqueado** (ou que mudou de app): ao voltar, o relógio acerta-se pelo do servidor. Se a ligação ficou presa, volta a ligar sozinho. Se a hora do telemóvel estiver errada, também não faz mal.
+  - **O teu computador não pode desligar-se nem adormecer:** é nele que corre o servidor. Enquanto a janela do `iniciar-online.bat` estiver aberta, o Windows já não o põe a dormir sozinho (o ecrã pode apagar-se, não faz mal). Num portátil, deixa-o ligado à corrente e não feches a tampa.
 - **Só o fim do tempo fecha a avaliação** (ou tu, com **Terminar agora**). Entregar mais cedo não termina nada: mesmo que todos entreguem, a avaliação continua aberta até a contagem chegar a zero. No painel aparece «✅ Todos entregaram — podem mudar respostas até o tempo acabar».
 - **Voltar a qualquer pergunta e mudar a resposta, também depois de entregar.** Até o tempo acabar, cada formando pode voltar a qualquer pergunta (pelos números no topo) e mudar a resposta. O telemóvel mostra a resposta que ficou guardada; muda-se e guarda-se outra vez. Isto vale para escolha múltipla, verdadeiro/falso, completar espaços, ordenar, correspondência, encontrar na imagem, adivinhar o número, resposta livre, nuvem, escala, letras baralhadas e palavras cruzadas.
 - **O relógio está sempre à vista.** A contagem decrescente fica fixa no topo do telemóvel: a deslizar uma pergunta comprida (palavras cruzadas), a escrever, com uma imagem ampliada, no resumo e no ecrã «Entregue». Os avisos aparecem em baixo, para não taparem o relógio. Quando falta 1 minuto, o telemóvel avisa (e vibra). No projetor e no painel, o relógio também fica fixo no topo.
@@ -166,7 +172,7 @@ Durante a avaliação os telemóveis não mostram certo/errado. A nota é a méd
   - Se a rede só voltar **depois** do fim do tempo, as respostas dadas **antes** do fim contam (até 15 minutos depois; ficam marcadas como chegadas depois). Uma resposta dada depois do fim não entra. No fim do tempo sem rede, o telemóvel avisa: «Não feches esta página». Se alguém ficou sem rede no fim, espera que a ligação volte antes de fechar a sala ou de passar a outro questionário.
   - Se escolheste mostrar a nota ou as respostas certas, só aparecem no telemóvel depois de ele confirmar que já enviou tudo (normalmente num instante). Assim, ninguém vê as respostas certas enquanto ainda pode mandar respostas.
   - **Telemóvel desligado ou trocado:** volta-se a entrar com o mesmo link e o mesmo nome (também noutro telemóvel) e está tudo lá.
-  - **Servidor reiniciado** (por exemplo, fechaste a janela do `iniciar-online.bat` e voltaste a abrir): a avaliação continua onde estava, com o mesmo relógio, e os telemóveis voltam a entrar sozinhos.
+  - **Servidor reiniciado** (por exemplo, fechaste a janela do `iniciar-online.bat` e voltaste a abrir): a avaliação continua onde estava, com o mesmo relógio (o tempo não para enquanto o servidor está desligado). Com o **endereço fixo**, os telemóveis voltam a entrar sozinhos. Com o endereço `trycloudflare.com`, o link muda ao reabrir: mostra o QR code novo e cada um entra com o mesmo nome e continua onde estava. Por isso, não feches essa janela durante a avaliação.
 - **Palavra secreta e forca:** quem falhar pode carregar em **🔄 Recomeçar a palavra**: a mesma palavra, com tentativas novas, quantas vezes quiser até o tempo acabar. Na avaliação, a forca não mostra a palavra quando se perde. **Acertar depois de recomeçar vale metade**, porque a tentativa falhada já deu pistas (as cores, as letras que existem). Uma palavra certa fica certa. Na grelha de resultados (Excel) aparece «recomeçou (½)», e no fim o telemóvel mostra «✓ (½)».
 - **O estado de cada pergunta, em lista:** ao carregar em **Entregar** (ou em **Rever e entregar ✅** na última pergunta), no ecrã «Entregue!» e no fim do tempo, o telemóvel mostra a lista de todas as perguntas, cada uma com o seu estado em cores. O topo tem um resumo (por exemplo, «7 completas · 4 incompletas · 3 não respondidas»). Até o tempo acabar, tocar numa pergunta da lista volta a ela. Os números no topo das perguntas usam as mesmas cores: verde completa, laranja incompleta, sem cor por responder.
   - 🟢 **Completa:** a resposta está guardada e toda feita. Uma palavra secreta ou forca falhada também conta como completa, porque está acabada.
@@ -222,7 +228,7 @@ Ao abrir a sala escolhes **como avançam as perguntas** (vale para o quiz inteir
 - **⏱ Por tempo** — cada pergunta tem tempo limite (o de cada pergunta ou um tempo igual para todas). Quando chega a 0 (ou todos respondem) deixa de aceitar respostas e passa sozinha para a sondagem.
 - **🤖 Totalmente automático** — tudo por tempo: tempo para responder, sondagem, resposta correta e ranking (segundos configuráveis ao abrir a sala), passagem para a pergunta seguinte e pódio final. Só carregas em `Começar`. Durante o quiz tens **⏸ Pausar / ▶ Retomar**, e o botão amarelo avança logo se não quiseres esperar.
 
-- **⏳ Tempo total (cada um ao seu ritmo)** — escolhes os minutos para o questionário inteiro. Cada formando recebe todas as perguntas no telemóvel: responde ao seu ritmo (passa sozinho para a próxima sem resposta), pode voltar atrás e mudar respostas, e pode carregar em **Entregar** (vê o estado de cada pergunta). Entregar não termina a avaliação: até o tempo acabar, todos podem voltar e mudar respostas. Quando o tempo acaba (ou carregas em **Terminar agora**), tudo fica entregue. No projetor aparecem o relógio e o progresso de cada formando; tens **＋1 min** e **Terminar agora**. Neste modo não há sondagem, resposta correta nem ranking entre perguntas, e cada resposta certa vale 1000 pontos.
+- **⏳ Tempo total (cada um ao seu ritmo)** — escolhes os minutos para o questionário inteiro. Cada formando recebe todas as perguntas no telemóvel: responde ao seu ritmo (passa sozinho para a próxima sem resposta), pode voltar atrás e mudar respostas, e pode carregar em **Entregar** (vê o estado de cada pergunta). Entregar não termina a avaliação: até o tempo acabar, todos podem voltar e mudar respostas. Quando o tempo acaba (ou carregas em **Terminar agora**), tudo fica entregue. Só carregas em `Começar`: daí até ao fim corre sozinho, sem tocares em nada (ver «Não precisas de mexer em nada», mais acima, na 🎓 Avaliação final). No projetor aparecem o relógio e o progresso de cada formando; tens **＋1 min** e **Terminar agora**. Neste modo não há sondagem, resposta correta nem ranking entre perguntas, e cada resposta certa vale 1000 pontos.
 
 Escolhes, com duas opções independentes, se os formandos veem as respostas corretas:
 - **Depois de cada pergunta** — cada um vê no telemóvel se acertou e qual era a correta. Se desligares, não há esse passo: depois da sondagem segue logo para a pergunta seguinte, e o telemóvel não mostra certo/errado nem pontuação durante o quiz.
@@ -339,9 +345,10 @@ No Windows basta **duplo clique em `iniciar-online.bat`**. Este corre o script `
 - se a porta 3000 já estiver ocupada (o quiz aberto noutra janela), pergunta se a fecha;
 - faz o `npm install` da primeira vez;
 - liga o servidor e o túnel;
-- abre o painel do formador.
+- abre o painel do formador;
+- não deixa o Windows pôr o computador a dormir enquanto a janela estiver aberta (o ecrã pode apagar-se). Assim, uma avaliação de meia hora em que não tocas no computador não fica parada a meio.
 
-Para desligar, fecha a janela.
+Para desligar, fecha a janela. Ao fechá-la, o computador volta a poder adormecer, como antes.
 
 Também podes abrir o `.ps1` diretamente: botão direito → **Executar com o PowerShell**. Com duplo clique, o Windows abre-o no Bloco de Notas; é por isso que existe o `.bat`.
 
@@ -350,6 +357,7 @@ Só da primeira vez, instala o `cloudflared` (gratuito, não precisa de conta):
 winget install --id Cloudflare.cloudflared
 ```
 O endereço `https://….trycloudflare.com` muda de cada vez que arrancas; a app trata disso (até um endereço antigo guardado é ignorado). Se o `cloudflared` não estiver instalado ou não houver internet, a app avisa e continua a funcionar na rede local.
+Como o endereço muda, se fechares a janela a meio de uma atividade e voltares a abrir, os telemóveis não voltam sozinhos: mostra o QR code novo e cada um entra com o mesmo nome (continua onde estava). Durante uma avaliação, não feches a janela. Com o endereço fixo (a seguir), os telemóveis voltam sozinhos.
 A palavra-passe do formador fica em `data/palavra-passe-formador.txt` (gerada no 1.º arranque; podes trocá-la por uma tua, comprida).
 
 ### Endereço fixo no teu domínio (recomendado)
