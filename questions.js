@@ -111,6 +111,9 @@ function cleanQuestion(x, uid, savePhoto) {
     if (x.poll) { base.poll = true; base.correct = []; if (base.options.length < 2) return null; return base; }
     base.correct = (x.correct || []).map(Number).filter(i => i >= 0 && i < base.options.length);
     if (base.options.length < 2 || !base.correct.length) return null;
+    // várias certas («escolha as duas certas»): escolhem-se várias opções; só fica certa com todas e nenhuma errada
+    base.correct = [...new Set(base.correct)];
+    if (x.multi && base.correct.length >= 2) base.multi = true;
   } else if (type === 'tf') {
     base.options = ['Verdadeiro', 'Falso'];
     const c = Number((x.correct || [0])[0]); base.correct = [c === 1 ? 1 : 0];
@@ -200,6 +203,13 @@ const plain = v => v == null || ['string', 'number', 'boolean'].includes(typeof 
 function grade(q, raw, partial) {
   if (!(plain(raw) || (Array.isArray(raw) && raw.length <= 50 && raw.every(plain)))) return { error: 'Resposta inválida.' };
   const t = typeOf(q);
+  if (t === 'mc' && q.multi) {
+    // várias certas: uma lista de opções; conta cada certa e desconta cada errada
+    const v = [...new Set((Array.isArray(raw) ? raw : [raw]).map(x => parseInt(x, 10)))].filter(i => i >= 0 && i < q.options.length).sort((a, b) => a - b);
+    if (!v.length) return { error: 'Resposta inválida.' };
+    const hit = v.filter(i => q.correct.includes(i)).length, bad = v.length - hit, n = q.correct.length;
+    return { entry: { value: v, correct: hit === n && !bad, frac: Math.max(0, Math.round((hit - bad) / n * 100) / 100), right: hit } };
+  }
   if (t === 'mc' || t === 'tf') {
     const option = parseInt(raw, 10);
     if (!(option >= 0 && option < q.options.length)) return { error: 'Resposta inválida.' };
@@ -303,6 +313,7 @@ function answerText(q, a) {
   if (t === 'number') return String(a.value);
   if (t === 'match') return q.pairs.map((p, i) => `${p.left} → ${(q.pairs[(a.value || [])[i]] || {}).right || '—'}`).join(' | ');
   if (t === 'spot') return spotCount(q) > 1 ? `${a.right || 0} de ${spotCount(q)} encontrados` : a.correct ? 'Na zona certa' : 'Fora da zona';
+  if (t === 'mc' && Array.isArray(a.value)) return a.value.map(i => `${LETTERS[i]}) ${q.options[i]}`).join(' | ');
   if (t === 'mc' || t === 'tf') return `${LETTERS[a.option]}) ${q.options[a.option]}`;
   if (t === 'fill') return (a.value || []).map(w => w || '—').join(' | ');
   if (t === 'cloud') return (a.value || []).join(', ');
@@ -318,7 +329,7 @@ function answerShort(q, a) {
   if (t === 'number') return String(a.value);
   if (t === 'match') return `${a.right ?? 0}/${q.pairs.length}`;
   if (t === 'spot') return spotCount(q) > 1 ? `${a.right || 0}/${spotCount(q)}` : a.correct ? 'zona' : 'fora';
-  if (t === 'mc') return LETTERS[a.option];
+  if (t === 'mc') return Array.isArray(a.value) ? a.value.map(i => LETTERS[i]).join('+') : LETTERS[a.option];
   if (t === 'tf') return a.option === 0 ? 'V' : 'F';
   if (t === 'fill') return `${a.right ?? 0}/${q.blanks.length}`;
   if (t === 'scale') return String(a.value);
@@ -374,6 +385,7 @@ function publicQuestion(q, hide) {
   if (t === 'potato') p.rounds = q.rounds.length;   // os temas e as palavras aceites nunca vão para o telemóvel
   if (t === 'spot') p.spots = spotCount(q);      // quantos sítios há para encontrar (não onde)
   if (t === 'mc' && q.poll) p.poll = true;
+  if (t === 'mc' && q.multi) p.multi = q.correct.length;   // quantas se escolhem (não diz quais)
   if (t === 'match') { p.lefts = q.pairs.map((x, i) => hide ? '' : x.left); p.rights = matchOrder(q).map((i, k) => ({ k, text: hide ? '' : q.pairs[i].right, letter: LETTERS[k] })); }
   if (t === 'mc' || t === 'tf') p.options = hide ? q.options.map(() => '') : q.options;
   if (t === 'fill') { p.blanks = q.blanks.length; p.bank = wordBank(q); if (!hide) p.parts = String(q.text).split(BLANK_RE).filter((_, i) => i % 2 === 0); }
@@ -436,6 +448,7 @@ function plainAnswer(q, a) {
   if (t === 'number') return String(a.value) + (a.correct ? '' : ` (a resposta era ${q.answer})`);
   if (t === 'match') return q.pairs.map((p, i) => `${p.left} → ${(q.pairs[(a.value || [])[i]] || {}).right || '—'}${(a.value || [])[i] === i ? ' ✓' : ' ✗'}`).join('; ');
   if (t === 'spot') return spotCount(q) > 1 ? `Encontrou ${a.right || 0} de ${spotCount(q)}` : a.correct ? 'Tocou na zona certa' : 'Tocou fora da zona certa';
+  if (t === 'mc' && Array.isArray(a.value)) return a.value.map(i => q.options[i]).join(' + ');
   if (t === 'mc' || t === 'tf') return q.options[a.option];
   if (t === 'fill') return fillSentence(q, a.value || []);
   if (t === 'scale') { const N = q.scaleTo === 10 ? 10 : 5, lab = a.value === 1 ? q.scaleMin : a.value === N ? q.scaleMax : ''; return `${a.value} de ${N}${lab ? ' (' + lab + ')' : ''}`; }

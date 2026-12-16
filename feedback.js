@@ -121,4 +121,6 @@ module.exports = function feedback(app, { auth, DATA_DIR }) {
     const list = answersOf(f.id); list.push(out); saveAnswers(f.id, list);
     res.json({ ok: true });
   });
+  // para o 📚 da sessão: enviar o feedback aos telemóveis (abre-o, se estiver fechado)
+  return { find: id => store.forms.find(f => f.id === id) || null, open: f => { if (!f.open) { f.open = true; save(); } } };
 };

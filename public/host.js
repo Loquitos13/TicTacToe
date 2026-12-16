@@ -199,7 +199,8 @@ function onState(prev) {
   }
   setTimeout(renderLivePanel);
   const runFlip = !!(prev && S && prev.id !== S.id);   // 📚 a sessão passou para outro questionário
-  if (tab === 'game') renderGame(changed || pauseFlip || runFlip || showAnswersList !== wasList || !!(prev && S && (prev.settings.teams || 0) !== (S.settings.teams || 0)));
+  const fbFlip = !!(prev && S && JSON.stringify(prev.feedback || null) !== JSON.stringify(S.feedback || null));   // 💬 feedback ligado/desligado
+  if (tab === 'game') renderGame(changed || pauseFlip || runFlip || fbFlip || showAnswersList !== wasList ||!!(prev && S && (prev.settings.teams || 0) !== (S.settings.teams || 0)));
   runAutoInfo();
 }
 
@@ -250,7 +251,7 @@ function renderGame(full) {
   if (!full) return updateLive();
   const ph = S.phase;
   const runN = (S.room || []).length > 1 ? (S.room || []).findIndex(r => r.state === 'cur') + 1 : 0;
-  let html = `<div id="stage"><div class="stage-top"><span>${S.courseName ? '🎓 ' + esc(S.courseName) + ' · ' : ''}📝 ${esc(S.quizTitle)}${runN ? ` <small class="run-n" title="${esc((S.room || []).map((r, k) => (k + 1) + '. ' + r.title).join(' · '))}">📚 ${runN}.º questionário da sessão</small>` : ''}</span>
+  let html = `<div id="stage"><div class="stage-top"><span>${S.courseName ? '🎓 ' + esc(S.courseName) + ' · ' : ''}📝 ${esc(S.quizTitle)}${runN ? ` <small class="run-n" title="${esc((S.room || []).map((r, k) => (k + 1) + '. ' + r.title).join(' · '))}">📚 ${runN}.º questionário da sessão</small>` : ''}${S.feedback && !PROJ ? ` <small class="run-n" title="Para parar: 📚 Questionário → Parar o feedback">💬 Feedback nos telemóveis: ${esc(S.feedback.title)}</small>` : ''}</span>
     <span>${isExamMode() ? '⏳ Tempo total' : isAuto() ? '🤖 Automático' : timed() ? '⏱ Por tempo' : '🎮 Manual'} · ${ph === 'lobby' ? 'Sala aberta' : ph === 'end' ? 'Final' : ph === 'exam' ? `${S.total} perguntas` : `Pergunta ${S.qIndex + 1} / ${S.total}`}</span></div>`;
   // no diapositivo de entrada (PowerPoint) vê-se sempre a sala: QR code e quem entrou
   const vph = slideJoinView() ? 'lobby' : ph;
@@ -1122,6 +1123,10 @@ function switchDialog() {
       </div>
       <div id="wForm"></div>
     </div>
+    <div class="fb-switch"><h3>💬 Ou passar para o feedback</h3>
+      <p class="muted">Os telemóveis abrem sozinhos o questionário de feedback (anónimo, como pelo link). As respostas ficam no separador 💬 Feedback.</p>
+      <div class="row"><select id="wFb" style="flex:1;min-width:200px"><option value="">A carregar…</option></select><button class="btn" id="wFbGo" disabled>💬 Enviar aos telemóveis</button></div>
+      ${S.feedback ? `<p class="row" style="margin-bottom:0"><span>Agora nos telemóveis: <b>${esc(S.feedback.title)}</b></span><button class="btn small ghost" id="wFbStop">Parar o feedback</button></p>` : ''}</div>
     ${busy ? `<p class="key-warn">${S.phase === 'exam' ? '⚠ A avaliação que está a decorrer é entregue já, como no fim do tempo.' : `⚠ «${esc(S.quizTitle)}» ainda não terminou: o que já foi respondido fica guardado e, se voltares a ele, continua onde ficou.`}</p>` : ''}
     <p class="row" style="justify-content:flex-end;margin-bottom:0"><button class="btn ghost" id="wNo">Cancelar</button><button class="btn primary" id="wGo">📚 Mudar para este questionário</button></p></div>`;
   document.body.appendChild(d);
@@ -1146,6 +1151,22 @@ function switchDialog() {
   };
   $('#wQuiz', d).onchange = sync; $$('[name=wHow]', d).forEach(r => r.onchange = sync);
   sync();
+  // 💬 feedback: a lista dos questionários de feedback (separador 💬 Feedback)
+  api('GET', '/api/feedback').then(list => {
+    const sel = $('#wFb', d); if (!sel) return;
+    sel.innerHTML = list.length ? list.map(f => `<option value="${f.id}" ${S.feedback && S.feedback.code === f.code ? 'selected' : ''}>${esc(f.title)} (${f.questions.length} perguntas${f.responses ? ` · ${f.responses} respostas` : ''})</option>`).join('') : '<option value="">Ainda não tens questionários de feedback (separador 💬 Feedback)</option>';
+    $('#wFbGo', d).disabled = !list.length;
+  }).catch(() => { const sel = $('#wFb', d); if (sel) sel.innerHTML = '<option value="">Não consegui carregar a lista</option>'; });
+  const fbSend = id => socket.timeout(10000).emit('host:feedback', { id }, (err, res) => {
+    if (err || !res || res.error) return toast((res && res.error) || 'O servidor não respondeu. Tenta outra vez.', 5000);
+    close(); toast(id ? '💬 Os telemóveis passaram para o questionário de feedback' : '💬 Feedback parado: os telemóveis voltam ao questionário', 5000);
+  });
+  $('#wFbGo', d).onclick = () => {
+    const id = $('#wFb', d).value; if (!id) return;
+    if (S.phase === 'exam' && !confirm('A avaliação ainda está a decorrer. Passar os telemóveis para o feedback na mesma? (a avaliação continua no servidor)')) return;
+    fbSend(id);
+  };
+  if ($('#wFbStop', d)) $('#wFbStop', d).onclick = () => fbSend(null);
   $('#wGo', d).onclick = () => {
     const go = () => {
       const q = qz.find(x => x.id === $('#wQuiz', d).value); if (!q) return;
@@ -1629,7 +1650,7 @@ function renderEditor(el) {
     $$('.qedit').forEach((box, i) => {
       const x = q.questions[i], t = qType(x);
       x.type = t; x.text = $('.qText', box).value; x.time = +$('.qTime', box).value || 20;
-      if (t === 'mc') { x.options = $$('.qOpt', box).map(o => o.value); x.poll = $('.qPoll', box).checked; x.correct = x.poll ? [] : $$('.qCor', box).map((c, k) => c.checked ? k : -1).filter(k => k >= 0); }
+      if (t === 'mc') { x.options = $$('.qOpt', box).map(o => o.value); x.poll = $('.qPoll', box).checked; x.correct = x.poll ? [] : $$('.qCor', box).map((c, k) => c.checked ? k : -1).filter(k => k >= 0); x.multi = !x.poll && $('.qMulti', box).checked && x.correct.length >= 2; }
       const ex = $('.qExplain', box); if (ex) x.explain = ex.value;
       if (t === 'tf') { x.options = ['Verdadeiro', 'Falso']; x.correct = [$('.qTFc:checked', box) ? +$('.qTFc:checked', box).value : 0]; }
       if (t === 'fill') { x.options = $('.qExtra', box).value.split(',').map(w => w.trim()).filter(Boolean); x.correct = []; }
@@ -1800,7 +1821,8 @@ function qEditHtml(x, i) {
       <label class="switch" title="Resposta correta"><input type="checkbox" class="qCor" ${x.correct.includes(k) ? 'checked' : ''}> correta</label>
       <button class="btn small qOptDel" data-k="${k}" title="Remover opção">−</button></div>`).join('')}
     <div class="row" style="margin-top:6px"><button class="btn small qAddOpt">+ Opção</button>
-      <label class="switch" title="Sem resposta certa: só mostra os votos (diagnóstico, opinião). Não dá pontos."><input type="checkbox" class="qPoll" ${x.poll ? 'checked' : ''}> 📊 Votação (sem resposta certa)</label></div>`;
+      <label class="switch" title="Sem resposta certa: só mostra os votos (diagnóstico, opinião). Não dá pontos."><input type="checkbox" class="qPoll" ${x.poll ? 'checked' : ''}> 📊 Votação (sem resposta certa)</label>
+      <label class="switch" title="O formando escolhe tantas opções quantas as certas (marca 2 ou mais certas). Só fica certa com todas; cada errada desconta."><input type="checkbox" class="qMulti" ${x.multi ? 'checked' : ''}> ☑️ Escolher várias (todas as certas)</label></div>`;
   if (t === 'tf') body = `<div class="row" style="margin-top:8px"><span class="muted">Resposta correta:</span>
       <label class="switch"><input type="radio" class="qTFc" name="tf${i}" value="0" ${(x.correct || [0])[0] !== 1 ? 'checked' : ''}> Verdadeiro</label>
       <label class="switch"><input type="radio" class="qTFc" name="tf${i}" value="1" ${(x.correct || [0])[0] === 1 ? 'checked' : ''}> Falso</label></div>`;
@@ -2096,8 +2118,8 @@ async function openResult(id) {
   const nAsked = r.asked.filter(graded).length;
   const stats = list.map(p => { let ok = 0; r.questions.forEach((q, i) => { const a = (r.answers[i] || {})[p.id]; if (a && a.correct === true) ok++; }); return ok; });
   const gsR = gradeScaleOf(r.settings);   // escala da nota escolhida nessa sessão
-  const ansText = (q, a) => { const t = qType(q); return t === 'mc' || t === 'tf' ? `${LETTERS[a.option]}) ${q.options[a.option]}` : t === 'fill' ? (a.value || []).join(' · ') : t === 'cloud' || t === 'rank' || t === 'cross' || t === 'guess' || t === 'match' || t === 'spot' || t === 'potato' || t === 'hangman' ? plainAnswerOf(q, a) : t === 'scramble' ? String(a.value || '').toUpperCase() : String(a.value ?? ''); };
-  const ansShort = (q, a) => { const t = qType(q); return t === 'hangman' ? (a.correct ? `✓ ${a.wrong || 0} erros${a.retry ? ' · ½' : ''}` : '✗') : t === 'potato' ? '🥔 ' + (a.points || 0) : t === 'number' ? String(a.value) : t === 'match' ? `${a.right ?? 0}/${q.pairs.length}` : t === 'spot' ? (spotCountQ(q) > 1 ? `${a.right ?? 0}/${spotCountQ(q)}` : a.correct ? '🎯 zona' : '✗ fora') : t === 'mc' ? LETTERS[a.option] : t === 'tf' ? (a.option === 0 ? 'V' : 'F') : t === 'fill' ? `${a.right ?? 0}/${fillBlanksOf(q.text).length}` : t === 'scale' ? '★' + a.value : t === 'cross' ? `${a.right ?? 0}/${q.cross.words.length}` : t === 'guess' ? (a.correct ? `${a.tries}ª tent.${a.retry ? ' · ½' : ''}` : `✗ ${(a.value || []).length}`) : t === 'scramble' ? String(a.value || '').toUpperCase().slice(0, 14) : t === 'rank' ? (q.ordered ? `${a.right ?? 0}/${q.options.length}` : '1º ' + String(q.options[(a.value || [])[0]] || '').slice(0, 12)) : t === 'cloud' ? '☁ ' + (a.value || []).join(', ').slice(0, 14) : (String(a.value).length > 14 ? String(a.value).slice(0, 14) + '…' : String(a.value)); };
+  const ansText = (q, a) => { const t = qType(q); return t === 'mc' && Array.isArray(a.value) ? a.value.map(i => `${LETTERS[i]}) ${q.options[i]}`).join(' + ') : t === 'mc' || t === 'tf' ? `${LETTERS[a.option]}) ${q.options[a.option]}` : t === 'fill' ? (a.value || []).join(' · ') : t === 'cloud' || t === 'rank' || t === 'cross' || t === 'guess' || t === 'match' || t === 'spot' || t === 'potato' || t === 'hangman' ? plainAnswerOf(q, a) : t === 'scramble' ? String(a.value || '').toUpperCase() : String(a.value ?? ''); };
+  const ansShort = (q, a) => { const t = qType(q); return t === 'hangman' ? (a.correct ? `✓ ${a.wrong || 0} erros${a.retry ? ' · ½' : ''}` : '✗') : t === 'potato' ? '🥔 ' + (a.points || 0) : t === 'number' ? String(a.value) : t === 'match' ? `${a.right ?? 0}/${q.pairs.length}` : t === 'spot' ? (spotCountQ(q) > 1 ? `${a.right ?? 0}/${spotCountQ(q)}` : a.correct ? '🎯 zona' : '✗ fora') : t === 'mc' ? (Array.isArray(a.value) ? a.value.map(i => LETTERS[i]).join('+') : LETTERS[a.option]) : t === 'tf' ? (a.option === 0 ? 'V' : 'F') : t === 'fill' ? `${a.right ?? 0}/${fillBlanksOf(q.text).length}` : t === 'scale' ? '★' + a.value : t === 'cross' ? `${a.right ?? 0}/${q.cross.words.length}` : t === 'guess' ? (a.correct ? `${a.tries}ª tent.${a.retry ? ' · ½' : ''}` : `✗ ${(a.value || []).length}`) : t === 'scramble' ? String(a.value || '').toUpperCase().slice(0, 14) : t === 'rank' ? (q.ordered ? `${a.right ?? 0}/${q.options.length}` : '1º ' + String(q.options[(a.value || [])[0]] || '').slice(0, 12)) : t === 'cloud' ? '☁ ' + (a.value || []).join(', ').slice(0, 14) : (String(a.value).length > 14 ? String(a.value).slice(0, 14) + '…' : String(a.value)); };
   const corShort = q => { const t = qType(q); return t === 'hangman' ? String(q.answer).toUpperCase().slice(0, 14) : t === 'potato' ? 'batata' : t === 'number' ? String(q.answer) : t === 'match' ? q.pairs.length + ' pares' : t === 'spot' ? (spotCountQ(q) > 1 ? spotCountQ(q) + ' zonas' : 'zona') : t === 'mc' ? (q.poll ? 'votação' : q.correct.map(k => LETTERS[k]).join('/')) : t === 'tf' ? (q.correct[0] === 0 ? 'V' : 'F') : t === 'fill' ? fillBlanksOf(q.text).join(', ') : t === 'open' ? 'livre' : t === 'cloud' ? 'nuvem' : t === 'scramble' || t === 'guess' ? String(q.answer).toUpperCase().slice(0, 14) : t === 'cross' ? q.cross.words.length + ' palavras' : t === 'rank' ? (q.ordered ? 'ordem' : 'opinião') : `1–${q.scaleTo === 10 ? 10 : 5}`; };
   const cls = a => a.correct === true ? 'ok' : a.correct === false ? 'bad' : 'pend';
   const mark = a => a.correct === true ? ' ✓' : a.correct === false ? ' ✗' : '';

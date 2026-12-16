@@ -90,7 +90,8 @@ function questionXml(doc, q, n, mode, a) {
   const v = a ? (a.option ?? a.value) : null;
   if (t === 'mc' || t === 'tf') {
     const corr = q.poll ? [] : q.correct || [];
-    q.options.forEach((o, k) => out.push(mark(K ? corr.includes(k) : v === k, `${LET[k]}) ${o}`, true)));
+    if (q.multi) out.push(para(run(`(escolher ${corr.length} opções)`, { i: true, color: '555555' }), { ind: 360 }));
+    q.options.forEach((o, k) => out.push(mark(K ? corr.includes(k) : Array.isArray(v) ? v.includes(k) : v === k, `${LET[k]}) ${o}`, true)));
     if (K && q.poll) out.push(para(run('(votação: sem resposta certa)', { i: true, color: '777777' }), { ind: 360 }));
     if (!K && v == null) none();
   } else if (t === 'fill') {

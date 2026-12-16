@@ -139,6 +139,9 @@ function codeForm(msg) {
 
 function render() {
   cancelAnimationFrame(timerRaf);
+  // 💬 o formador passou a sessão para o questionário de feedback: os telemóveis vão para lá (uma vez; depois fica o botão)
+  const fb = state && state.session ? state.session.feedback : roster && roster.session && roster.session.feedback;
+  if (fb && fb.code) return renderFeedback(fb);
   if (state && state.session) return renderGame();
   exOverlay(''); document.body.classList.remove('exam-on');
   if (!CODE) return codeForm('Lê o QR code no ecrã do formador ou escreve o código que aparece por baixo dele.');
@@ -287,7 +290,7 @@ function renderGameInner() {
     }
     if (state.answered && q.type !== 'cross') {
       const revealLater = (s.settings.revealMode || 'each') !== 'each';
-      const t = q.type || 'mc', mineV = t === 'mc' || t === 'tf' ? state.myOption : state.myValue;
+      const t = q.multi ? 'multi' : q.type || 'mc', mineV = t === 'mc' || t === 'tf' ? state.myOption : state.myValue;
       return set('sent' + s.qIndex, header() + qmeta() + `<div class="middle"><div class="big-emoji pop-in">${revealLater || isOpinion(q) ? '✅' : '🤞'}</div><h1>Resposta enviada!</h1>
         ${t === 'mc' || t === 'tf' ? `<div class="ans opt-${state.myOption}" style="min-height:auto;width:100%"><span class="letter">${LETTERS[state.myOption]}</span>${esc(q.options[state.myOption] || '')}</div>` : `<div class="correct-box" style="width:100%">${answerSummary(q, mineV)}</div>`}
         <p>${revealLater || isOpinion(q) || t === 'open' ? 'Aguarda a próxima pergunta' : 'Vamos ver se acertaste'}<span class="dots"></span></p></div>`);
@@ -310,7 +313,7 @@ function renderGameInner() {
         send('player:answer', { value, meta }, res => {
           if (res && res.error) { toast(res.error); $$('#app button').forEach(x => x.disabled = false); return; }
           Sound.play('sent'); navigator.vibrate && navigator.vibrate(40);
-          state.answered = true; if (t === 'mc' || t === 'tf') state.myOption = value; else state.myValue = value; render();
+          state.answered = true; if ((t === 'mc' && !q.multi) || t === 'tf') state.myOption = value; else state.myValue = value; render();
         });
       });
     });
@@ -423,7 +426,7 @@ function rvHtml() {
   const R = state.review, n = R.length; rvIdx = Math.max(0, Math.min(n - 1, rvIdx));
   const r = R[rvIdx], c = rvCls(r), cnt = k => R.filter(x => rvCls(x) === k).length;
   const mc = !r.type || r.type === 'mc' || r.type === 'tf';
-  const opts = mc ? `<div class="rv-opts">${(r.options || []).map((o, k) => { const good = (r.correct || []).includes(k), mine = r.mine === k;
+  const opts = mc ? `<div class="rv-opts">${(r.options || []).map((o, k) => { const good = (r.correct || []).includes(k), mine = Array.isArray(r.mine) ? r.mine.includes(k) : r.mine === k;
     return `<div class="rv-opt ${good ? 'good' : mine ? 'wrong' : ''}"><span class="letter">${LETTERS[k]}</span><span class="t">${esc(o)}</span>${good ? '<b>✓ certa</b>' : ''}${mine ? `<i>${good ? '· a tua' : '✗ a tua'}</i>` : ''}</div>`; }).join('')}</div>` : '';
   const img = r.image && r.type !== 'spot' ? qimgHtml(r.image) : r.type === 'spot' && r.image ? spotHtml({ image: r.image, spots: (r.solution.zones || []).length }, Array.isArray(r.mine) ? r.mine : [], r.solution.zones) : '';
   return `<div id="rvBox" style="width:100%"><h2 style="margin:12px 0 2px">As respostas corretas</h2>
@@ -778,6 +781,7 @@ function exStatus(i, final) {
   if (q.type === 'cross') return q.cross.words.every((wd, k) => String((Array.isArray(v) && v[k]) || '').length >= wd.len) ? 'full' : 'part';
   if (q.type === 'spot') return Array.isArray(v) && v.length / 2 >= (q.spots || 1) ? 'full' : 'part';
   if (q.type === 'fill' || q.type === 'match') return Array.isArray(v) && v.every(x => x != null && x !== '') ? 'full' : 'part';
+  if (q.type === 'mc' && q.multi) return Array.isArray(v) && v.length >= q.multi ? 'full' : 'part';
   return 'full';
 }
 // o ícone (.ex-ico) é um círculo cheio, meio cheio ou vazio, desenhado no CSS (não depende da letra do telemóvel)
@@ -919,6 +923,18 @@ function renderExam() {
   exClockStart();
 }
 
+function renderFeedback(fb) {
+  exOverlay(''); document.body.classList.remove('exam-on'); clearInterval(exPollT);
+  const url = '/f/' + encodeURIComponent(fb.code), key = 'fbGo:' + fb.code + ':' + fb.at;
+  let gone = false; try { gone = !!sessionStorage.getItem(key); } catch {}
+  set('fb' + key + gone, `<div class="logo">🎯 <span>Quiz</span></div><div class="middle"><div class="big-emoji pop-in">💬</div>
+    <h1>${esc(fb.title || 'Feedback da formação')}</h1>
+    <p>${gone ? 'Se já respondeste, obrigado! Podes fechar esta página.' : 'A tua opinião é anónima e ajuda a melhorar a formação.'}</p>
+    <a class="btn primary" id="fbGo" href="${url}" style="width:100%;text-align:center">💬 ${gone ? 'Abrir o questionário outra vez' : 'Responder ao questionário'}</a></div>`, () => {
+    $('#fbGo').onclick = () => { try { sessionStorage.setItem(key, '1'); } catch {} };
+    if (!gone) setTimeout(() => { try { sessionStorage.setItem(key, '1'); } catch {} if ($('#fbGo')) location.href = url; }, 1500);
+  });
+}
 const isOpinion = q => { const t = (q && q.type) || 'mc'; return t === 'scale' || t === 'cloud' || (t === 'rank' && !q.ordered) || (t === 'mc' && !!q.poll); };
 const optLabel = (opts, i) => opts && opts[i] ? `${LETTERS[i]}) ${esc(opts[i])}` : LETTERS[i];
 const onScreenNote = `<div class="on-screen pop-in">👀 A pergunta e as opções estão no <b>ecrã do formador</b>.<br>Responde aqui com a letra.</div>`;
@@ -1414,6 +1430,28 @@ function answerWidget(q, cur, exam) {
       },
     };
   }
+  // escolha múltipla com várias certas: toca-se em várias opções e guarda-se (na avaliação guarda-se também sozinho)
+  if (t === 'mc' && q.multi) {
+    const N = q.multi;
+    let sel = Array.isArray(cur) ? cur.slice() : cur != null ? [cur] : [];
+    const btnTxt = () => sel.length < N ? `Escolhe mais ${N - sel.length}` : exam ? '💾 Guardar resposta' : '✅ Enviar';
+    return {
+      draft: () => sel.length ? sel.slice().sort((a, b) => a - b) : null,
+      html: `<p class="center mc-multi-tip">☑️ Escolhe <b>${N}</b> opções</p><div class="answers mc-multi ${exam ? 'ex-answers' : ''} ${!q.hidden && q.options.some(o => String(o).length > 38) ? 'long' : ''} ${q.hidden ? 'letters-only' : ''}">${q.options.map((o, i) => `<button class="ans opt-${i} ${sel.includes(i) ? 'sel' : sel.length ? 'unsel' : ''}" data-i="${i}"><span class="letter">${sel.includes(i) ? '✓' : LETTERS[i]}</span>${esc(o)}</button>`).join('')}</div>
+        <button class="btn primary ${sel.length < N ? 'wait' : ''}" id="mcSend" style="width:100%;margin-top:6px">${btnTxt()}</button>`,
+      bind: on => {
+        const paint = () => { $$('.mc-multi .ans').forEach(b => { const i = +b.dataset.i, on1 = sel.includes(i); b.classList.toggle('sel', on1); b.classList.toggle('unsel', !on1 && sel.length > 0); b.querySelector('.letter').textContent = on1 ? '✓' : LETTERS[i]; }); const sb = $('#mcSend'); sb.textContent = btnTxt(); sb.classList.toggle('wait', sel.length < N); };
+        $$('.mc-multi .ans').forEach(b => b.onclick = () => {
+          const i = +b.dataset.i;
+          if (sel.includes(i)) sel = sel.filter(x => x !== i);
+          else if (sel.length >= N) return toast(`Só podes escolher ${N}. Toca numa escolhida para a tirar.`);
+          else sel.push(i);
+          Sound.play('pop'); paint();
+        });
+        $('#mcSend').onclick = () => { if (!sel.length || (!exam && sel.length < N)) return toast(`Escolhe ${N} opções.`); on(sel.slice().sort((a, b) => a - b), $('#mcSend')); };
+      },
+    };
+  }
   // escolha múltipla / verdadeiro-falso
   return {
     html: `<div class="answers ${exam ? 'ex-answers' : ''} ${q.options.length === 2 ? 'n2' : ''} ${!q.hidden && q.options.some(o => String(o).length > 38) ? 'long' : ''} ${q.hidden ? 'letters-only' : ''}">${q.options.map((o, i) => `<button class="ans opt-${i} ${exam ? (cur === i ? 'sel' : cur != null ? 'unsel' : '') : 'pop-in'}" style="animation-delay:${i * 70}ms" data-i="${i}"><span class="letter">${LETTERS[i]}</span>${esc(o)}</button>`).join('')}</div>`,
@@ -1525,6 +1563,7 @@ function answerSummary(q, v) {
   if (t === 'guess') return (v || []).map(esc).join(' → ');
   if (t === 'hangman') return 'Letras: ' + (v || []).map(esc).join(' ');
   if (t === 'number') return `<b style="font-size:1.6em">${esc(Number(v).toLocaleString('pt-PT'))}</b>`;
+  if (t === 'mc' && Array.isArray(v)) return v.map(i => optLabel(q.options, i)).join('<br>');
   if (t === 'match') return `<div style="text-align:left">${(q.lefts || []).map((l, i) => { const r = (q.rights || [])[(v || [])[i]]; return `${esc(l)} → ${r ? `<b>${r.letter}</b> ${esc(r.text)}` : '—'}`; }).join('<br>')}</div>`;
   if (t === 'spot') return `🎯 ${(q.spots || 1) > 1 ? `Marcaste ${(v || []).length / 2} de ${q.spots} sítios` : 'Tocaste na imagem'}${spotHtml(q, v, null)}`;
   if (t === 'cross') return `<div style="text-align:left">${q.cross.words.map((w, k) => `${w.n}${w.dir === 'a' ? '→' : '↓'} ${esc((v || [])[k] || '—')}`).join('<br>')}</div>`;

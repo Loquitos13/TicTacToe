@@ -436,8 +436,9 @@ function hostView() {
   // escolha múltipla / V-F: por opção; escala: por valor 1..5
   const slots = !q ? [] : qt === 'scale' ? Array.from({ length: q.scaleTo === 10 ? 10 : 5 }, (_, i) => i + 1) : (qt === 'mc' || qt === 'tf') ? q.options.map((_, i) => i) : [];
   const pick = a => qt === 'scale' ? a.value : a.option;
-  const counts = slots.map(v => Object.values(ans).filter(a => pick(a) === v).length);
-  const whoByOption = slots.map(v => Object.entries(ans).filter(([, a]) => pick(a) === v).map(([sid]) => sid));
+  const has = (a, v) => Array.isArray(a.value) && qt === 'mc' ? a.value.includes(v) : pick(a) === v;   // várias certas: conta em cada opção escolhida
+  const counts = slots.map(v => Object.values(ans).filter(a => has(a, v)).length);
+  const whoByOption = slots.map(v => Object.entries(ans).filter(([, a]) => has(a, v)).map(([sid]) => sid));
   const extra = { askedIds: session.asked.map(i => (session.questions[i] || {}).id) };   // diapositivos do PowerPoint
   if (qt === 'potato') extra.potato = potatoView(true);
   if (qt === 'fill') extra.fillStats = q.blanks.map((w, b) => ({ word: w, right: Object.values(ans).filter(a => Q.wordKey((a.value || [])[b]) === Q.wordKey(w)).length }));
@@ -504,7 +505,7 @@ function hostView() {
   return {
     session: {
       examProgress,
-      id: session.id, code: session.code, quizTitle: session.quizTitle, quizId: session.quizId, courseId: session.courseId, courseName: session.courseName, phase: session.phase, qIndex: session.qIndex,
+      id: session.id, code: session.code, quizTitle: session.quizTitle, quizId: session.quizId, courseId: session.courseId, courseName: session.courseName, phase: session.phase, qIndex: session.qIndex, feedback: session.feedback || null,
       room: (session.room ? session.room.runs : [{ id: session.id, quizId: session.quizId, title: session.quizTitle }]).map(r => ({ quizId: r.quizId, title: r.title, state: r.id === session.id ? 'cur' : r.state || 'left' })),
       total: session.questions.length, settings: session.settings,
       question: q, remainingMs: session.deadline ? Math.max(0, session.deadline - Date.now()) : session.qPausedLeft || 0, qNotStarted: !!session.qNotStarted, qPaused: !!session.qPausedLeft || !!(session.potato && session.potato.qIndex === session.qIndex && session.potato.status === 'paused'),
@@ -547,7 +548,7 @@ function playerView(p) {
   const showScore = !held && (rv === 'each' || (revealEnd && isEnd)); // a pontuação denunciaria as respostas certas
   const showPos = !held && !session.settings.noRanking && (rv === 'each' || isEnd);
   const v = {
-    session: { id: session.id, quizTitle: session.quizTitle, courseName: session.courseName, phase: session.phase, qIndex: session.qIndex, total: session.questions.length, settings: session.settings },
+    session: { id: session.id, quizTitle: session.quizTitle, courseName: session.courseName, phase: session.phase, qIndex: session.qIndex, total: session.questions.length, settings: session.settings, feedback: session.feedback || null },
     me: {
       studentId: p.studentId, name: p.name, photo: p.photo,
       // "sem ranking": ninguém recebe posições
@@ -661,7 +662,7 @@ function rosterForPlayers(sk) {
   if (!session) return { session: null };
   if (!codeOk(sk && sk.data.code)) return { session: null, badCode: !!(sk && sk.data.code) };
   // só a informação da sessão: a lista da turma (nomes e fotos) não é enviada a quem entra
-  return { session: { id: session.id, quizTitle: session.quizTitle, courseName: session.courseName, phase: session.phase, anonymous: !!session.settings.anonymous, runs: session.room ? session.room.runs.map(r => r.id) : [session.id] } };
+  return { session: { id: session.id, quizTitle: session.quizTitle, courseName: session.courseName, phase: session.phase, anonymous: !!session.settings.anonymous, runs: session.room ? session.room.runs.map(r => r.id) : [session.id], feedback: session.feedback || null } };
 }
 
 // Nomes comparados sem acentos, maiúsculas ou espaços a mais ("joao goncalves" = "João Gonçalves").
@@ -1254,7 +1255,7 @@ function auth(req, res, next) {
 }
 
 // Questionários de feedback anónimos (módulo à parte)
-require('./feedback')(app, { auth, DATA_DIR });
+const FEEDBACK = require('./feedback')(app, { auth, DATA_DIR });
 // Músicas do formador (painel do formador → 🎵 Músicas): a lista vai para todos os ecrãs do formador
 const music = require('./musicas')(app, { auth, DATA_DIR, UPLOADS, notify: v => io && io.to('hosts').emit('music', v) });
 
@@ -1671,10 +1672,24 @@ io.on('connection', socket => {
     };
     socket.on('host:start', guard(doStart));
     // 📚 outro questionário na mesma sessão: o mesmo código, e quem já entrou continua ligado
+    // 💬 feedback na mesma sessão: os telemóveis passam para o questionário de feedback (anónimo, à parte dos resultados)
+    socket.on('host:feedback', guard((d, cb) => {
+      if (typeof cb !== 'function') cb = () => {};
+      if (!session) return cb({ error: 'Não há sessão aberta.' });
+      const id = d && typeof d === 'object' ? d.id : null;
+      if (!id) { session.feedback = null; broadcast(); return cb({ ok: true }); }
+      const f = FEEDBACK.find(String(id));
+      if (!f) return cb({ error: 'Esse questionário de feedback já não existe.' });
+      FEEDBACK.open(f);
+      session.feedback = { code: f.code, title: f.title, at: Date.now() };
+      broadcast(); cb({ ok: true, code: f.code });
+    }));
     socket.on('host:switch', guard((d, cb) => {
       if (typeof cb !== 'function') cb = () => {};
       const { quizId, settings, setup, fresh } = d && typeof d === 'object' ? d : {};
-      cb(switchQuiz(quizId, { settings, setup, fresh: !!fresh }));
+      const r = switchQuiz(quizId, { settings, setup, fresh: !!fresh });
+      if (session && !(r && r.error)) { session.feedback = null; broadcast(); }   // outro questionário: os telemóveis saem do feedback
+      cb(r);
     }));
 
     // Diapositivo do PowerPoint a ser apresentado: { quizId, role: 'join' | 'question' | 'final', qid, mode, force }

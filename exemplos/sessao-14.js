@@ -1,7 +1,7 @@
 // Sessão 14 · três questionários para a mesma sessão (mesmo código, os formandos não voltam a entrar):
 //   1.ª parte — RGPD e proteção de dados: as perguntas da apresentação (diagnóstico, quizzes, mito ou facto) e os jogos do RGPD
 //   2.ª parte — Revisão de todos os temas da UC 00294 (38 perguntas, duas por tema), antes da avaliação final
-//   3.ª parte — Avaliação final (29 perguntas, 6 com imagem): tempo geral, cada um ao seu ritmo, pode voltar atrás e mudar
+//   3.ª parte — Avaliação final (35 perguntas, 6 com imagem): tempo geral, cada um ao seu ritmo, pode voltar atrás e mudar
 // node exemplos/sessao-14.js  → cria exemplos/sessao-14.json, sessao-14-revisao.json e sessao-14-avaliacao.json (prontos a importar)
 // Na sessão: abre a 1.ª parte e, no intervalo, «📚 Questionário» → Revisão, e depois «📚 Questionário» → Avaliação final.
 const fs = require('fs'), path = require('path');
@@ -284,7 +284,7 @@ const revisao = [
 ];
 
 // confere com o documento do formador: as respostas, os tipos e o número de letras das palavras secretas
-const answerOf = q => q.type === 'tf' ? (q.correct[0] ? 'F' : 'V') : q.type === 'mc' ? L[q.correct[0]] : q.type === 'guess' ? q.answer : q.type.toUpperCase();
+const answerOf = q => q.type === 'tf' ? (q.correct[0] ? 'F' : 'V') : q.type === 'mc' ? q.correct.map(i => L[i]).join('') : q.type === 'guess' ? q.answer : q.type.toUpperCase();
 const keyV = revisao.map(answerOf).join(' ');
 const expected = 'V D V A V NETIQUETA C V B V D F B F V A MATCH V C F ANEXO D MATCH V A FILL V C B F RANK V D VERSÕES SPOT F B ANONIMIZAR';
 if (keyV !== expected) throw new Error('Revisão: respostas trocadas:\n' + keyV + '\n' + expected);
@@ -303,7 +303,7 @@ for (const q of [...rgpd, ...revisao]) {
 }
 
 // =====================================================================================================
-// 3.ª parte · Avaliação final (29 perguntas; as 6 de «encontrar o erro» têm a imagem na pergunta)
+// 3.ª parte · Avaliação final (35 perguntas; as 6 de «encontrar o erro» têm a imagem na pergunta)
 // Tudo automático: cada formando recebe as perguntas no telemóvel e responde ao seu ritmo, com tempo geral;
 // pode voltar atrás e mudar as respostas até entregar. No fim vê a nota (0 a 20) e as respostas certas.
 // =====================================================================================================
@@ -311,6 +311,8 @@ const png = f => 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname,
 // encontrar o erro: escolha múltipla com a imagem (as letras A a D das imagens são as das opções; as opções não se baralham)
 const erro = (file, text, options, letter) => ({ ...mc(text, options, L.indexOf(letter), null, 60), image: png(file) });
 const completar = (text, extra) => ({ type: 'fill', text, options: extra, time: 90 });
+// escolha múltipla com várias certas: o formando escolhe tantas quantas as certas (cada errada desconta)
+const duas = (text, options, certas) => ({ type: 'mc', text, options, correct: certas, multi: true, time: 60 });
 const ordenar = (text, steps) => ({ type: 'rank', ordered: true, text, options: steps, time: 60 }); // pela ordem certa; no telemóvel aparecem baralhados
 
 const avaliacao = [
@@ -380,31 +382,53 @@ const avaliacao = [
     ['24', '5', '7', 'ano']),
   // 23
   tf('Antes de publicar uma fotografia, deve verificar se no fundo aparecem documentos, moradas ou outras pessoas.', V),
-  // 24 (n.º 25 da lista)
+  // 24 (duas certas)
+  duas('Quais destas informações são dados pessoais? Escolha as duas certas.',
+    ['A fotografia de um cliente', 'O horário de abertura da loja', 'O email ana.ferreira@gmail.com', 'O preço de uma revisão'], [0, 2]),
+  // 25
   erro('avaliacao-acesso.png', 'Esta fatura vai ser partilhada só com a contabilista, que vai ser adicionada pelo email. Em «Acesso geral», que opção deve ficar escolhida?',
     ['Restrito', 'Qualquer pessoa com o link', 'Adicionar pessoas, grupos…', 'Concluído'], 'A'),
-  // 25 (n.º 27)
+  // 26
+  tf('Se o endereço de um site começa por https e tem um cadeado, isso garante que o site é verdadeiro e não é uma burla.', F),
+  // 27
   mc('O que é a verificação em dois passos (autenticação de dois fatores)?',
     ['Usar duas palavras-passe iguais em dois sites', 'Além da palavra-passe, confirmar a entrada com um segundo passo, como um código no telemóvel', 'Mudar a palavra-passe duas vezes por ano', 'Escrever a palavra-passe duas vezes ao criar a conta'], 1, null, 45),
-  // 26 (n.º 29)
+  // 28
+  ligar('Na folha de cálculo, ligue cada função ao que ela calcula.', [
+    ['SOMA', 'O total de vários valores'],
+    ['MÉDIA', 'O valor médio'],
+    ['MÁXIMO', 'O maior valor'],
+    ['CONTAR.SE', 'Quantas células cumprem uma condição']]),
+  // 29
   mc('Numa folha de cálculo do Google partilhada, quer impedir que os colegas alterem a coluna dos preços. O que usa?',
     ['Formatar › Cor de fundo', 'Dados › Proteger páginas e intervalos', 'Inserir › Gráfico', 'Ver › Zoom'], 1, null, 45),
-  // 27 (n.º 31)
+  // 30
+  tf('Ter a única cópia de segurança no mesmo computador onde estão os ficheiros originais é suficiente para não perder nada.', F),
+  // 31
   mc('No Google, quer procurar «violação de dados» só nas páginas do site da CNPD. O que escreve?',
     ['violação de dados cnpd', 'site:cnpd.pt violação de dados', '"cnpd" + violação', 'violação de dados -cnpd.pt'], 1, null, 45),
-  // 28 (n.º 32)
+  // 32
   mc('Qual destes nomes de ficheiro é o mais bem organizado para arquivar uma fatura?',
     ['fatura final final2.pdf', 'scan0042.pdf', '2027-01-12_Fatura_PneuSul_118.pdf', 'documento novo.pdf'], 2, null, 45),
-  // 29 (n.º 35)
+  // 33 (duas certas)
+  duas('Quais destas são bases legais do RGPD para tratar dados pessoais? Escolha as duas certas.',
+    ['O contrato com o cliente', 'A curiosidade de um funcionário', 'O consentimento da pessoa', 'Os dados estarem publicados nas redes sociais'], [0, 2]),
+  // 34
+  ligar('Ligue cada direito do RGPD ao que a pessoa pode pedir.', [
+    ['Acesso', 'Uma cópia dos seus dados'],
+    ['Retificação', 'Corrigir dados errados'],
+    ['Apagamento', 'Apagar os dados que já não são precisos'],
+    ['Oposição', 'Deixar de receber publicidade']]),
+  // 35
   mc('Numa mensagem de trabalho ou num diapositivo, escrever frases inteiras em MAIÚSCULAS:',
     ['Torna o texto mais fácil de ler', 'É lido como se estivesse a gritar e cansa quem lê', 'É obrigatório nos títulos', 'Não faz diferença nenhuma'], 1, null, 45),
 ];
 // confere com a lista da avaliação: as respostas, os tipos, as palavras dos espaços e o número de letras
 const keyA = avaliacao.map(answerOf).join(' ');
-const expectedA = 'V PLÁGIO B MATCH FILL PHISHING D A MATCH RESTRITO MATCH V RANK A B FILL B D PSEUDONIMIZAR A RANK FILL V A B B B C B';
+const expectedA = 'V PLÁGIO B MATCH FILL PHISHING D A MATCH RESTRITO MATCH V RANK A B FILL B D PSEUDONIMIZAR A RANK FILL V AC A F B MATCH B F B C AC MATCH B';
 if (keyA !== expectedA) throw new Error('Avaliação: respostas trocadas:\n' + keyA + '\n' + expectedA);
 const countA = t => avaliacao.filter(q => q.type === t).length;
-const wantA = { tf: 3, guess: 4, mc: 14, match: 3, fill: 3, rank: 2 };
+const wantA = { tf: 5, guess: 4, mc: 16, match: 5, fill: 3, rank: 2 };
 for (const [t, n] of Object.entries(wantA)) if (countA(t) !== n) throw new Error(`Avaliação: ${t} = ${countA(t)} (devia ser ${n})`);
 if (avaliacao.filter(q => q.image).length !== 6) throw new Error('Avaliação: faltam imagens');
 const blanks = q => [...q.text.matchAll(/\[\[([^\]]+?)\]\]/g)].map(m => m[1]).join(' · ');
