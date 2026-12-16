@@ -12,7 +12,7 @@ function codeScreen(msg) {
   $('#cf').onsubmit = e => { e.preventDefault(); const c = $('#cd').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c) location.search = '?c=' + c; };
 }
 function msgScreen(emoji, title, text, extra = '') {
-  app.innerHTML = logo + `<div class="middle"><div class="big-emoji pop-in">${emoji}</div><h1>${title}</h1><p>${text}</p>${extra}</div>`;
+  app.innerHTML = logo + `<div class="middle">${emoji ? `<div class="big-emoji pop-in">${emoji}</div>` : ''}<h1>${title}</h1><p>${text}</p>${extra}</div>`;
 }
 
 async function load() {
@@ -101,7 +101,7 @@ async function submit() {
   doneScreen(false);
 }
 function doneScreen(already) {
-  msgScreen(already ? '✅' : '💜', already ? 'Já respondeste' : 'Obrigado!',
+  msgScreen(already ? '✅' : '', already ? 'Já respondeste' : 'Obrigado!',
     already ? 'Já enviaste o teu feedback a partir deste telemóvel. Obrigado!' : 'O teu feedback foi enviado de forma anónima.<br>Ajuda mesmo a melhorar a formação.',
     already ? '<button class="link" id="again">Este telemóvel é partilhado: responder outra pessoa</button>' : '');
   const a = $('#again'); if (a) a.onclick = () => { if (confirm('Responder de novo só faz sentido se outra pessoa estiver a usar este telemóvel. Continuar?')) { store.del(DONE); render(); } };
