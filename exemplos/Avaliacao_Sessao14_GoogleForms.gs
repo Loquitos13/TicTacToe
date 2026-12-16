@@ -4,6 +4,9 @@
  * Guardar → escolha a função criarAvaliacao → Executar → autorize com a sua conta Google.
  * No fim, em «Registo de execução», aparecem o link para os formandos e o link para editar.
  */
+// Se o editor tiver escolhida a função myFunction, também funciona.
+function myFunction() { criarAvaliacao(); }
+
 function criarAvaliacao() {
   var PTS = 60;
   var form = FormApp.create("Sessão 14 · Avaliação final (UC 00294)");
