@@ -145,7 +145,13 @@ async function admin(req, env, url) {
       ${forms.map((f, i) => `<div class="card row"><div style="flex:1;min-width:200px"><b>${esc(f.title)}</b> <span class="tag ${f.open ? '' : 'off'}">${f.open ? '🟢 aberto' : 'fechado'}</span><br>
         <span class="muted">${counts[i]} respostas · <a href="${origin}/f/${f.code}" target="_blank">${esc(origin)}/f/${f.code}</a></span></div>
         <a class="btn" href="/f-admin/r/${f.code}">📊 Resultados</a><button class="btn g" data-t="${f.open ? 'close' : 'open'}" data-c="${f.code}">${f.open ? '⏹ Fechar' : '▶ Abrir'}</button></div>`).join('') || '<div class="card muted">Ainda não importaste nenhum questionário.</div>'}
-      <div class="card"><h2 style="margin-top:0">📥 Importar da app</h2>
+      <div class="card"><h2 style="margin-top:0">⚡ Importar direto da app</h2>
+        <p>Com a app ligada no computador (túnel aberto): escreve a palavra-passe da app (a mesma do painel do formador) e carrega em «Ver questionários».</p>
+        <p class="row"><label>Palavra-passe da app: <input type="password" id="qp" autocomplete="off"></label> <button id="ql">🔎 Ver questionários</button></p>
+        <p class="row"><label>Questionário: <select id="qs"></select></label> <button id="qi">⚡ Importar com as respostas</button></p>
+        <p><label><input type="checkbox" id="qc" checked> Acrescentar no fim «Comentários ou sugestões» (resposta livre), se não houver</label></p>
+        <span id="qm" class="muted"></span></div>
+      <div class="card"><h2 style="margin-top:0">📥 Importar de ficheiros</h2>
         <p>Na pasta da app, em <b>data</b>: escolhe o <b>feedback.json</b> e, se já houver respostas, o ficheiro da pasta <b>data/feedback</b> desse questionário (o nome é o id do questionário).</p>
         <p class="row"><label>Questionários (data/feedback.json): <input type="file" id="ff" accept=".json"></label></p>
         <p class="row"><label>Questionário: <select id="fs"></select></label></p>
@@ -166,6 +172,26 @@ async function admin(req, env, url) {
           const j = await r.json().catch(() => ({}));
           $('#fm').textContent = r.ok ? ('✅ Importado ' + j.code + (j.already ? ' (já existia: atualizei as perguntas; as respostas ficaram como estavam)' : ' com ' + j.imported + ' respostas antigas')) : ('❌ ' + (j.error || 'Erro'));
           if (r.ok) setTimeout(() => location.reload(), 1500);
+        };
+        let qforms = [];
+        const qh = () => ({ 'x-host-password': $('#qp').value });
+        $('#ql').onclick = async () => {
+          $('#qm').textContent = 'A ligar à app…';
+          const r = await fetch('/api/feedback', { headers: qh() }).catch(() => null);
+          if (!r || !r.ok) return $('#qm').textContent = r && (r.status === 401 || r.status === 403) ? '❌ Palavra-passe errada.' : '❌ A app não respondeu. Está ligada com o túnel aberto?';
+          qforms = await r.json();
+          $('#qs').innerHTML = qforms.map((f, i) => '<option value="' + i + '"' + (f.code === 'U7DZY' ? ' selected' : '') + '>' + (f.title || '').replace(/</g, '&lt;') + ' · ' + f.code + ' · ' + (f.responses || 0) + ' respostas</option>').join('');
+          $('#qm').textContent = '✅ ' + qforms.length + ' questionários na app. Escolhe e carrega em «Importar».';
+        };
+        $('#qi').onclick = async () => {
+          const f = qforms[+$('#qs').value]; if (!f) return $('#qm').textContent = 'Carrega primeiro em «Ver questionários».';
+          const r = await fetch('/api/feedback/' + encodeURIComponent(f.id) + '/results', { headers: qh() }).catch(() => null);
+          if (!r || !r.ok) return $('#qm').textContent = '❌ Não consegui ler as respostas na app.';
+          const answers = (await r.json()).answers || [];
+          const r2 = await fetch('/f-admin/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ form: f, answers, addComment: $('#qc').checked }) });
+          const j = await r2.json().catch(() => ({}));
+          $('#qm').textContent = r2.ok ? ('✅ Importado ' + j.code + (j.already ? ' (já existia: atualizei as perguntas; as respostas ficaram como estavam)' : ' com ' + j.imported + ' respostas')) : ('❌ ' + (j.error || 'Erro'));
+          if (r2.ok) setTimeout(() => location.reload(), 2000);
         };
         document.querySelectorAll('[data-t]').forEach(b => b.onclick = async () => { await fetch('/f-admin/' + b.dataset.t + '/' + b.dataset.c, { method: 'POST' }); location.reload(); });
       </script>`));
