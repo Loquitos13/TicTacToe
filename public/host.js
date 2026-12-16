@@ -343,9 +343,24 @@ function joinedHtml() {
 }
 
 // ---------- modo tempo total: relógio e progresso de cada formando ----------
+// na avaliação: QR grande para quem saiu (ex.: caiu do Zoom) voltar a entrar com o mesmo nome
+document.addEventListener('click', e => {
+  if (!e.target || e.target.id !== 'exQrBtn' || !S) return;
+  const d = document.createElement('div'); d.className = 'dlg-bg';
+  d.innerHTML = `<div class="card" style="text-align:center;max-width:420px;margin:auto"><h3 style="margin-top:0">📱 Voltar à avaliação</h3>
+    <img src="/api/qr?url=${encodeURIComponent(sessionUrl())}" alt="QR code" style="width:300px;max-width:100%">
+    <p style="font-size:1.6em;margin:6px 0"><b>${esc(S.code)}</b></p><p class="muted" style="overflow-wrap:anywhere">${esc(sessionUrl())}</p>
+    <p class="muted">Entram com o mesmo nome e continuam com as respostas que já tinham.</p>
+    <button class="btn primary">Fechar</button></div>`;
+  Object.assign(d.style, { position: 'fixed', inset: '0', background: 'rgba(0,0,0,.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' });
+  d.onclick = ev => { if (ev.target === d || ev.target.tagName === 'BUTTON') d.remove(); };
+  document.body.appendChild(d);
+});
 function examHtml() {
   return `<div class="exam-top"><div class="exam-clock" id="examClock">--:--</div>
       <div class="exam-sub">para responder a todas as ${S.total} perguntas · cada um ao seu ritmo</div></div>
+    ${PROJ ? '' : `<p class="exam-rejoin noprint">Para quem saiu: <b>${esc(sessionUrl())}</b> · código <b>${esc(S.code)}</b>
+      <button class="btn small ghost" id="exQrBtn">📱 Mostrar QR</button></p>`}
     <div class="exam-stats" id="examStats">${examStatsHtml()}</div>
     <div class="exam-grid" id="examGrid">${examGridHtml()}</div>`;
 }
