@@ -1,0 +1,84 @@
+{
+  "title": "Questionário de satisfação (anónimo)",
+  "anonymous": true,
+  "setup": {
+    "sFinal": false,
+    "sMode": "manual",
+    "sRevEach": false,
+    "sPoll": true,
+    "sRanking": "none",
+    "sTeams": false,
+    "sWho": false
+  },
+  "questions": [
+    {
+      "type": "scale",
+      "text": "Os conteúdos da formação foram úteis para o meu dia a dia.",
+      "scaleTo": 5,
+      "scaleMin": "Discordo totalmente",
+      "scaleMax": "Concordo totalmente",
+      "time": 60
+    },
+    {
+      "type": "scale",
+      "text": "Os temas foram explicados de forma clara e fácil de perceber.",
+      "scaleTo": 5,
+      "scaleMin": "Discordo totalmente",
+      "scaleMax": "Concordo totalmente",
+      "time": 60
+    },
+    {
+      "type": "scale",
+      "text": "As atividades, os quizzes e os jogos ajudaram-me a aprender.",
+      "scaleTo": 5,
+      "scaleMin": "Discordo totalmente",
+      "scaleMax": "Concordo totalmente",
+      "time": 60
+    },
+    {
+      "type": "scale",
+      "text": "Os vídeos e os manuais ajudaram-me a perceber a matéria.",
+      "scaleTo": 5,
+      "scaleMin": "Discordo totalmente",
+      "scaleMax": "Concordo totalmente",
+      "time": 60
+    },
+    {
+      "type": "scale",
+      "text": "O formador esclareceu as dúvidas quando foi preciso.",
+      "scaleTo": 5,
+      "scaleMin": "Discordo totalmente",
+      "scaleMax": "Concordo totalmente",
+      "time": 60
+    },
+    {
+      "type": "scale",
+      "text": "O ritmo das sessões foi adequado para mim.",
+      "scaleTo": 5,
+      "scaleMin": "Discordo totalmente",
+      "scaleMax": "Concordo totalmente",
+      "time": 60
+    },
+    {
+      "type": "scale",
+      "text": "As sessões no Zoom correram sem grandes problemas técnicos.",
+      "scaleTo": 5,
+      "scaleMin": "Discordo totalmente",
+      "scaleMax": "Concordo totalmente",
+      "time": 60
+    },
+    {
+      "type": "scale",
+      "text": "Sinto-me mais à vontade a usar aplicações digitais depois desta formação.",
+      "scaleTo": 5,
+      "scaleMin": "Discordo totalmente",
+      "scaleMax": "Concordo totalmente",
+      "time": 60
+    },
+    {
+      "type": "open",
+      "text": "Comentários ou sugestões (opcional)",
+      "time": 120
+    }
+  ]
+}
