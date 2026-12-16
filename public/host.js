@@ -831,7 +831,7 @@ function teamPodiumHtml(final) {
 function endHtml() {
   // 🎓 avaliação final: sem pódio nem lugares
   if (S.settings.final) return `<div class="big-msg slide-up">🎓 Avaliação terminada!</div><p class="center" style="font-size:1.4em">As respostas de todos ficaram guardadas.<br>Obrigado a todos!</p>`;
-  if (!S.settings.finalPodium) return `<div class="big-msg slide-up">🎉 Fim do quiz!</div><p class="center" style="font-size:1.4em">Obrigado a todos pela participação! 💜</p>`;
+  if (!S.settings.finalPodium) return `<div class="big-msg slide-up">🎉 Fim do quiz!</div><p class="center" style="font-size:1.4em">Obrigado a todos pela participação!</p>`;
   if (S.settings.teams) return `<div class="big-msg slide-up" style="font-size:2.6em;margin:0">🎉 Equipa vencedora! 🏆</div>` + teamPodiumHtml(true);
   return `<div class="big-msg slide-up" style="font-size:2.6em;margin:0">🎉 Fim do quiz! 🏆</div>` + podiumHtml(S.ranking.slice(0, 5), true);
 }
