@@ -40,12 +40,13 @@ module.exports = function feedback(app, { auth, DATA_DIR }) {
     return {
       id: old ? old.id : uid(), code: old ? old.code : newCode(),
       title: str(f.title, 150) || 'Feedback da formação', intro: str(f.intro, 1000), course: str(f.course, 150),
+      askName: !!f.askName,   // os formandos podem escrever o nome, se quiserem (sem nome, a resposta é anónima)
       questions: (Array.isArray(f.questions) ? f.questions : []).slice(0, 60).map(cleanQuestion).filter(Boolean),
       open: old ? old.open : false, createdAt: old ? old.createdAt : new Date().toISOString().slice(0, 10),
     };
   }
   const summary = f => ({ ...f, responses: answersOf(f.id).length });
-  const publicForm = f => ({ title: f.title, intro: f.intro, course: f.course, questions: f.questions });
+  const publicForm = f => ({ title: f.title, intro: f.intro, course: f.course, askName: !!f.askName, questions: f.questions });
 
   // ---------- Formador ----------
   app.get('/api/feedback', auth, (req, res) => res.json(store.forms.map(summary)));
@@ -76,8 +77,9 @@ module.exports = function feedback(app, { auth, DATA_DIR }) {
   app.get('/api/feedback/:id/csv', auth, (req, res) => {
     const f = store.forms.find(f => f.id === req.params.id); if (!f) return res.status(404).end();
     const cell = v => { let s = Array.isArray(v) ? v.join('; ') : v === true ? 'Verdadeiro' : v === false ? 'Falso' : String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-    const rows = [['Resposta', ...f.questions.map((q, i) => `${i + 1}. ${q.text}`)].map(cell).join(';')];
-    shuffled(answersOf(f.id)).forEach((a, i) => rows.push([cell(i + 1), ...f.questions.map(q => cell(a[q.id]))].join(';')));
+    const all = shuffled(answersOf(f.id)), withName = f.askName || all.some(a => a._name);
+    const rows = [['Resposta', ...(withName ? ['Nome'] : []), ...f.questions.map((q, i) => `${i + 1}. ${q.text}`)].map(cell).join(';')];
+    all.forEach((a, i) => rows.push([cell(i + 1), ...(withName ? [cell(a._name || '(anónimo)')] : []), ...f.questions.map(q => cell(a[q.id]))].join(';')));
     const name = f.title.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\w\-]+/g, '_').slice(0, 60);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="Feedback_${name}.csv"`);
@@ -115,6 +117,7 @@ module.exports = function feedback(app, { auth, DATA_DIR }) {
       if (v == null && q.required) return res.status(400).json({ error: `Falta responder: "${q.text}"`, missing: q.id });
       if (v != null) out[q.id] = v;
     }
+    if (f.askName) { const nm = str(req.body && req.body.name, 80); if (nm) out._name = nm; }   // nome opcional
     const list = answersOf(f.id); list.push(out); saveAnswers(f.id, list);
     res.json({ ok: true });
   });

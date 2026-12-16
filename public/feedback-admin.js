@@ -8,18 +8,18 @@ const fbLink = f => `${(joinUrl || location.origin).replace(/\/$/, '')}/f/${f.co
 function fbTemplate() {
   const s = (text, scaleMin, scaleMax) => ({ id: fbUid(), type: 'scale', text, scaleMin, scaleMax, required: true });
   return {
-    title: 'Avaliação da formação', course: '', intro: 'Queremos saber a tua opinião sincera sobre esta formação. Demora 2 minutos.',
+    title: 'Questionário de satisfação', course: '', askName: true,
+    intro: 'Pode responder de forma anónima: o nome é opcional. As respostas servem só para melhorar as próximas formações. Responda de 1 a 5, em que 1 = Discordo totalmente e 5 = Concordo totalmente.',
     questions: [
-      s('De forma geral, como avalias a formação?', 'Muito fraca', 'Excelente'),
-      s('Os conteúdos foram úteis para o teu trabalho?', 'Nada úteis', 'Muito úteis'),
-      s('Como avalias o formador (clareza, domínio do tema, disponibilidade)?', 'Muito fraco', 'Excelente'),
-      s('A duração da formação foi adequada?', 'Nada adequada', 'Totalmente adequada'),
-      s('Como avalias a sala, os equipamentos e os materiais?', 'Muito fracos', 'Excelentes'),
-      { id: fbUid(), type: 'choice', text: 'O ritmo da formação foi…', options: ['Demasiado lento', 'Adequado', 'Demasiado rápido'], required: true },
-      { id: fbUid(), type: 'tf', text: 'Recomendarias esta formação a um colega.', required: true },
-      { id: fbUid(), type: 'open', text: 'O que mais gostaste?', required: false },
-      { id: fbUid(), type: 'open', text: 'O que podia ser melhorado?', required: false },
-    ],
+      'Os conteúdos da formação foram úteis para o meu dia a dia.',
+      'Os temas foram explicados de forma clara e fácil de perceber.',
+      'As atividades, os quizzes e os jogos ajudaram-me a aprender.',
+      'Os vídeos e os manuais ajudaram-me a perceber a matéria.',
+      'O formador esclareceu as dúvidas quando foi preciso.',
+      'O ritmo das sessões foi adequado para mim.',
+      'As sessões no Zoom correram sem grandes problemas técnicos.',
+      'Sinto-me mais à vontade a usar aplicações digitais depois desta formação.',
+    ].map(t => s(t, 'Discordo totalmente', 'Concordo totalmente')),
   };
 }
 
@@ -77,12 +77,13 @@ function fbEditor(el) {
       <label>Título<input type="text" id="fbTitle" style="width:100%" value="${esc(f.title)}"></label>
       <label>Curso / turma <small class="muted">(opcional)</small><input type="text" id="fbCourse" list="fbCourses" style="width:100%" value="${esc(f.course || '')}" placeholder="ex.: Técnico de Vendas — turma de março">
         <datalist id="fbCourses">${(typeof courses !== 'undefined' ? courses : []).map(c => `<option value="${esc(c.name)}">`).join('')}</datalist></label></div>
-    <label style="display:block;margin-top:10px">Mensagem de abertura <small class="muted">(opcional)</small><textarea id="fbIntro" rows="2" style="width:100%">${esc(f.intro || '')}</textarea></label></div>
+    <label style="display:block;margin-top:10px">Mensagem de abertura <small class="muted">(opcional)</small><textarea id="fbIntro" rows="2" style="width:100%">${esc(f.intro || '')}</textarea></label>
+    <label class="switch" style="margin-top:10px"><input type="checkbox" id="fbAskName" ${f.askName ? 'checked' : ''}> ✍️ Os formandos podem escrever o nome, se quiserem <small class="muted">(sem nome, a resposta fica anónima)</small></label></div>
     <div id="fbQs">${f.questions.map(qHtml).join('')}</div>
     <div class="row" style="margin-top:14px">${locked ? '' : '<button class="btn" id="fbAdd">+ Acrescentar pergunta</button>'}<span class="grow"></span>
       <button class="btn" id="fbCancel">Cancelar</button><button class="btn primary" id="fbSave">💾 Guardar</button></div>`;
   const collect = () => {
-    f.title = $('#fbTitle').value; f.course = $('#fbCourse').value; f.intro = $('#fbIntro').value;
+    f.title = $('#fbTitle').value; f.course = $('#fbCourse').value; f.intro = $('#fbIntro').value; f.askName = $('#fbAskName').checked;
     $$('.fb-q').forEach(box => {
       const q = f.questions[+box.dataset.i];
       q.type = $('.fbType', box).value; q.text = $('.fbText', box).value; q.required = $('.fbReq', box).checked;
@@ -167,10 +168,12 @@ async function fbResults(el) {
   el.innerHTML = `<div class="card fb-res-head"><div class="row noprint"><button class="btn small" id="fbBack">← Voltar</button><span class="grow"></span>
       <button class="btn small" id="fbRefresh">🔄 Atualizar</button><button class="btn small" id="fbCsv">⬇ Excel (CSV)</button><button class="btn small" id="fbPrint">🖨 Imprimir / PDF</button></div>
     <h2 style="margin:10px 0 2px">📊 ${esc(f.title)}</h2>
-    <p class="muted" style="margin:0">${f.course ? '🎓 ' + esc(f.course) + ' · ' : ''}${new Date().toLocaleDateString('pt-PT')} · respostas anónimas</p>
+    <p class="muted" style="margin:0">${f.course ? '🎓 ' + esc(f.course) + ' · ' : ''}${new Date().toLocaleDateString('pt-PT')} · ${f.askName ? `nome opcional: ${answers.filter(a => a._name).length} com nome, ${answers.filter(a => !a._name).length} anónimas` : 'respostas anónimas'}</p>
     <div class="fb-kpis"><div><b>${n}</b><span>respostas</span></div>${overall ? `<div><b>${overall}</b><span>média geral (escalas, de 1 a 5)</span></div>` : ''}</div>
     ${n > 0 && n < 3 ? '<p class="fb-warn noprint">⚠ Com tão poucas respostas pode ser fácil adivinhar quem respondeu o quê. Evita mostrar estes resultados à turma.</p>' : ''}</div>
-    ${n ? f.questions.map(block).join('') : '<div class="card"><p class="muted" style="margin:0">Ainda não há respostas. Mostra o QR code aos formandos.</p></div>'}`;
+    ${n ? f.questions.map(block).join('') : '<div class="card"><p class="muted" style="margin:0">Ainda não há respostas. Mostra o QR code aos formandos.</p></div>'}
+    ${answers.some(a => a._name) ? `<div class="card fb-res-q"><div class="fb-res-t"><span>✍️ Quem escreveu o nome</span><small class="muted">os outros responderam de forma anónima</small></div>
+      <div class="fb-comments">${answers.filter(a => a._name).map(a => `<div class="fb-comment"><b>${esc(a._name)}</b> — ${f.questions.map((q, i) => `${i + 1}: ${a[q.id] == null ? '—' : esc(Array.isArray(a[q.id]) ? a[q.id].join(', ') : a[q.id] === true ? 'V' : a[q.id] === false ? 'F' : String(a[q.id]))}`).join(' · ')}</div>`).join('')}</div></div>` : ''}`;
   $('#fbBack').onclick = () => { fbView = { kind: 'list' }; renderFeedback(); };
   $('#fbRefresh').onclick = () => renderFeedback();
   $('#fbPrint').onclick = () => window.print();

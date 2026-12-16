@@ -47,15 +47,18 @@ function hint(q) {
 }
 function render() {
   app.innerHTML = logo + `<h1>${esc(form.title)}</h1>${form.course ? `<div class="muted" style="color:#ddd">🎓 ${esc(form.course)}</div>` : ''}
-    <div class="anon"><span style="font-size:1.4em">🕶️</span><span><b>Completamente anónimo.</b> Não se pede o teu nome e as respostas não ficam associadas a ti nem a este telemóvel. Sê sincero(a) — é isso que ajuda a melhorar a formação.</span></div>
+    <div class="anon"><span style="font-size:1.4em">🕶️</span><span>${form.askName ? '<b>O nome é opcional.</b> Se não o escreveres, as respostas não ficam associadas a ti nem a este telemóvel.' : '<b>Completamente anónimo.</b> Não se pede o teu nome e as respostas não ficam associadas a ti nem a este telemóvel.'} Sê sincero(a) — é isso que ajuda a melhorar a formação.</span></div>
     ${form.intro ? `<div class="intro">${esc(form.intro)}</div>` : ''}
     <div class="progress"><span id="pc"></span><div class="bar"><i id="pb"></i></div></div>
-    <form id="fb" autocomplete="off">${form.questions.map((q, i) => `<div class="q" id="q-${q.id}" data-q="${i}">
+    <form id="fb" autocomplete="off">${form.askName ? `<div class="q nm"><div class="q-t">O teu nome <span class="opt">(opcional)</span></div>
+      <p class="q-hint">Se preferires, deixa em branco: as tuas respostas ficam anónimas.</p>
+      <input type="text" id="fbName" maxlength="80" autocomplete="name" placeholder="Escreve o teu nome, se quiseres" value="${esc(answers._name || '')}"></div>` : ''}${form.questions.map((q, i) => `<div class="q" id="q-${q.id}" data-q="${i}">
       <div class="q-t"><span class="n">${i + 1}.</span>${esc(q.text)}${q.required ? ' <span class="req" title="Obrigatória">*</span>' : ''}</div>
       ${hint(q) ? `<p class="q-hint">${hint(q)}</p>` : ''}<div class="w">${widget(q)}</div></div>`).join('')}
       <p class="center" style="opacity:.8;font-size:.9em">* resposta obrigatória</p>
       <button class="btn primary send" id="send">📨 Enviar respostas</button></form>`;
   form.questions.forEach((q, i) => bindQ(q, $(`[data-q="${i}"]`)));
+  const nm = $('#fbName'); if (nm) nm.oninput = () => { if (nm.value.trim()) answers._name = nm.value; else delete answers._name; store.set(DRAFT, answers); };
   $('#fb').onsubmit = e => { e.preventDefault(); submit(); };
   progress();
 }
@@ -93,7 +96,7 @@ async function submit() {
   const btn = $('#send'); btn.disabled = true; btn.textContent = 'A enviar…';
   const clean = {}; form.questions.forEach(q => { if (isAnswered(q)) clean[q.id] = q.type === 'open' ? answers[q.id].trim() : answers[q.id]; });
   try {
-    const r = await fetch('/api/f/' + CODE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers: clean }) });
+    const r = await fetch('/api/f/' + CODE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers: clean, name: form.askName ? String(answers._name || '').trim() : '' }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { btn.disabled = false; btn.textContent = '📨 Enviar respostas'; if (j.missing) { const b = $('#q-' + j.missing); b && (b.classList.add('missing'), b.scrollIntoView({ behavior: 'smooth' })); } return toast(j.error || 'Não foi possível enviar. Tenta de novo.', 4000); }
   } catch { btn.disabled = false; btn.textContent = '📨 Enviar respostas'; return toast('Sem ligação. As tuas respostas estão guardadas aqui — tenta enviar de novo.', 4500); }
