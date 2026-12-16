@@ -31,7 +31,8 @@ async function renderFeedback() {
   if (fbView.kind === 'results') return fbResults(el);
   fbForms = await api('GET', '/api/feedback');
   el.innerHTML = `<div class="card"><div class="row"><h2 class="grow" style="margin:0">💬 Feedback anónimo da formação</h2>
-      <button class="btn primary" id="fbNewT">+ Novo (modelo de satisfação)</button><button class="btn" id="fbNew">+ Novo em branco</button></div>
+      <button class="btn primary" id="fbNewT">+ Novo (modelo de satisfação)</button><button class="btn" id="fbNew">+ Novo em branco</button>
+      <label class="btn" title="Importar um questionário de feedback guardado em JSON">📥 Importar JSON<input type="file" id="fbImp" accept=".json,application/json" hidden></label></div>
     <p class="muted" style="margin:10px 0 0">Um formulário simples, <b>sem tempo e sem jogo</b>: os formandos leem o QR code e respondem ao seu ritmo.
       É <b>completamente anónimo</b> — não se pede nome nem fotografia, e nem tu consegues saber quem respondeu o quê. Vês as médias, os gráficos e os comentários.</p></div>
     <div class="list" style="margin-top:16px">${fbForms.map(f => `<div class="item fb-item">
@@ -42,6 +43,15 @@ async function renderFeedback() {
       <button class="btn small" data-fedit="${f.id}">Editar</button><button class="btn small" data-fdup="${f.id}">Duplicar</button>
       <button class="btn small danger" data-fdel="${f.id}" title="Apagar">✕</button></div>`).join('') || '<div class="card"><p class="muted" style="margin:0">Ainda não tens questionários de feedback. Começa pelo modelo de satisfação e ajusta as perguntas.</p></div>'}</div>`;
   $('#fbNewT').onclick = () => { fbView = { kind: 'edit', form: fbTemplate() }; renderFeedback(); };
+  $('#fbImp').onchange = async e => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    let f; try { f = JSON.parse(await file.text()); } catch { return toast('Este ficheiro não é um JSON válido.', 4000); }
+    if (!f || !Array.isArray(f.questions) || !f.questions.length) return toast('Este JSON não tem perguntas de feedback.', 4000);
+    const body = { title: f.title, intro: f.intro || '', course: f.course || '', askName: !!f.askName,
+      questions: f.questions.map(q => ({ ...q, id: fbUid() })) };
+    try { await api('POST', '/api/feedback', body); toast('Importado: ' + (f.title || 'feedback')); renderFeedback(); }
+    catch (err) { toast(err.message || 'Não foi possível importar.', 4000); }
+  };
   $('#fbNew').onclick = () => { fbView = { kind: 'edit', form: { title: 'Feedback da formação', course: '', intro: '', questions: [{ id: fbUid(), type: 'scale', text: '', required: true }] } }; renderFeedback(); };
   const find = id => fbForms.find(f => f.id === id);
   $$('[data-share]').forEach(b => b.onclick = async () => { const f = find(b.dataset.share); if (!f.open) await api('POST', `/api/feedback/${f.id}/open`, { open: true }); fbView = { kind: 'share', id: f.id }; renderFeedback(); });

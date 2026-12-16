@@ -340,6 +340,7 @@ Os alunos, fotografias e questionários ficam em `data/`. **Faz cópia desta pas
 Um formulário simples para avaliar a formação, **à parte dos quizzes**: sem tempo, sem jogo e sem ranking. É anónimo, ou com **nome opcional** (quem quiser escreve o nome, quem não quiser responde de forma anónima).
 
 1. **💬 Feedback → + Novo (modelo de satisfação)** cria o **questionário de satisfação** já preenchido: 8 afirmações de 1 a 5 (1 = Discordo totalmente, 5 = Concordo totalmente) sobre os conteúdos, a clareza, as atividades e jogos, os vídeos e manuais, as dúvidas, o ritmo, o Zoom e o à-vontade com aplicações digitais, com o nome opcional. Ajusta, apaga ou acrescenta perguntas e carrega em **Guardar**.
+   - **📥 Importar JSON:** traz um questionário de feedback guardado num ficheiro (ex.: `exemplos/feedback-satisfacao.json`, o modelo de satisfação com uma caixa de comentários no fim).
    - **✍️ Os formandos podem escrever o nome, se quiserem:** ligado, aparece no telemóvel o campo «O teu nome (opcional)». Desligado, é completamente anónimo.
    - Tipos de pergunta: escala de 1 a 5 (com legenda para o 1 e o 5), verdadeiro/falso, escolher uma opção, escolher várias e resposta livre.
    - Cada pergunta pode ser obrigatória ou opcional.
