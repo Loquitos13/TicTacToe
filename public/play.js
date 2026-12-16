@@ -1,6 +1,24 @@
 // Volume baixo nos telemóveis: o formador não controla o som dos dispositivos dos alunos
 Sound.setVolume(0.2);
 muteButton();
+// 📱 Som: o interruptor do formador manda. Ao ligar, também tira o 🔇 que o formando tenha carregado;
+// enquanto está desligado, o botão mostra 🔇 e explica porquê (antes mostrava 🔊 e um toque trocava o 🔇 pessoal às escondidas).
+let phSnd = null;
+function phoneSoundUi() {
+  $$('.mute-btn').forEach(b => {
+    b.textContent = Sound.isForced() || Sound.isMuted() ? '🔇' : '🔊';
+    b.title = Sound.isForced() ? 'O formador desligou o som' : 'Som';
+  });
+}
+function phoneSound(on) {
+  if (phSnd !== null && on && !phSnd && Sound.isMuted()) Sound.setMuted(false);
+  if (on && phSnd === false) Sound.init();
+  phSnd = on; Sound.setForcedOff(!on); phoneSoundUi();
+}
+$$('.mute-btn').forEach(b => b.onclick = () => {
+  if (Sound.isForced()) { toast('🔇 O formador desligou o som dos telemóveis'); return; }
+  Sound.init(); Sound.setMuted(!Sound.isMuted()); phoneSoundUi();
+});
 const app = $('#app');
 // código da sessão: vem no QR code (?c=XXXXXX) ou é escrito à mão
 const CODE = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -27,7 +45,7 @@ socket.on('roster', r => {
   if (stale) { stale = false; state = null; }   // a sessão fechou (ou mudou) enquanto estava sem ligação
   if (!state) render();
 });
-socket.on('state', s => { Sound.setForcedOff(!!(s.session && s.session.settings && s.session.settings.phoneSound === false)); if (!s.session) { state = null; roster = { session: null }; stopCamera(); render(); return; } teamNotice(state, s); repNotice(state, s); runNotice(state, s); s.__at = Date.now(); s.__pt = performance.now();
+socket.on('state', s => { phoneSound(!(s.session && s.session.settings && s.session.settings.phoneSound === false)); if (!s.session) { state = null; roster = { session: null }; stopCamera(); render(); return; } teamNotice(state, s); repNotice(state, s); runNotice(state, s); s.__at = Date.now(); s.__pt = performance.now();
   if (typeof s.now === 'number') srvClock = { now: s.now, at: s.__pt, wall: s.__at };
   if (s.exam && s.me) exAdopt(s); if (state && state.session && !s.qNotStarted && !state.qNotStarted && !!s.qPaused !== !!state.qPaused && s.session.phase === 'question' && state.session.phase === 'question' && s.session.qIndex === state.session.qIndex) toast(s.qPaused ? '⏸ O formador parou o tempo' : '▶ O tempo voltou a contar', 2500); state = s; render(); pauseVeil();
   exReady = !!s.me; if (exReady && exPending()) exPushAll(); exNet(); exMaybeDone(); });

@@ -7,13 +7,19 @@ const Sound = (() => {
   try { muted = localStorage.getItem('aq_muted') === '1'; } catch {}
 
   function init() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    // 'suspended' (sem toque ainda) ou 'interrupted' (iPhone: chamada, ecrã bloqueado…): volta a ligar
+    if (ctx) { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); return; }
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain(); master.gain.value = muted || forced ? 0 : volume; master.connect(ctx.destination);
     const comp = ctx.createDynamicsCompressor(); comp.connect(master);
     musicGain = ctx.createGain(); musicGain.gain.value = 0.5; musicGain.connect(comp);
     sfxGain = ctx.createGain(); sfxGain.gain.value = 0.8; sfxGain.connect(comp);
   }
+  // Os browsers dos telemóveis só deixam ligar o som num toque. Se o som foi criado sem toque (ex.: a página
+  // voltou a entrar sozinha depois de recarregar) ou parou (ecrã bloqueado, chamada), o próximo toque volta a ligá-lo.
+  const unlock = () => { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); };
+  ['pointerdown', 'touchend', 'keydown', 'click'].forEach(ev => document.addEventListener(ev, unlock, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) unlock(); });
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 
   function tone(dest, t, midi, dur, type = 'square', vol = 0.2, slideTo) {
@@ -443,7 +449,7 @@ const Sound = (() => {
     volume = Math.max(0, Math.min(1, v));
     if (master && !muted && !forced) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
   }
-  return { init, music, stopMusic, play, setMuted, setForcedOff, setVolume, isMuted: () => muted, get current() { return current; },
+  return { init, music, stopMusic, play, setMuted, setForcedOff, setVolume, isMuted: () => muted, isForced: () => forced, get current() { return current; },
     setLibrary, musicFailed: fail, setYouTube: h => { yt = h; }, onMusicError: f => { onError = f; }, get playing() { return pick; },
     skip, warm, remote, setPreparer: f => { prepare = f; }, setRelay: f => { relay = f; }, onNow: f => { onNow = f; }, get now() { return nowInfo; },
     ask: () => { if (onNow) onNow(nowInfo, 'here'); if (relay) relay({ t: 'ask' }); } };

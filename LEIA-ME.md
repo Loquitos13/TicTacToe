@@ -442,7 +442,7 @@ A editar a apresentação, o diapositivo mostra só uma pré-visualização (o t
 ## Som
 Há dois interruptores de som, nas opções ao abrir a sala e na barra de baixo durante o quiz (também dentro do diapositivo do PowerPoint):
 - **🔊 Som aqui:** música e efeitos só neste computador ou projetor. Fica memorizado neste computador.
-- **📱 Som nos telemóveis:** liga ou desliga os sons de todos os formandos de uma vez, mesmo a meio do quiz.
+- **📱 Som nos telemóveis:** liga ou desliga os sons de todos os formandos de uma vez, mesmo a meio do quiz. O teu interruptor manda: com o som desligado, o botão do telemóvel mostra 🔇 e, se o formando tocar nele, aparece «O formador desligou o som»; ao voltares a ligar, também sai o 🔇 que o formando tenha carregado. Os telemóveis só deixam tocar som depois de um toque no ecrã: se o som parou (página recarregada, ecrã bloqueado, chamada), volta no próximo toque. No iPhone, com o interruptor de silêncio ligado, não há som.
 
 Por omissão, a música e os efeitos são gerados pelo próprio browser (sem ficheiros nem direitos de autor). A música de cada momento pode ser trocada por playlists prontas ou pelas tuas músicas (ver **🎵 As tuas músicas e playlists**, em baixo). Liga o som do projetor; o botão 🔊 no canto liga/desliga.
 
