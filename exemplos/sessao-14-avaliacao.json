@@ -304,18 +304,16 @@
     },
     {
       "type": "mc",
-      "text": "Quais destas informações são dados pessoais? Escolha as duas certas.",
+      "text": "Qual destas informações é um dado pessoal?",
       "options": [
-        "A fotografia de um cliente",
         "O horário de abertura da loja",
         "O email ana.ferreira@gmail.com",
-        "O preço de uma revisão"
+        "O preço de uma revisão",
+        "A morada da sede da empresa"
       ],
       "correct": [
-        0,
-        2
+        1
       ],
-      "multi": true,
       "time": 60
     },
     {
@@ -430,18 +428,16 @@
     },
     {
       "type": "mc",
-      "text": "Quais destas são bases legais do RGPD para tratar dados pessoais? Escolha as duas certas.",
+      "text": "Qual destas é uma base legal do RGPD para tratar os dados de um cliente?",
       "options": [
-        "O contrato com o cliente",
         "A curiosidade de um funcionário",
-        "O consentimento da pessoa",
-        "Os dados estarem publicados nas redes sociais"
+        "Os dados estarem publicados nas redes sociais",
+        "O contrato com o cliente",
+        "O pedido de um colega de outra empresa"
       ],
       "correct": [
-        0,
         2
       ],
-      "multi": true,
       "time": 60
     },
     {
