@@ -233,7 +233,7 @@ function renderGameInner() {
   if (ph === 'lobby') {
     if (s.settings.anonymous) return set('lobby-anon' + s.id, header() + `<div class="middle"><div class="big-emoji bounce">🕶️</div><h1>Estás dentro! 🎉</h1>
       <p>Participas de forma <b>anónima</b>.<br>Olha para o ecrã do formador — o questionário vai começar<span class="dots"></span></p></div>`);
-    return set('lobby' + s.id + state.me.studentId + (state.me.photo || '') + JSON.stringify([state.me.team, state.me.teammates, state.me.isRep]), header() + `<div class="middle">${avatar(state.me, 'xl bounce')}<h1>Olá, ${esc(state.me.name.split(' ')[0])}! 🎉</h1>${teamCard(true, true)}<p style="margin:4px 0 0;opacity:.85">📝 ${esc(s.quizTitle)}</p><p>Estás dentro. Olha para o ecrã do formador.<br>O jogo vai começar<span class="dots"></span></p>
+    return set('lobby' + s.id + state.me.studentId + (state.me.photo || '') + JSON.stringify([state.me.team, state.me.teammates, state.me.isRep]), header() + `<div class="middle">${avatar(state.me, 'xl bounce')}<h1>Olá, ${esc(state.me.name.split(' ')[0])}! 🎉</h1>${teamCard(true, true)}<p style="margin:4px 0 0;opacity:.85">📝 ${esc(s.quizTitle)}</p><p>Estás dentro. Olha para o ecrã do formador.<br>${s.settings.final ? 'A avaliação vai começar' : 'O jogo vai começar'}<span class="dots"></span></p>
       <button class="btn ghost" id="notMe" style="margin-top:10px">Não sou ${esc(state.me.name)}</button></div>`, () => {
       $('#notMe').onclick = () => send('player:leave', res => {
         if (res && res.error) return toast(res.error, 4500);
@@ -373,14 +373,17 @@ function renderGameInner() {
   if (ph === 'end') {
     const m = { ...state.me };
     // sem perguntas com resposta certa (ex.: inquérito de satisfação) não faz sentido mostrar pontos
-    if (state.gradedTotal === 0) { m.score = null; m.position = null; }
+    if (state.gradedTotal === 0) { m.score = null; m.position = null; m.correct = null; }
+    // 🎓 avaliação final: sem pontos nem lugares, só a nota e quantas acertou (se o formador mostrar as respostas certas)
+    const finCorrect = s.settings.final && m.score == null && m.correct != null;
     const isNew = !lastKey.startsWith('end');
     const podium = s.settings.finalPodium && m.position != null && m.position <= 5;
     const held = !!(state.exam && state.exam.held);
     set('end' + JSON.stringify([m.score, m.position, m.correct, m.teamPosition, (state.review || []).map(r => r.ok), state.grade, held]) + exEndKey(), header() + `<div class="middle">${podium ? `<div class="pop-in">${dancer(m, ['jump', 'disco', 'wave', 'sway', 'robot'][m.position - 1], ['#ffd93d', '#e5e7eb', '#f4a261', '#7dd3fc', '#c4b5fd'][m.position - 1], m.position === 1)}</div>` : s.settings.anonymous ? '<div class="big-emoji pop-in">🕶️</div>' : avatar(m, 'xl pop-in')}<h1>Terminou! 🏁</h1>
-      ${m.score != null || m.position != null || state.grade != null ? `<div class="card" style="width:100%">
+      ${m.score != null || m.position != null || state.grade != null || finCorrect ? `<div class="card" style="width:100%">
         ${m.score != null ? `<div style="font-size:2.4em;font-weight:700">${m.score} pts</div><div class="muted">${m.correct} de ${state.gradedTotal ?? s.total} respostas certas</div>` : ''}
         ${state.grade != null ? `<div class="grade-box pop-in">Nota<br><b class="${state.gradeScale === 'q' ? 'qual' : ''}">${String(state.grade).replace('.', ',')}${state.gradeScale === 100 ? '%' : ''}</b>${state.gradeScale === 20 ? '<small> / 20</small>' : ''}</div>` : ''}
+        ${finCorrect ? `<div class="fin-correct">✅ ${m.correct} de ${state.gradedTotal ?? s.total} respostas certas</div>` : ''}
         ${m.position != null && (s.settings.finalPodium || showRank) ? `<div style="font-size:1.4em;margin-top:8px">${m.position <= 3 ? ['🥇', '🥈', '🥉'][m.position - 1] : '🏅'} ${m.position}º lugar</div>` : ''}</div>` : ''}
       ${m.team && m.teamPosition ? teamCard(true) : ''}
       ${state.exam ? exEndHtml() : ''}

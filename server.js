@@ -550,7 +550,7 @@ function playerView(p) {
       studentId: p.studentId, name: p.name, photo: p.photo,
       // "sem ranking": ninguém recebe posições
       position: showPos ? pos : null, of: showPos ? rank.length : null,
-      score: showScore ? scoreOf(p) : null,
+      score: showScore && !session.settings.final ? scoreOf(p) : null,   // 🎓 avaliação final: sem pontos (só a nota e as respostas certas)
       correct: showScore ? Object.entries(session.answers).filter(([i, a]) => !(hideCurrent && +i === session.qIndex) && a[p.studentId] && a[p.studentId].correct).length : null,
     },
     answered: !!mine, myOption: mine ? mine.option : null, myValue: mine ? Q.forPhone(q, mine.value) : null, myFin: !!(mine && mine.fin),
@@ -975,6 +975,10 @@ function allAnswered() {
 function prepRun(quiz, settings) {
   if (!quiz || !quiz.questions.length) return { error: 'Questionário sem perguntas' };
   settings = settings && typeof settings === 'object' && !Array.isArray(settings) ? { ...settings } : {};
+  // 🎓 avaliação final: sempre «tempo total» (cada um ao seu ritmo), sem pontos, lugares, pódio nem equipas.
+  // O formador só escolhe o tempo, se mostra a nota e se mostra as respostas certas no fim.
+  settings.final = !!settings.final;
+  if (settings.final) Object.assign(settings, { mode: 'exam', noRanking: true, rankEach: false, finalPodium: false, teams: 0, showWho: false, showPoll: false, speedPoints: false, shuffle: false, hideOnPhones: false, fixedTime: 0 });
   let qs = JSON.parse(JSON.stringify(quiz.questions));
   if (settings.mode === 'exam') qs = qs.filter(q => Q.typeOf(q) !== 'potato');
   if (!qs.length) return { error: 'Este questionário só tem jogos ao vivo (batata quente): não dá para "tempo total".' };
@@ -1008,7 +1012,6 @@ function prepRun(quiz, settings) {
   settings.openJoin = settings.openJoin !== false;
   settings.phoneSound = settings.phoneSound !== false;
   settings.showGrade = !!settings.showGrade;
-  settings.final = !!settings.final;   // 🎓 avaliação final (o painel mostra o interruptor «🎓 Mostrar notas»)
   settings.gradeScale = settings.gradeScale === 'q' ? 'q' : Number(settings.gradeScale) === 100 ? 100 : 20;   // 0 a 20 valores, 0 a 100 % ou qualitativa   // avaliação final: nota de 0 a 20 no telemóvel, no fim   // sons nos telemóveis dos formandos   // quem não está na lista pode entrar com o nome que escreve
   if (settings.anonymous) { settings.noRanking = true; settings.rankEach = false; settings.finalPodium = false; settings.showWho = false; }
   // jogos em grupo: 2 a 6 equipas (não há equipas no anónimo nem sem ranking)
@@ -1788,6 +1791,7 @@ io.on('connection', socket => {
       const reply = typeof cb === 'function' ? cb : () => {};
       if (!session || session.settings.anonymous) return reply({ error: 'Numa sessão anónima não há equipas.' });
       n = parseInt(n, 10) || 0; if (n !== 0 && (n < 2 || n > 6)) return reply({ error: 'Escolhe de 2 a 6 equipas.' });
+      if (n && session.settings.final) return reply({ error: 'Na avaliação final cada um responde por si: não há equipas.' });
       const q = session.questions[session.qIndex];
       if (q && q.type === 'potato' && session.phase === 'question' && !(session.potato && session.potato.status === 'paused')) return reply({ error: 'Pausa primeiro a batata quente (⏸) para mudar as equipas.' });
       session.settings.teams = n;
