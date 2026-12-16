@@ -7,8 +7,8 @@ const CODE = (new URLSearchParams(location.search).get('c') || '').toUpperCase()
 const socket = io({ auth: { role: 'player', code: CODE } });
 function send(ev, ...args) {
   const cb = args.pop();
-  if (!socket.connected) return cb({ error: 'Sem ligação. Verifica a rede e tenta outra vez.' });
-  socket.timeout(8000).emit(ev, ...args, (err, res) => cb(err ? { error: 'O servidor não respondeu. Tenta outra vez.' } : (res || {})));
+  if (!socket.connected) return cb({ error: 'Sem ligação. Verifica a rede e tenta outra vez.', net: true });
+  socket.timeout(8000).emit(ev, ...args, (err, res) => cb(err ? { error: 'O servidor não respondeu. Tenta outra vez.', net: true } : (res || {})));
 }
 let roster = null, state = null, lastKey = '', timerRaf = null;
 let joinStep = { kind: 'form' }; // form | notFound | rejoin
@@ -16,15 +16,21 @@ let typed = '';
 const stored = () => { try { return JSON.parse(localStorage.getItem('aq_me') || 'null'); } catch { return null; } };
 const store = v => { try { v ? localStorage.setItem('aq_me', JSON.stringify(v)) : localStorage.removeItem('aq_me'); } catch {} };
 
-socket.on('connect', () => { state = null; });
+// a ligação caiu e voltou: o ecrã fica como estava (com o que se estava a escrever) enquanto o telemóvel volta a entrar
+let stale = false;
+socket.on('connect', () => { stale = !!state; });
 socket.on('roster', r => {
   roster = r;
   const me = stored();
   // (📚 a sessão pode ter passado entretanto a outro questionário: continua a ser a mesma sessão)
-  if (r.session && me && (me.sessionId === r.session.id || (r.session.runs || []).includes(me.sessionId)) && !state) return reclaim(me);
+  if (r.session && me && (me.sessionId === r.session.id || (r.session.runs || []).includes(me.sessionId)) && (!state || stale)) return reclaim(me);
+  if (stale) { stale = false; state = null; }   // a sessão fechou (ou mudou) enquanto estava sem ligação
   if (!state) render();
 });
-socket.on('state', s => { Sound.setForcedOff(!!(s.session && s.session.settings && s.session.settings.phoneSound === false)); if (!s.session) { state = null; roster = { session: null }; stopCamera(); render(); return; } teamNotice(state, s); repNotice(state, s); runNotice(state, s); s.__at = Date.now(); if (state && state.session && !s.qNotStarted && !state.qNotStarted && !!s.qPaused !== !!state.qPaused && s.session.phase === 'question' && state.session.phase === 'question' && s.session.qIndex === state.session.qIndex) toast(s.qPaused ? '⏸ O formador parou o tempo' : '▶ O tempo voltou a contar', 2500); state = s; render(); pauseVeil(); });
+socket.on('state', s => { Sound.setForcedOff(!!(s.session && s.session.settings && s.session.settings.phoneSound === false)); if (!s.session) { state = null; roster = { session: null }; stopCamera(); render(); return; } teamNotice(state, s); repNotice(state, s); runNotice(state, s); s.__at = Date.now();
+  if (typeof s.now === 'number') srvClock = { now: s.now, at: performance.now() };
+  if (s.exam && s.me) exAdopt(s); if (state && state.session && !s.qNotStarted && !state.qNotStarted && !!s.qPaused !== !!state.qPaused && s.session.phase === 'question' && state.session.phase === 'question' && s.session.qIndex === state.session.qIndex) toast(s.qPaused ? '⏸ O formador parou o tempo' : '▶ O tempo voltou a contar', 2500); state = s; render(); pauseVeil();
+  exReady = !!s.me; if (exReady && exPending()) exPushAll(); exNet(); exMaybeDone(); });
 // tempo parado (a pergunta abre parada até o formador carregar em ▶ Começar): véu por cima da pergunta
 function pauseVeil() {
   // palavras cruzadas: vão guardando palavra a palavra, por isso a pergunta continua "aberta" depois de guardar
@@ -76,7 +82,7 @@ socket.on('released', why => { state = null; store(null); joinStep = { kind: 'fo
 // (só responde se a app estiver à vista: um separador esquecido em segundo plano não prende o nome)
 socket.on('alive', ack => { if (typeof ack === 'function' && document.visibilityState === 'visible') ack(true); });
 
-function joined(res) {
+function joined(res, quiet) {
   if (res.error) {
     // no formulário do nome, a explicação fica escrita por baixo do campo (não desaparece)
     if (joinStep.kind === 'form' && !(state && state.me)) { joinStep = { kind: 'form', msg: res.error }; lastKey = ''; render(); setTimeout(() => { const n = $('#nm'); if (n) { n.focus(); n.select(); } }, 60); return; }
@@ -84,11 +90,12 @@ function joined(res) {
   }
   store({ sessionId: res.sessionId, studentId: res.studentId, token: res.token });
   joinStep = { kind: 'form' };
-  Sound.play('pop');
+  if (!quiet) Sound.play('pop');
 }
 // mesmo dispositivo: volta a entrar sozinho com o token guardado
 function reclaim(me) {
-  socket.emit('player:claim', { studentId: me.studentId, token: me.token }, res => { if (res.error) { store(null); render(); } else joined(res); });
+  const back = stale;
+  socket.emit('player:claim', { studentId: me.studentId, token: me.token }, res => { stale = false; if (res.error) { state = null; store(null); render(); } else joined(res, back); });
 }
 function join() {
   Sound.init();
@@ -115,6 +122,7 @@ function codeForm(msg) {
 function render() {
   cancelAnimationFrame(timerRaf);
   if (state && state.session) return renderGame();
+  exOverlay(''); document.body.classList.remove('exam-on');
   if (!CODE) return codeForm('Lê o QR code no ecrã do formador ou escreve o código que aparece por baixo dele.');
   if (!roster) return;
   if (!roster.session) {
@@ -185,7 +193,8 @@ document.addEventListener('click', e => {
   if (!im) return;
   closeZoom();
   const z = document.createElement('div'); z.id = 'imgZoom'; z.className = 'zoom-ov';
-  z.innerHTML = `<div class="zoom-top"><span>Desliza para ver a imagem toda</span><button class="zoom-x" aria-label="Fechar">✕</button></div><div class="zoom-sc"><img alt=""></div>`;
+  const exOn = !!(state && state.session && state.session.phase === 'exam');   // avaliação: o relógio continua à vista
+  z.innerHTML = `<div class="zoom-top">${exOn ? '<b class="ex-clock" data-exclock></b>' : ''}<span>Desliza para ver a imagem toda</span><button class="zoom-x" aria-label="Fechar">✕</button></div><div class="zoom-sc"><img alt=""></div>`;
   const big = z.querySelector('.zoom-sc img');
   const fit = () => { const W = z.querySelector('.zoom-sc').clientWidth; big.style.width = Math.round(Math.max(W, Math.min(big.naturalWidth, W * 3))) + 'px'; };
   big.onload = fit; big.src = im.getAttribute('src');
@@ -218,7 +227,8 @@ function renderGameInner() {
   const changed = pk !== prevPhase; prevPhase = pk;
   if (ph === 'lobby' && needPhotoStep()) return renderPhotoStep();
   if (ph === 'exam') { stopCamera(); return renderExam(); }
-  clearInterval(exClock);
+  clearInterval(exClock); clearInterval(exPollT); examFlush = null; exOverlay(''); exLocked = false;
+  document.body.classList.remove('exam-on'); document.documentElement.style.scrollPaddingTop = '';
   if (ph !== 'lobby') stopCamera();
   if (ph === 'lobby') {
     if (s.settings.anonymous) return set('lobby-anon' + s.id, header() + `<div class="middle"><div class="big-emoji bounce">🕶️</div><h1>Estás dentro! 🎉</h1>
@@ -366,18 +376,20 @@ function renderGameInner() {
     if (state.gradedTotal === 0) { m.score = null; m.position = null; }
     const isNew = !lastKey.startsWith('end');
     const podium = s.settings.finalPodium && m.position != null && m.position <= 5;
-    set('end' + JSON.stringify([m.score, m.position, m.correct, m.teamPosition, (state.review || []).map(r => r.ok)]), header() + `<div class="middle">${podium ? `<div class="pop-in">${dancer(m, ['jump', 'disco', 'wave', 'sway', 'robot'][m.position - 1], ['#ffd93d', '#e5e7eb', '#f4a261', '#7dd3fc', '#c4b5fd'][m.position - 1], m.position === 1)}</div>` : s.settings.anonymous ? '<div class="big-emoji pop-in">🕶️</div>' : avatar(m, 'xl pop-in')}<h1>Terminou! 🏁</h1>
+    const held = !!(state.exam && state.exam.held);
+    set('end' + JSON.stringify([m.score, m.position, m.correct, m.teamPosition, (state.review || []).map(r => r.ok), state.grade, held]) + exEndKey(), header() + `<div class="middle">${podium ? `<div class="pop-in">${dancer(m, ['jump', 'disco', 'wave', 'sway', 'robot'][m.position - 1], ['#ffd93d', '#e5e7eb', '#f4a261', '#7dd3fc', '#c4b5fd'][m.position - 1], m.position === 1)}</div>` : s.settings.anonymous ? '<div class="big-emoji pop-in">🕶️</div>' : avatar(m, 'xl pop-in')}<h1>Terminou! 🏁</h1>
       ${m.score != null || m.position != null || state.grade != null ? `<div class="card" style="width:100%">
         ${m.score != null ? `<div style="font-size:2.4em;font-weight:700">${m.score} pts</div><div class="muted">${m.correct} de ${state.gradedTotal ?? s.total} respostas certas</div>` : ''}
         ${state.grade != null ? `<div class="grade-box pop-in">Nota<br><b class="${state.gradeScale === 'q' ? 'qual' : ''}">${String(state.grade).replace('.', ',')}${state.gradeScale === 100 ? '%' : ''}</b>${state.gradeScale === 20 ? '<small> / 20</small>' : ''}</div>` : ''}
         ${m.position != null && (s.settings.finalPodium || showRank) ? `<div style="font-size:1.4em;margin-top:8px">${m.position <= 3 ? ['🥇', '🥈', '🥉'][m.position - 1] : '🏅'} ${m.position}º lugar</div>` : ''}</div>` : ''}
       ${m.team && m.teamPosition ? teamCard(true) : ''}
+      ${state.exam ? exEndHtml() : ''}
       ${(state.board || []).length && m.position != null ? `<h2 style="margin:10px 0 0">🏆 Classificação final</h2>${boardHtml(false)}` : ''}
       ${state.review ? `<h2 style="margin:10px 0 0">As respostas corretas</h2><div class="review">${state.review.map((r, i) => `
         <div class="rv-item ${r.mine == null ? 'none' : r.ok === true ? 'ok' : r.ok === false ? 'bad' : 'none'}"><div class="rv-q">${r.text ? `${i + 1}. ${esc(r.text)}` : `Pergunta ${i + 1}`}</div>
           <div class="rv-a">${r.type === 'scale' ? '⭐ Escala de opinião' : r.type === 'cloud' ? '☁️ Nuvem de palavras' : r.type === 'number' ? '✅ ' + esc(String(r.solution.answer)) : r.type === 'match' ? '✅ ' + (r.solution.pairs || []).map(p => `${esc(p.left)} → ${esc(p.right)}`).join(' · ') : r.type === 'spot' ? '🎯 ' + ((r.solution.zones || []).length > 1 ? `${r.solution.zones.length} zonas marcadas na imagem` : 'Zona marcada na imagem') : r.type === 'scramble' || r.type === 'guess' || r.type === 'hangman' ? '✅ ' + esc(String(r.solution.answer || '').toUpperCase()) : r.type === 'cross' ? '✅ ' + (r.solution.words || []).map(w => `${w.n}${w.dir === 'a' ? '→' : '↓'} ${esc(w.display.toUpperCase())}`).join(' · ') : r.type === 'rank' ? ((r.solution.order || []).length ? '✅ ' + r.solution.order.map((o, k) => `${k + 1}. ${esc(o)}`).join(' · ') : '🔢 Ranking de opinião') : r.type === 'fill' ? '✅ ' + (r.solution.blanks || []).map(esc).join(' · ') : r.type === 'open' ? '📝 Validada pelo formador' + ((r.solution.accepted || []).length ? ' · modelo: ' + r.solution.accepted.map(esc).join(' · ') : '') : '✅ ' + r.correct.map(k => optLabel(r.options, k)).join(' | ')}</div>
           <div class="rv-m">${r.mine == null ? 'Não respondeste' : `A tua: ${r.type === 'mc' || r.type === 'tf' || !r.type ? optLabel(r.options, r.mine) : esc(r.mineText || '')} ${r.ok === true ? (r.credit != null && r.credit < 1 ? '✓ (½)' : '✓') : r.ok === false ? '✗' : ''}`}</div></div>`).join('')}</div>` : ''}
-      ${(!state.review || !state.review.some(r => r.graded || r.ok != null)) && m.score == null ? `<div class="result none" style="margin-top:6px"><div class="big-emoji">📨</div><h2>Respostas enviadas!</h2>
+      ${held ? '<p class="muted">⏳ A confirmar as tuas respostas…</p>' : (!state.review || !state.review.some(r => r.graded || r.ok != null)) && m.score == null ? `<div class="result none" style="margin-top:6px"><div class="big-emoji">📨</div><h2>Respostas enviadas!</h2>
         <p>Respondeste a ${state.answeredCount ?? 0} de ${s.total} perguntas. As tuas respostas foram registadas.</p></div>` : ''}
       <p>Obrigado por participares! 💜</p></div>`);
     if (isNew) { Sound.play('fanfare'); Confetti.burst(200); }
@@ -511,30 +523,191 @@ function renderPhotoStep() {
 }
 
 // ---------- Modo tempo total: todas as perguntas, ao seu ritmo ----------
+// A avaliação só fecha quando acaba o tempo (ou quando o formador a termina): até lá, mesmo depois de entregar, volta-se
+// a qualquer pergunta e muda-se a resposta. O relógio está sempre à vista (barra fixa no topo).
 let exIdx = 0, exConfirm = false, exClock = null, exWarned = false, exEndFlushed = false;
+let exGen = 0, exLocked = false, exReturned = '', exPollT = null;
+// relógio do servidor (para datar as respostas guardadas sem rede)
+let srvClock = null;
+const serverNow = () => srvClock ? srvClock.now + (performance.now() - srvClock.at) : Date.now();
+
+// ---------- nada se perde: fila de respostas neste telemóvel ----------
+// Cada resposta (e cada alteração) fica logo guardada neste telemóvel e segue para o servidor. Sem rede, fica na fila
+// (sobrevive a recarregar a página) e é enviada quando a ligação volta — até a que foi dada antes do fim do tempo, se
+// a rede só voltar depois. O que está a meio numa pergunta (ex.: espaços por preencher) também fica guardado aqui.
+//   p: respostas por enviar { pergunta: { v: valor, m: sinais de escrita, t: hora do servidor, n: nº de ordem } }
+//   d: rascunhos (o que está no ecrã e ainda não foi guardado)
+const EXK = 'aq_ex:';
+let exBox = null, exBoxKey = '', exReady = false, exSent = {}, exRetryT = null, exLastSent = {}, exLost = 0;
+function exBoxFor(sid, stu) {
+  const k = EXK + sid + ':' + stu;
+  if (exBoxKey !== k) {
+    exBoxKey = k; exBox = null; exSent = {}; exLastSent = {}; exLost = 0;
+    try { exBox = JSON.parse(localStorage.getItem(k) || 'null'); } catch {}
+    if (!exBox || typeof exBox !== 'object') exBox = {};
+    exBox.p = exBox.p || {}; exBox.d = exBox.d || {}; exBox.n = exBox.n || 0;
+    // caixas de outras avaliações: fora (as que ainda tinham respostas por enviar ficam 2 dias)
+    try { for (let i = localStorage.length - 1; i >= 0; i--) { const o = localStorage.key(i); if (!o || !o.startsWith(EXK) || o === k) continue;
+      const b = JSON.parse(localStorage.getItem(o) || 'null'); if (!b || !Object.keys(b.p || {}).length || Date.now() - (b.ts || 0) > 2 * 864e5) localStorage.removeItem(o); } } catch {}
+  }
+  return exBox;
+}
+function exSaveBox() { if (!exBoxKey || !exBox) return; try { exBox.ts = Date.now(); localStorage.setItem(exBoxKey, JSON.stringify(exBox)); } catch {} }
+const exPending = () => exBox ? Object.keys(exBox.p).length : 0;
+const exSig = v => JSON.stringify(v ?? null);
+// junta os sinais de escrita de duas gravações que ainda não chegaram ao servidor
+function exMergeMeta(a, b) {
+  if (!a) return b || null; if (!b) return a;
+  const src = [b.pasteSource, a.pasteSource].find(x => x && x !== 'formatado') || b.pasteSource || a.pasteSource || null;
+  return { pasted: a.pasted + b.pasted, keys: a.keys + b.keys, ms: a.ms + b.ms, typingMs: a.typingMs + b.typingMs, hidden: a.hidden + b.hidden, pasteSource: src };
+}
+// estado novo do servidor: o que ainda vai a caminho conta já como guardado
+function exAdopt(s) {
+  const box = exBoxFor(s.session.id, s.me.studentId), ex = s.exam;
+  ex.srv = { ...ex.mine };
+  for (const [i, e] of Object.entries(box.p)) ex.mine[i] = e.v;
+  if (ex.ended && Object.keys(box.d).length) { box.d = {}; exSaveBox(); }   // acabou: os rascunhos já não contam
+}
+// só dá para guardar quando está completa (as outras ficam no telemóvel até lá)
+function exSendable(q, v) {
+  if (v == null) return false;
+  if (q.type === 'fill') return Array.isArray(v) && v.length === q.blanks && v.every(Boolean);
+  if (q.type === 'rank') return Array.isArray(v) && v.length === (q.items || []).length;
+  if (q.type === 'match') return Array.isArray(v) && v.length === (q.lefts || []).length && v.every(x => x != null);
+  return true;
+}
+// rascunho da pergunta i (o que está no ecrã); igual ao que está guardado ou vazio = não há rascunho
+function exSetDraft(i, d) {
+  if (!exBox || !state || !state.exam) return;
+  const had = i in exBox.d;
+  if (d == null || exSig(d) === exSig(state.exam.mine[i])) delete exBox.d[i]; else exBox.d[i] = d;
+  if (had || i in exBox.d) exSaveBox();
+}
+// guarda a resposta da pergunta i: no telemóvel já, e no servidor logo que possível
+function exCommit(i, v, meta, explicit) {
+  if (!state || !state.exam || exLocked) return;
+  const sig = exSig(v), prev = exBox.p[i];
+  if (sig === exSig(state.exam.mine[i]) && (!prev || exSig(prev.v) === sig)) {
+    if (prev && meta) { prev.m = exMergeMeta(prev.m, meta); exSaveBox(); }
+  } else {
+    exBox.p[i] = { v, m: exMergeMeta(prev && prev.m, meta), t: Math.round(serverNow()), n: ++exBox.n };
+    state.exam.mine[i] = v;
+  }
+  exLastSent[i] = sig;
+  delete exBox.d[i]; exSaveBox();
+  exPush(i); exPatch();
+  if (!explicit) return;
+  Sound.play('sent'); navigator.vibrate && navigator.vibrate(30);
+  exGen++;
+  // passa sozinho para a próxima pergunta ainda sem resposta
+  const nextFree = state.exam.questions.findIndex((_, k) => k > i && state.exam.mine[k] == null);
+  if (nextFree >= 0) setTimeout(() => { if (exIdx === i && !exConfirm) { exIdx = nextFree; render(); } }, 350);
+  render();
+}
+function exPushAll() { if (exBox) Object.keys(exBox.p).forEach(i => exPush(+i)); }
+function exPush(i) {
+  const e = exBox && exBox.p[i];
+  if (!e || !exReady || !socket.connected || exSent[i] === e.n) return;
+  if (!state || !state.session || exBoxKey !== EXK + state.session.id + ':' + state.me.studentId) return;
+  exSent[i] = e.n;
+  send('player:examAnswer', { q: i, value: e.v, meta: e.m || undefined, t: e.t }, res => {
+    if (exSent[i] === e.n) delete exSent[i];
+    // sem rede, sem resposta, ainda não identificado ou a avaliação a fechar neste instante: tenta outra vez
+    if (res.net || res.closed === 'wait' || res.error === 'Não identificado') { exRetry(); exNet(); return; }
+    const cur = exBox.p[i], same = cur && cur.n === e.n;
+    if (same) delete exBox.p[i];
+    if (res.error) {
+      // o servidor não aceitou: volta ao que lá estava; o que estava no ecrã fica como rascunho neste telemóvel
+      if (same && state && state.exam) {
+        if (state.exam.srv[i] != null) state.exam.mine[i] = state.exam.srv[i]; else delete state.exam.mine[i];
+        if (!res.closed && exBox.d[i] === undefined) exBox.d[i] = e.v;
+      }
+      if (res.closed) exLost++; else if (same) toast(res.error, 3500);
+    } else if (state && state.exam) state.exam.srv[i] = e.v;
+    exSaveBox(); exNet(); exPatch(); if (res.closed && state && state.session.phase === 'end') render();
+    exMaybeDone();
+  });
+}
+// fim da avaliação: o servidor só manda a nota e as respostas certas depois de este telemóvel ter enviado o que tinha
+// na fila (ou ao fim de 30 s a tentar). Até lá, o ecrã do fim mostra a lista com o estado das perguntas.
+let exDoneT = 0, exHeldT = 0;
+function exMaybeDone() {
+  const ex = state && state.exam;
+  if (!ex || !ex.ended || !ex.held) { exHeldT = 0; return; }
+  if (!exReady || !socket.connected) return;
+  if (exPending()) { if (!exHeldT) exHeldT = Date.now(); if (Date.now() - exHeldT < 30000) return; }
+  if (Date.now() - exDoneT < 4000) return;
+  exDoneT = Date.now(); send('player:examDone', () => {});
+}
+function exRetry() { clearTimeout(exRetryT); exRetryT = setTimeout(() => { exRetryT = null; exPushAll(); if (exPending()) exRetry(); }, 3000); }
+// espera que a fila esvazie (para entregar): ok = tudo no servidor
+function exWhenSynced(cb, t0 = Date.now()) {
+  if (!exPending()) return cb(true);
+  if (!socket.connected || Date.now() - t0 > 10000) return cb(false);
+  exPushAll(); setTimeout(() => exWhenSynced(cb, t0), 200);
+}
+// linha da ligação, por baixo do relógio (e no ecrã do fim)
+function exNetHtml() {
+  const n = exPending(), off = !socket.connected;
+  if (off) return `<div class="ex-sync off">📵 <b>Sem ligação.</b> ${state && state.session.phase === 'end' ? `${n ? `${n === 1 ? 'Uma resposta está guardada' : n + ' respostas estão guardadas'} neste telemóvel e ${n === 1 ? 'é enviada' : 'são enviadas'}` : 'As tuas respostas estão guardadas e seguem'} assim que a ligação voltar. Não feches esta página.` : 'Continua a responder: fica tudo guardado neste telemóvel e é enviado quando a ligação voltar.'}</div>`;
+  if (n) return `<div class="ex-sync">⏳ A enviar ${n === 1 ? 'uma resposta guardada' : n + ' respostas guardadas'} neste telemóvel…</div>`;
+  return '';
+}
+function exNet() {
+  const el = $('#exSync'); if (el) { const h = exNetHtml(); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } }
+  if (exLocked) exOverlay(exLockHtml());
+  const es = $('#exEndSync'); if (es) { const h = exNetHtml(); if (es.dataset.h !== h) { es.dataset.h = h; es.innerHTML = h; } }
+}
+// sem rede: o que ia a caminho volta a ser enviado quando o telemóvel voltar a entrar
+socket.on('disconnect', () => { exReady = false; exSent = {}; exNet(); });
+
+// ecrã por cima de tudo quando o tempo acaba (até chegar o ecrã do fim)
+function exOverlay(html) {
+  let o = document.getElementById('exOver');
+  if (!html) { if (o) o.remove(); return; }
+  if (!o) { o = document.createElement('div'); o.id = 'exOver'; o.setAttribute('role', 'alert'); document.body.appendChild(o); }
+  if (o.dataset.h !== html) { o.dataset.h = html; o.innerHTML = html; }
+}
+const exLockHtml = () => `<div class="big-emoji">⏰</div><h1>Acabou o tempo!</h1>${!socket.connected
+  ? `<p>📵 Sem ligação. As tuas respostas estão guardadas neste telemóvel e vão ser enviadas assim que a ligação voltar.<br><b>Não feches esta página.</b></p>`
+  : exPending() ? '<p>A guardar as tuas respostas…</p>' : '<p>As tuas respostas estão guardadas.</p>'}`;
+function exLock() {
+  if (exLocked) return;
+  if (examFlush) examFlush();   // o que estava no ecrã
+  exLocked = true; clearInterval(exPollT);
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  exPushAll(); exOverlay(exLockHtml());
+}
+// o formador deu mais tempo: volta a desenhar a pergunta (e a guardar sozinho)
+function exUnlock() { exLocked = false; exOverlay(''); exGen++; setTimeout(() => { if (state && state.exam && !state.exam.ended) render(); }, 0); }
+
 function exClockStart() {
   clearInterval(exClock);
+  if (!state.exam || state.exam.ended) return;
   // o tempo que faltava quando o estado chegou, menos o que já passou desde então (mudar de pergunta volta a desenhar o
   // ecrã com o mesmo estado: sem isto, o relógio voltava atrás a cada mudança e a gravação antes do fim chegava tarde)
   const end = performance.now() + state.exam.remainingMs - Math.max(0, Date.now() - (state.__at || Date.now()));
+  if (exLocked && end - performance.now() > 1000) exUnlock();   // o formador deu mais tempo
   const f = () => {
-    const el = $('#exClock'); if (!el) return;
     const r = Math.max(0, end - performance.now()), m = Math.floor(r / 60000), sec = Math.floor(r / 1000) % 60;
-    el.textContent = `⏳ ${m}:${String(sec).padStart(2, '0')}`;
-    el.classList.toggle('hurry', r < 60000);
+    $$('#exClock, [data-exclock]').forEach(el => { el.textContent = `⏳ ${m}:${String(sec).padStart(2, '0')}`; el.classList.toggle('hurry', r < 60000); });
     if (r < 60000 && r > 0 && !exWarned) { exWarned = true; toast('Falta menos de 1 minuto! ⏰', 3500); Sound.play('tock'); navigator.vibrate && navigator.vibrate(200); }
     // mesmo antes de acabar: guarda o que estiver por guardar na pergunta aberta (as respostas fecham no fim do tempo)
     if (r < 3000) { if (!exEndFlushed && examFlush && r > 0) { exEndFlushed = true; examFlush(); } } else exEndFlushed = false;
+    if (r <= 0) exLock();
   };
   f(); exClock = setInterval(f, 250);
 }
 // estado de cada pergunta na avaliação, pelo que está guardado: 'full' (completa), 'part' (incompleta: palavras cruzadas
 // com palavras por preencher, imagem com menos sítios do que os pedidos, palavra secreta ou forca começada — ou recomeçada —
-// e por acabar) ou null (não respondida). As outras só se guardam completas.
-function exStatus(i) {
+// e por acabar, ou uma resposta a meio que ainda não dá para guardar) ou null (não respondida).
+// final: no fim do tempo conta só o que ficou guardado.
+function exStatus(i, final) {
   const ex = state.exam, q = ex.questions[i], v = ex.mine[i];
   const w = q.type === 'guess' ? (ex.guess || {})[i] : q.type === 'hangman' ? (ex.hang || {})[i] : null;
   if (w && !w.done && (w.retry || (w.tries || w.letters || []).length)) return 'part';
+  const d = final || ex.ended || !exBox ? null : exBox.d[i];
+  if (d != null && (v == null || !exSendable(q, d))) return 'part';
   if (v == null) return null;
   if (q.type === 'cross') return q.cross.words.every((wd, k) => String((Array.isArray(v) && v[k]) || '').length >= wd.len) ? 'full' : 'part';
   if (q.type === 'spot') return Array.isArray(v) && v.length / 2 >= (q.spots || 1) ? 'full' : 'part';
@@ -543,79 +716,143 @@ function exStatus(i) {
 // o ícone (.ex-ico) é um círculo cheio, meio cheio ou vazio, desenhado no CSS (não depende da letra do telemóvel)
 const EX_ST = { full: { one: 'Completa', many: 'completas' }, part: { one: 'Incompleta', many: 'incompletas' }, none: { one: 'Não respondida', many: 'não respondidas' } };
 const exMetaTxt = i => { const ex = state.exam, q = ex.questions[i], w = q.type === 'guess' ? (ex.guess || {})[i] : q.type === 'hangman' ? (ex.hang || {})[i] : null, s = exStatus(i);
-  return w && w.retry && !w.done ? '🔄 recomeçada' : s === 'full' ? '✅ completa' : s === 'part' ? '🟠 incompleta' : ''; };
-// rascunho da pergunta aberta no exame: também se guarda quando o aluno sai da app (iPhone pode recarregar a página)
+  const wait = exBox && exBox.p[i] ? ' · ⏳ a enviar' : '';
+  return (w && w.retry && !w.done ? '🔄 recomeçada' : s === 'full' ? '✅ completa' : s === 'part' ? '🟠 incompleta' : '') + (s ? wait : ''); };
+const exDoneTxt = () => { const ex = state.exam, n = ex.questions.length, done = Object.keys(ex.mine).length; return `<b>${done}/${n}</b><span class="ex-done-l"> respondidas</span>`; };
+// barra fixa no topo: relógio, quantas respondidas e o estado da ligação
+const exTop = () => `<div class="ex-top" id="exTop"><span id="exClock" class="ex-clock">⏳</span><span class="ex-done" id="exDone">${exDoneTxt()}</span><div id="exSync" class="ex-sync-box"></div></div>`;
+// resumo (pílulas) + lista com o estado de cada pergunta; go = tocar numa pergunta volta a ela
+function exListHtml(st, go) {
+  const n = st.length, cnt = k => st.filter(s => s === k).length;
+  const qLabel = q => esc(q.text || QTYPE_LABEL[q.type] || 'Pergunta');   // texto escondido nos telemóveis: o tipo
+  const tag = go ? 'button' : 'div';
+  return `<div class="ex-sum">${['full', 'part', 'none'].filter(k => cnt(k)).map(k => `<span class="ex-st st-${k}"><i class="ex-ico"></i>${cnt(k)} ${cnt(k) === 1 ? EX_ST[k].one.toLowerCase() : EX_ST[k].many}</span>`).join('')}</div>
+    <div class="ex-list">${state.exam.questions.map((q, i) => `<${tag} class="ex-row st-${st[i]} ${go ? '' : 'ro'}" ${go ? `data-go="${i}" title="Voltar à pergunta ${i + 1}"` : ''}>
+      <span class="ex-n">${i + 1}</span><span class="ex-t">${qLabel(q)}</span><span class="ex-st"><i class="ex-ico"></i>${EX_ST[st[i]].one}</span></${tag}>`).join('')}</div>
+    ${cnt('full') === n ? '<p class="ex-tip">🎉 Todas as perguntas estão completas.</p>' : ''}`;
+}
+// no fim (ecrã «Terminou»): a lista com o estado de cada pergunta, como ficou guardada
+function exEndHtml() {
+  const st = state.exam.questions.map((_, i) => exStatus(i, true) || 'none');
+  return `<div class="ex-review ex-final"><h2>📋 As tuas respostas</h2>${exListHtml(st, false)}
+    <div id="exEndSync">${exNetHtml()}</div>${exLost ? `<p class="ex-tip">⚠️ ${exLost === 1 ? 'Uma resposta dada sem rede não chegou' : exLost + ' respostas dadas sem rede não chegaram'} a tempo de ser guardada${exLost === 1 ? '' : 's'}.</p>` : ''}</div>`;
+}
+const exEndKey = () => state.exam ? state.exam.questions.map((_, i) => exStatus(i, true) || 'none').join(',') + '|' + exPending() + '|' + exLost + '|' + socket.connected : '';
+// iPhone (e alguns Android) com o teclado aberto, ou com zoom: o browser pode deslizar só a parte visível do ecrã, e a
+// barra presa ao topo da página ficaria escondida por cima dela. A barra do relógio acompanha a parte visível.
+const exVV = window.visualViewport;
+function exFollow() {
+  const t = document.getElementById('exTop'); if (!t || !exVV) return;
+  const cur = +(t.dataset.ty || 0), base = t.getBoundingClientRect().top - cur;
+  const ty = Math.max(0, Math.round(exVV.offsetTop - base));
+  if (ty !== cur) { t.dataset.ty = ty; t.style.transform = ty ? `translateY(${ty}px)` : ''; }
+}
+if (exVV) { exVV.addEventListener('resize', exFollow); exVV.addEventListener('scroll', exFollow); window.addEventListener('scroll', exFollow, { passive: true }); }
+// cores dos números, estado da pergunta aberta, contagem e ligação, sem voltar a desenhar a pergunta que está a ser respondida
+function exPatch() {
+  if (!state || !state.exam) return;
+  exFollow();
+  $$('.ex-chips .ex-chip[data-go]').forEach(b => { const k = +b.dataset.go, s = exStatus(k); b.classList.toggle('done', s === 'full'); b.classList.toggle('part', s === 'part'); });
+  const ms = $('#exMetaSt'); if (ms) ms.textContent = exMetaTxt(exIdx);
+  const dn = $('#exDone'); if (dn) dn.innerHTML = exDoneTxt();
+  exNet();
+}
+// guarda o que está no ecrã (mudar de pergunta, sair da app, mesmo antes do fim, entregar)
 let examFlush = null;
-document.addEventListener('visibilitychange', () => { if (document.hidden && examFlush && state && state.session.phase === 'exam') examFlush(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && examFlush && state && state.session.phase === 'exam') { examFlush(); exSaveBox(); } });
+window.addEventListener('pagehide', () => { if (examFlush && state && state.session.phase === 'exam') examFlush(); exSaveBox(); });
 function renderExam() {
-  const ex = state.exam, n = ex.questions.length, done = Object.keys(ex.mine).length;
-  const top = `<div class="ex-top"><span id="exClock" class="ex-clock">⏳</span><span>${done}/${n} respondidas</span></div>`;
-  if (ex.submitted) {
-    set('ex-sent', header() + top + `<div class="middle"><div class="big-emoji pop-in">📨</div><h1>Entregue!</h1>
-      <p>Respondeste a ${done} de ${n} perguntas.<br>Aguarda que o tempo acabe ou que o formador termine<span class="dots"></span></p>
-      <p style="opacity:.85">Queres mudar alguma resposta? Ainda podes voltar, enquanto houver tempo.</p>
+  const ex = state.exam, n = ex.questions.length;
+  document.documentElement.style.scrollPaddingTop = '76px';   // o que ganha o foco não fica escondido debaixo do relógio
+  document.body.classList.add('exam-on');
+  if (exReturned && exReturned !== state.session.id) exReturned = '';
+  const back = i => { exReturned = state.session.id; exConfirm = false; if (i != null) exIdx = i; send('player:unsubmit', () => {}); render(); };
+  if (ex.submitted && !exReturned) {
+    // entregue: a avaliação continua aberta até ao fim do tempo — o estado de cada pergunta; tocar numa volta a ela
+    clearInterval(exPollT); examFlush = null;
+    const st = ex.questions.map((_, i) => exStatus(i) || 'none');
+    set('ex-sent' + st.join(','), header() + exTop() + `<div class="ex-review"><div class="ex-sent-h"><span class="big-emoji pop-in">📨</span><h1>Entregue!</h1></div>
+      <p class="ex-tip">A avaliação continua aberta até o tempo acabar: podes voltar a qualquer pergunta e mudar a resposta. Toca numa pergunta para voltar a ela.</p>
+      ${exListHtml(st, true)}
       <button class="btn ghost" id="exUnsubmit">✏️ Voltar às respostas</button></div>`, () => {
-      $('#exUnsubmit').onclick = () => { exConfirm = false; send('player:unsubmit', res => { if (res && res.error) toast(res.error, 3500); }); };
+      $$('[data-go]').forEach(b => b.onclick = () => back(+b.dataset.go));
+      $('#exUnsubmit').onclick = () => back();
     });
-    return exClockStart();
+    exPatch(); return exClockStart();
   }
   if (exConfirm) {
     // antes de entregar: o estado de cada pergunta (completa, incompleta, não respondida); tocar numa volta a ela
-    const st = ex.questions.map((_, i) => exStatus(i) || 'none'), cnt = k => st.filter(s => s === k).length;
-    const qLabel = q => esc(q.text || QTYPE_LABEL[q.type] || 'Pergunta');   // texto escondido nos telemóveis: o tipo
-    set('ex-confirm' + st.join(','), header() + top + `<div class="ex-review"><h1>📨 Entregar as respostas?</h1>
-      <div class="ex-sum">${['full', 'part', 'none'].filter(k => cnt(k)).map(k => `<span class="ex-st st-${k}"><i class="ex-ico"></i>${cnt(k)} ${cnt(k) === 1 ? EX_ST[k].one.toLowerCase() : EX_ST[k].many}</span>`).join('')}</div>
-      <div class="ex-list">${ex.questions.map((q, i) => `<button class="ex-row st-${st[i]}" data-go="${i}" title="Voltar à pergunta ${i + 1}">
-        <span class="ex-n">${i + 1}</span><span class="ex-t">${qLabel(q)}</span><span class="ex-st"><i class="ex-ico"></i>${EX_ST[st[i]].one}</span></button>`).join('')}</div>
-      <p class="ex-tip">${cnt('full') === n ? '🎉 Todas as perguntas estão completas.' : 'Toca numa pergunta para voltar a ela.'}</p>
-      <p class="ex-tip">Mesmo depois de entregar, podes voltar e mudar as respostas enquanto houver tempo. Quando todos entregarem, a avaliação termina.</p>
+    clearInterval(exPollT); examFlush = null;
+    const st = ex.questions.map((_, i) => exStatus(i) || 'none');
+    set('ex-confirm' + st.join(','), header() + exTop() + `<div class="ex-review"><h1>📨 Entregar as respostas?</h1>
+      ${exListHtml(st, true)}
+      ${st.every(s => s === 'full') ? '' : '<p class="ex-tip">Toca numa pergunta para voltar a ela.</p>'}
+      <p class="ex-tip">A avaliação só termina quando o tempo acabar. Até lá, mesmo depois de entregar, podes voltar a qualquer pergunta e mudar a resposta.</p>
       <button class="btn primary" id="exSubmit" style="width:100%">✅ Entregar</button>
       <button class="btn ghost" id="exBack">← Voltar às perguntas</button></div>`, () => {
       $$('[data-go]').forEach(b => b.onclick = () => { exIdx = +b.dataset.go; exConfirm = false; render(); });
       $('#exBack').onclick = () => { exConfirm = false; render(); };
-      $('#exSubmit').onclick = () => send('player:submit', res => { if (res && res.error) return toast(res.error); Sound.play('fanfare'); });
+      const sb = $('#exSubmit');
+      sb.onclick = () => {
+        if (sb.disabled) return;
+        if (!socket.connected) return toast('📵 Sem ligação. As respostas estão guardadas neste telemóvel: entrega quando a ligação voltar.', 4500);
+        sb.disabled = true;
+        exWhenSynced(ok => {
+          if (!ok) { sb.disabled = false; return toast('Ainda há respostas por enviar. Verifica a rede e tenta outra vez.', 4000); }
+          send('player:submit', res => {
+            sb.disabled = false;
+            if (res && res.error) return toast(res.error, 3500);
+            exReturned = ''; exConfirm = false; if (state && state.exam) state.exam.submitted = true;
+            Sound.play('fanfare'); render();
+          });
+        });
+      };
     });
-    return exClockStart();
+    exPatch(); return exClockStart();
   }
   exIdx = Math.max(0, Math.min(n - 1, exIdx));
-  const q = ex.questions[exIdx], mine = ex.mine[exIdx], exW = answerWidget(q, mine, true);
+  const q = ex.questions[exIdx];
   const ws = q.type === 'guess' ? (ex.guess || {})[exIdx] : q.type === 'hangman' ? (ex.hang || {})[exIdx] : null;   // palavra (adivinha, forca)
-  set('ex' + exIdx + JSON.stringify(ex.mine) + '|' + ((ws && ws.retry) || 0), header() + top + `
-    <div class="ex-chips">${ex.questions.map((_, i) => `<button class="ex-chip ${ex.mine[i] != null ? 'done' : ''} ${exStatus(i) === 'part' ? 'part' : ''} ${i === exIdx ? 'cur' : ''}" data-go="${i}">${i + 1}</button>`).join('')}</div>
-    <div class="qmeta"><span>Pergunta ${exIdx + 1} de ${n}</span><span id="exMetaSt">${exMetaTxt(exIdx)}</span></div>
+  // a resposta que aparece: o rascunho (o que estava no ecrã), senão a que está guardada
+  const draft0 = exBox && exBox.d[exIdx] !== undefined ? exBox.d[exIdx] : undefined;
+  const exW = answerWidget(q, draft0 !== undefined ? draft0 : ex.mine[exIdx], true);
+  set('ex' + exIdx + '|' + ((ws && ws.retry) || 0) + '|' + exGen, header() + exTop() + `
+    <div class="ex-chips">${ex.questions.map((_, i) => `<button class="ex-chip ${i === exIdx ? 'cur' : ''}" data-go="${i}">${i + 1}</button>`).join('')}</div>
+    <div class="qmeta"><span>Pergunta ${exIdx + 1} de ${n}</span><span id="exMetaSt"></span></div>
     ${(q.type === 'fill' && q.parts) ? '' : `<div class="qtext">${esc(q.text)}</div>`}${q.image && q.type !== 'spot' && q.type !== 'hangman' ? qimgHtml(q.image) : ''}
     ${exW.html}
     <div class="ex-nav"><button class="btn ghost" id="exPrev" ${exIdx === 0 ? 'disabled' : ''}>← Anterior</button>
       ${exIdx < n - 1 ? `<button class="btn ghost" id="exNext">Seguinte →</button>` : `<button class="btn primary" id="exEnd">Rever e entregar ✅</button>`}</div>
     ${exIdx < n - 1 ? `<button class="btn ghost ex-submit-link" id="exEnd">Entregar</button>` : ''}`, () => {
-    // then: depois de o servidor guardar (ou logo, se não houver nada por guardar)
-    const flush = examFlush = then => {
-      const d = exW.draft && exW.draft(), at = exIdx;
-      if (d == null || JSON.stringify(d) === JSON.stringify(state.exam.mine[at])) { if (typeof then === 'function') then(); return; }
-      send('player:examAnswer', { q: at, value: d }, res => { if (!res.error) state.exam.mine[at] = d; if (typeof then === 'function') then(); });
+    const at = exIdx, root = $('.ex-chips');
+    // guarda o que está no ecrã, se mudou e já dá para guardar (senão fica só no telemóvel, como rascunho)
+    const flush = examFlush = () => {
+      if (!exW.draft || !state || !state.exam || exLocked) return;
+      const d = exW.draft(), sig = exSig(d);
+      exSetDraft(at, d);
+      if (d != null && exSendable(q, d) && sig !== exSig(state.exam.mine[at]) && sig !== exLastSent[at]) exCommit(at, d, exW.takeMeta ? exW.takeMeta() : null, false);
     };
-    $$('[data-go]').forEach(b => b.onclick = () => { flush(); exIdx = +b.dataset.go; render(); });
-    $('#exPrev').onclick = () => { flush(); exIdx--; render(); };
-    const nx = $('#exNext'); if (nx) nx.onclick = () => { flush(); exIdx++; render(); };
+    const go = i => { flush(); exIdx = i; render(); };
+    $$('[data-go]').forEach(b => b.onclick = () => go(+b.dataset.go));
+    $('#exPrev').onclick = () => go(exIdx - 1);
+    const nx = $('#exNext'); if (nx) nx.onclick = () => go(exIdx + 1);
     // entregar: primeiro guarda a pergunta aberta, para o resumo já mostrar o estado certo dela
-    $$('#exEnd').forEach(b => b.onclick = () => { $$('#exEnd').forEach(x => x.disabled = true); flush(() => { exConfirm = true; render(); }); });
-    exW.bind((opt, btn, meta) => {
-      const at = exIdx;
-      send('player:examAnswer', { q: at, value: opt, meta }, res => {
-        if (res && res.error) return toast(res.error, 3500);
-        Sound.play('sent'); navigator.vibrate && navigator.vibrate(30);
-        state.exam.mine[at] = opt;
-        // passa sozinho para a próxima pergunta ainda sem resposta
-        const nextFree = state.exam.questions.findIndex((_, i) => i > at && state.exam.mine[i] == null);
-        if (nextFree >= 0) setTimeout(() => { if (exIdx === at) { exIdx = nextFree; render(); } }, 350);
-        render();
-      });
-    });
+    $$('#exEnd').forEach(b => b.onclick = () => { flush(); exConfirm = true; render(); });
+    exW.bind((opt, btn, meta) => exCommit(at, opt, meta, true));
+    // guardar sozinho: o que muda no ecrã fica logo como rascunho neste telemóvel e, quando se para de mexer
+    // (pouco mais de 1 s), é guardado como resposta (se já der para guardar)
+    clearInterval(exPollT);
+    if (exW.draft) {
+      let last = exSig(exW.draft()), changedAt = draft0 !== undefined ? Date.now() : 0;
+      exPollT = setInterval(() => {
+        if (!root.isConnected || exLocked) return clearInterval(exPollT);
+        const d = exW.draft(), sig = exSig(d);
+        if (sig !== last) { last = sig; changedAt = Date.now(); exSetDraft(at, d); exPatch(); return; }
+        if (changedAt && Date.now() - changedAt >= 1200) { changedAt = 0; flush(); }
+      }, 400);
+    }
   });
-  // as cores dos números e o estado da pergunta aberta seguem o que está guardado (ex.: a 1.ª tentativa de uma palavra
-  // deixa-a incompleta), sem voltar a desenhar a pergunta que está a ser respondida
-  $$('.ex-chips .ex-chip[data-go]').forEach(b => { const k = +b.dataset.go; b.classList.toggle('done', ex.mine[k] != null); b.classList.toggle('part', exStatus(k) === 'part'); });
-  const ms = $('#exMetaSt'); if (ms) ms.textContent = exMetaTxt(exIdx);
+  exPatch();
   exClockStart();
 }
 
@@ -646,13 +883,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) hidde
 const retryHtml = (exam, done, solved, rn) => !exam ? '' : done && !solved
   ? `<div class="w-retry"><p>Podes recomeçar esta palavra até acabar o tempo, com tentativas novas. Se acertares depois de recomeçar, vale metade.</p><button class="btn primary" id="wRetry">🔄 Recomeçar a palavra</button></div>`
   : !done && rn ? `<p class="w-retry-note">🔄 Recomeçaste esta palavra: se acertares, vale metade.</p>` : '';
+const NET_WORD = '📵 Sem ligação: este jogo precisa de rede. Responde às outras perguntas e volta a esta quando a ligação voltar.';
 function bindRetry(at) {
   const b = $('#wRetry'); if (!b) return;
   b.onclick = () => {
     if (b.disabled) return; b.disabled = true;
     send('player:retryWord', { q: at }, res => {
       b.disabled = false;
-      if (!res || res.error) return toast((res && res.error) || 'Erro', 3500);
+      if (!res || res.error) return toast(res && res.net ? NET_WORD : (res && res.error) || 'Erro', res && res.net ? 5000 : 3500);
       const q = state.exam.questions[at];
       if (q.type === 'hangman') (state.exam.hang ||= {})[at] = { letters: [], wrong: 0, mask: (q.shape || []).map(n => '_'.repeat(n)).join(' '), done: false, solved: false, retry: res.retry };
       else (state.exam.guess ||= {})[at] = { tries: [], done: false, solved: false, retry: res.retry, hint: res.hint || null };
@@ -703,7 +941,7 @@ function answerWidget(q, cur, exam) {
           busy = true;
           send('player:guess', { q: at, word: typed }, res => {
             busy = false;
-            if (!res || res.error) return toast((res && res.error) || 'Erro', 3500);
+            if (!res || res.error) return toast(exam && res && res.net ? NET_WORD : (res && res.error) || 'Erro', exam && res && res.net ? 5000 : 3500);
             tries.push({ word: typed, colors: res.colors }); typed = ''; done = res.done; solved = res.solved; flipRow = tries.length - 1;
             Sound.play(res.solved ? 'correct' : res.done ? 'wrong' : 'pop'); navigator.vibrate && navigator.vibrate(res.solved ? [40, 60, 40] : 30);
             if (res.solved) Confetti.burst(80);
@@ -755,7 +993,7 @@ function answerWidget(q, cur, exam) {
           busy = true;
           send('player:hangman', { q: at, letter: k }, res => {
             busy = false;
-            if (!res || res.error) return toast((res && res.error) || 'Erro', 3000);
+            if (!res || res.error) return toast(exam && res && res.net ? NET_WORD : (res && res.error) || 'Erro', exam && res && res.net ? 5000 : 3000);
             letters = res.letters; mask = res.mask; done = res.done; solved = res.solved; if (!res.hit) fresh = res.wrong; wrong = res.wrong; reveal = res.answer ? res.answer.toUpperCase() : reveal;
             Sound.play(res.solved ? 'correct' : res.done ? 'wrong' : res.hit ? 'pop' : 'softEnd'); navigator.vibrate && navigator.vibrate(res.hit ? 25 : [60, 40, 60]);
             if (res.solved) Confetti.burst(80);
@@ -983,7 +1221,7 @@ function answerWidget(q, cur, exam) {
     const html = () => items.map((it, k) => { const pos = order.indexOf(it.i);
       return `<button class="rank-item opt-${k % 6} ${pos >= 0 ? 'on' : ''}" data-i="${it.i}"><span class="rank-n">${pos >= 0 ? pos + 1 + 'º' : ''}</span><span class="letter">${it.letter}</span><span class="rank-t">${esc(it.text)}</span></button>`; }).join('');
     return {
-      draft: () => order.length === items.length ? order.slice() : null,
+      draft: () => order.length ? order.slice() : null,   // (a meio fica só no telemóvel; guarda-se completa)
       html: `<div class="rank-list" id="rankList">${html()}</div>
         <div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="btn ghost" id="rankReset" style="flex:none">↺ Limpar</button>
         <button class="btn primary" id="rankSend" style="flex:1" ${order.length === items.length ? '' : 'disabled'}>${exam ? '💾 Guardar ordem' : '📨 Enviar ordem'}</button></div>`,
@@ -1005,13 +1243,21 @@ function answerWidget(q, cur, exam) {
       },
     };
   }
-  if (t === 'open') return {
+  if (t === 'open') {
+    // sinais de escrita (só para o formador): quanto foi colado, quanto foi escrito e se saiu da app.
+    // takeMeta: o que aconteceu desde a última gravação (na avaliação a resposta guarda-se sozinha e o servidor soma)
+    let m = null;
+    const fresh = () => ({ pasted: 0, keys: 0, start: performance.now(), firstKey: null, hidden0: hiddenCount, source: null });
+    const takeMeta = () => { if (!m) return null; const now = performance.now();
+      const out = { pasted: m.pasted, keys: m.keys, ms: Math.round(now - m.start), typingMs: m.firstKey == null ? 0 : Math.round(now - m.firstKey), hidden: hiddenCount - m.hidden0, pasteSource: m.source };
+      m = fresh(); return out; };
+    return {
     draft: () => ($('#openIn') || {}).value?.trim() || null,
+    takeMeta,
     html: `<textarea id="openIn" class="open-in" maxlength="300" rows="4" placeholder="Escreve a tua resposta…">${esc(typeof cur === 'string' ? cur : '')}</textarea>
       <button class="btn primary" id="openSend" style="width:100%;margin-top:10px">${exam ? '💾 Guardar resposta' : '📨 Enviar resposta'}</button>`,
     bind: on => {
-      // sinais de escrita (só para o formador): quanto foi colado, quanto foi escrito e se saiu da app
-      const ta = $('#openIn'), m = { pasted: 0, keys: 0, start: performance.now(), firstKey: null, hidden0: hiddenCount, source: null };
+      const ta = $('#openIn'); m = fresh();
       ta.addEventListener('paste', e => {
         const cd = e.clipboardData || window.clipboardData; const t = cd?.getData('text') || '';
         m.pasted += t.length;
@@ -1024,17 +1270,16 @@ function answerWidget(q, cur, exam) {
       });
       $('#openSend').onclick = () => {
         const v = $('#openIn').value.trim(); if (!v) return toast('Escreve a tua resposta.');
-        const now = performance.now();
-        on(v, $('#openSend'), { pasted: m.pasted, keys: m.keys, ms: Math.round(now - m.start), typingMs: m.firstKey == null ? 0 : Math.round(now - m.firstKey), hidden: hiddenCount - m.hidden0, pasteSource: m.source });
+        on(v, $('#openSend'), takeMeta());
       };
     },
-  };
+  }; }
   if (t === 'fill') {
     const n = q.blanks, vals = Array.isArray(cur) ? cur.slice() : Array(n).fill(null);
     let sel = vals.findIndex(v => !v);   // espaço escolhido (realçado): a palavra em que se toca vai para aqui
     const slot = i => `<button class="slot ${vals[i] ? 'filled' : ''} ${i === sel ? 'sel' : ''}" data-b="${i}">${vals[i] ? esc(vals[i]) : (i + 1)}</button>`;
     return {
-      draft: () => vals.every(Boolean) ? vals.slice() : null,
+      draft: () => vals.some(Boolean) ? vals.slice() : null,   // (a meio fica só no telemóvel; guarda-se completa)
       html: `<div class="fill-phone">${q.parts ? sentenceHtml(q.parts, slot) : Array.from({ length: n }, (_, i) => `<div>Espaço ${i + 1}: ${slot(i)}</div>`).join('')}</div>
         <p class="center" style="margin:8px 0 6px;opacity:.85">Toca num espaço e depois na palavra (ou arrasta-a). Para corrigir, põe outra por cima.</p>
         <div class="wbank">${q.bank.map(w => `<button class="wchip" data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div>

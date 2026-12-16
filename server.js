@@ -136,11 +136,12 @@ function persistSession() {
     questions: session.questions,
     roster: session.roster,
     players: Object.values(session.players).map(p => ({ studentId: p.studentId, name: p.name, short: p.short, photo: p.photo, score: p.score, joinedAt: p.joinedAt, team: p.team ?? null, token: p.token, rejoin: p.rejoin })),
-    phase: session.phase, qIndex: session.qIndex, deadline: session.deadline, examStart: session.examStart,
+    phase: session.phase, qIndex: session.qIndex, deadline: session.deadline, examStart: session.examStart, examClosedAt: session.examClosedAt || null,
     teams: session.settings.teams ? teamStats() : null,
     code: session.code,
     anonymous: !!session.settings.anonymous,
     submitted: session.submitted || null,
+    lateDone: session.lateDone || null,   // avaliação final: quem já recebeu a nota e as respostas certas (já não entra nada atrasado)
     guesses: session.guesses || null,
     hangs: session.hangs || null,
     retries: session.retries || null,   // avaliação final: quantas vezes cada um recomeçou cada palavra (adivinha, forca)
@@ -540,8 +541,9 @@ function playerView(p) {
   // 'end' (só no fim) ou 'never' (nunca). O formador vê sempre tudo.
   const rv = session.settings.revealMode || 'each', isEnd = session.phase === 'end';
   const revealEnd = !!session.settings.revealEnd; // lista de respostas corretas no fim (opcional)
-  const showScore = rv === 'each' || (revealEnd && isEnd); // a pontuação denunciaria as respostas certas
-  const showPos = !session.settings.noRanking && (rv === 'each' || isEnd);
+  const held = examHeld(p);   // avaliação final acabada, à espera do que estava na fila deste telemóvel
+  const showScore = !held && (rv === 'each' || (revealEnd && isEnd)); // a pontuação denunciaria as respostas certas
+  const showPos = !held && !session.settings.noRanking && (rv === 'each' || isEnd);
   const v = {
     session: { id: session.id, quizTitle: session.quizTitle, courseName: session.courseName, phase: session.phase, qIndex: session.qIndex, total: session.questions.length, settings: session.settings },
     me: {
@@ -573,7 +575,7 @@ function playerView(p) {
   const viewSid = (mine && mine.byRep) || (repMode() && repOf && repOf !== p.studentId ? repOf : p.studentId);
   // avaliação final (tempo geral): quem falhou uma palavra pode recomeçá-la até acabar o tempo. O telemóvel mostra a
   // tentativa que está a fazer (a resposta anterior fica guardada até a nova acabar); retry = quantas vezes recomeçou
-  const exPh = session.phase === 'exam';
+  const exPh = isExam() && (session.phase === 'exam' || session.phase === 'end');
   const myGuess = (i, sid = p.studentId) => { const tries = ((session.guesses || {})[i] || {})[sid] || [], a = (session.answers[i] || {})[p.studentId], qq = session.questions[i] || {};
     const hit = tries.some(t => t.colors.every(c => c === 'g')), n = exPh ? wordRetries(i, sid) : 0;
     const solved = exPh ? hit : !!(a && a.correct) || hit;
@@ -585,14 +587,18 @@ function playerView(p) {
     return { letters: st.letters, wrong: st.wrong, mask, done: exPh ? hit || st.wrong >= (qq.maxWrong || 7) : !!a, solved: exPh ? hit : !!(a && a.correct), retry: exPh ? wordRetries(i, sid) : 0 }; };
   if (q && Q.typeOf(q) === 'hangman') v.hang = myHang(session.qIndex, viewSid);
   if (q && Q.typeOf(q) === 'potato') v.potato = potatoView(false, p);
-  if (session.phase === 'exam') {
+  v.now = Date.now();   // relógio do servidor (o telemóvel data as respostas que guarda quando fica sem rede)
+  // avaliação final: todas as perguntas e o que está guardado; no fim, o mesmo (para a lista do estado de cada pergunta)
+  if (exPh) {
     v.exam = {
+      ended: session.phase === 'end',
       guess: Object.fromEntries(session.questions.map((qq, i) => Q.typeOf(qq) === 'guess' ? [i, myGuess(i)] : null).filter(Boolean)),
       hang: Object.fromEntries(session.questions.map((qq, i) => Q.typeOf(qq) === 'hangman' ? [i, myHang(i)] : null).filter(Boolean)),
       questions: session.questions.map(qq => Q.publicQuestion(qq, false)),
       mine: Object.fromEntries(session.questions.map((qq, i) => { const a = (session.answers[i] || {})[p.studentId]; return [i, a ? (a.option ?? Q.forPhone(qq, a.value)) : null]; }).filter(([, o]) => o != null)),
-      remainingMs: Math.max(0, session.deadline - Date.now()),
+      remainingMs: session.phase === 'exam' ? Math.max(0, session.deadline - Date.now()) : 0,
       submitted: !!(session.submitted || {})[p.studentId],
+      held,
     };
   }
   if (q && ['ready', 'question', 'closed', 'reveal', 'leaderboard'].includes(session.phase)) {
@@ -611,9 +617,9 @@ function playerView(p) {
   // no fim (modo "só no fim"): todas as perguntas, a resposta correta e a resposta do formando
   if (isEnd) v.answeredCount = session.asked.filter(i => (session.answers[i] || {})[p.studentId]).length;
   // perguntas que contam para "certas" (a escala e a resposta livre por avaliar não contam)
-  if (isEnd && session.settings.showGrade) { v.gradeScale = session.settings.gradeScale === 100 ? 100 : session.settings.gradeScale === 'q' ? 'q' : 20; v.grade = Q.finalGrade(session.questions, session.answers, session.asked, p.studentId, v.gradeScale); }
+  if (isEnd && !held && session.settings.showGrade) { v.gradeScale = session.settings.gradeScale === 100 ? 100 : session.settings.gradeScale === 'q' ? 'q' : 20; v.grade = Q.finalGrade(session.questions, session.answers, session.asked, p.studentId, v.gradeScale); }
   if (isEnd) v.gradedTotal = session.asked.filter(i => Q.isGraded(session.questions[i]) || Object.values(session.answers[i] || {}).some(a => a.correct != null)).length;
-  if (isEnd && revealEnd) {
+  if (isEnd && revealEnd && !held) {
     v.review = session.asked.map(i => {
       const qq = session.questions[i], a = (session.answers[i] || {})[p.studentId];
       const hide = !!session.settings.hideOnPhones, t = Q.typeOf(qq);
@@ -760,24 +766,46 @@ function setPhase(ph) { session.phase = ph; persistSession(); scheduleAuto(); br
 // Fluxo de cada pergunta: prepara-te → pergunta → sondagem → resposta correta → (ranking) → próxima
 // Modo "tempo total": todas as perguntas ao mesmo tempo, cada formando ao seu ritmo, até acabar o tempo
 const isExam = () => session && session.settings.mode === 'exam';
+// A avaliação só termina quando acaba o tempo (ou quando o formador a termina): entregar mais cedo não a fecha, e até
+// ao fim todos podem voltar a qualquer pergunta e mudar a resposta.
+// EXAM_GRACE: respostas enviadas mesmo no último segundo ainda chegam (a rede demora um pouco).
+// LATE_MS: um telemóvel que ficou sem rede guarda as respostas e envia-as quando a ligação volta; as que foram dadas
+// antes do fim ainda contam, se chegarem até 15 minutos depois de a avaliação fechar.
+const EXAM_GRACE = 1500, LATE_MS = 15 * 60e3;
+const examOpen = () => session && session.phase === 'exam' && Date.now() <= session.deadline + EXAM_GRACE;
+function armExamTimer() { clearTimeout(timer); timer = setTimeout(endExam, Math.max(0, session.deadline - Date.now()) + EXAM_GRACE + 100); }
 function startExam() {
   session.phase = 'exam';
   session.examStart = Date.now();
   session.deadline = Date.now() + session.settings.examMinutes * 60000;
+  session.examClosedAt = null; session.lateDone = null;
   session.asked = session.questions.map((_, i) => i);
   session.questions.forEach((_, i) => answersFor(i));
   session.submitted = {};
-  clearTimeout(timer); timer = setTimeout(endExam, session.deadline - Date.now() + 300);
+  armExamTimer();
   persistSession(); broadcast();
 }
-function endExam() {
-  if (!session || session.phase !== 'exam') return;
+// fecha a avaliação (fim do tempo, o formador terminou, ou passou a outro questionário); não grava nem avisa
+function closeExam() {
   clearTimeout(timer); timer = null;
   session.questions.forEach((_, i) => finalizeGuesses(i));
   Object.values(session.players).forEach(examRecompute);
+  session.examClosedAt = Math.min(Date.now(), session.deadline || Date.now());
   session.deadline = null; session.endedAt = Date.now(); session.phase = 'end';
+}
+function endExam() {
+  if (!session || session.phase !== 'exam') return;
+  closeExam();
   persistSession(); broadcast();
 }
+// resposta dada sem rede antes do fim da avaliação, que só agora chegou (t = hora do servidor em que foi dada,
+// calculada pelo telemóvel a partir do último estado que recebeu)
+const lateOk = (data, sid) => !!(session && session.phase === 'end' && isExam() && session.examClosedAt && data && typeof data.t === 'number'
+  && data.t <= session.examClosedAt + EXAM_GRACE && Date.now() - session.examClosedAt <= LATE_MS && !(session.lateDone || {})[sid]);
+// no fim da avaliação, a nota e as respostas certas só seguem para o telemóvel depois de ele ter enviado o que tinha na fila
+// (player:examDone): assim ninguém vê as respostas certas enquanto ainda pode mandar respostas «dadas antes do fim»
+const examHeld = p => !!(session && session.phase === 'end' && isExam() && session.examClosedAt && !(session.lateDone || {})[p.studentId]
+  && Date.now() - session.examClosedAt <= LATE_MS);
 // sinais de escrita das respostas livres (enviados pelo telemóvel; só o formador os vê)
 function cleanMeta(m, prev) {
   if (!m || typeof m !== 'object') return prev || null;
@@ -1023,11 +1051,8 @@ function loadRun(id) {
 // avaliação a decorrer é entregue já
 function leaveRun() {
   clearTimeout(timer); timer = null; clearTimeout(autoTimer); autoTimer = null; session.autoAt = null;
-  if (session.phase === 'exam') {
-    session.questions.forEach((_, i) => finalizeGuesses(i));
-    Object.values(session.players).forEach(examRecompute);
-    session.phase = 'end'; session.endedAt = Date.now();
-  } else if (session.phase === 'ready') {
+  if (session.phase === 'exam') closeExam();
+  else if (session.phase === 'ready') {
     session.asked = session.asked.filter(i => i !== session.qIndex);
     if (session.asked.length) { session.qIndex = session.asked[session.asked.length - 1]; session.phase = 'closed'; }
     else { session.qIndex = -1; session.phase = 'lobby'; }
@@ -1779,7 +1804,7 @@ io.on('connection', socket => {
       if (!session || session.phase !== 'exam') return;
       const add = Math.max(1, Math.min(30, parseInt(min, 10) || 1)) * 60000;
       session.deadline += add; session.settings.examMinutes += add / 60000;
-      clearTimeout(timer); timer = setTimeout(endExam, session.deadline - Date.now() + 300);
+      armExamTimer();
       persistSession(); broadcast();
     }));
     socket.on('host:end', guard(() => {
@@ -1787,7 +1812,7 @@ io.on('connection', socket => {
       clearTimeout(timer); clearTimeout(autoTimer); session.autoAt = null;
       if (session.phase === 'question') finalizeGuesses(session.qIndex);
       if (session.phase === 'ready') session.asked = session.asked.filter(i => i !== session.qIndex);
-      if (session.phase === 'exam') { session.questions.forEach((_, i) => finalizeGuesses(i)); Object.values(session.players).forEach(examRecompute); }
+      if (session.phase === 'exam') closeExam();
       session.phase = 'end'; session.endedAt = Date.now(); session.deadline = null;
       persistSession(); broadcast();
     }));
@@ -1992,7 +2017,7 @@ io.on('connection', socket => {
     const exam = session.phase === 'exam';
     const i = exam ? parseInt(data && data.q, 10) : session.qIndex, q = session.questions[i];
     if (!q || Q.typeOf(q) !== 'guess') return cb({ error: 'Pedido inválido.' });
-    if (exam ? (Date.now() > session.deadline || (session.submitted || {})[me.studentId]) : session.phase !== 'question') return cb({ error: 'Tempo esgotado' });
+    if (exam ? !examOpen() : session.phase !== 'question') return cb({ error: 'Tempo esgotado' });
     if (!exam && session.qPausedLeft) return cb({ error: '⏸ Espera: o formador ainda não pôs o tempo a contar.' });
     const ans = answersFor(i), secret = Q.cwNorm(q.answer);
     // avaliação final: conta a tentativa atual (quem falhou pode recomeçar a palavra; a resposta anterior fica até esta acabar)
@@ -2000,6 +2025,7 @@ io.on('connection', socket => {
     if (!exam) { const rb = repBlock(me); if (rb) return cb({ error: rb }); }
     const word = Q.cwNorm(data && data.word);
     if (word.length !== secret.length) return cb({ error: `A palavra tem ${secret.length} letras.` });
+    if (exam && session.submitted) delete session.submitted[me.studentId];   // entregou e voltou a mexer: está outra vez a responder
     const tries = ((session.guesses ||= {})[i] ||= {})[me.studentId] ||= [];
     if (tries.length >= (q.maxTries || 6)) return cb({ error: exam ? 'Já não tens tentativas. Podes recomeçar a palavra.' : 'Já não tens tentativas.' });
     const colors = Q.guessColors(secret, word), solved = word === secret;
@@ -2024,7 +2050,7 @@ io.on('connection', socket => {
     const exam = session.phase === 'exam';
     const i = exam ? parseInt(data && data.q, 10) : session.qIndex, q = session.questions[i];
     if (!q || Q.typeOf(q) !== 'hangman') return cb({ error: 'Pedido inválido.' });
-    if (exam ? (Date.now() > session.deadline || (session.submitted || {})[me.studentId]) : session.phase !== 'question') return cb({ error: 'Tempo esgotado' });
+    if (exam ? !examOpen() : session.phase !== 'question') return cb({ error: 'Tempo esgotado' });
     if (!exam && session.qPausedLeft) return cb({ error: '⏸ Espera: o formador ainda não pôs o tempo a contar.' });
     const ans = answersFor(i);
     const st = ((session.hangs ||= {})[i] ||= {})[me.studentId] ||= { letters: [], wrong: 0 };
@@ -2034,6 +2060,7 @@ io.on('connection', socket => {
     const L = Q.cwNorm(data && data.letter);
     if (L.length !== 1) return cb({ error: 'Escolhe uma letra.' });
     if (st.letters.includes(L)) return cb({ error: 'Já escolheste essa letra.' });
+    if (exam && session.submitted) delete session.submitted[me.studentId];
     const secret = Q.cwNorm(q.answer), hit = secret.includes(L);
     st.letters.push(L); if (!hit) st.wrong++;
     st.ms = exam ? Date.now() - session.examStart : Date.now() - session.questionStartedAt;
@@ -2051,28 +2078,44 @@ io.on('connection', socket => {
     if (!exam && timedMode() && allAnswered()) closeQuestion(); else if (!exam && repMode()) broadcast(); else notifyAnswer(me);
   });
 
+  // avaliação final: cada resposta (e cada alteração) fica gravada logo no disco. Quem entregou também pode mudar
+  // (volta a estar «a responder»). Sem rede, o telemóvel guarda-as e envia-as quando a ligação volta (late).
   socket.on('player:examAnswer', (data, cb) => {
     if (typeof cb !== 'function') cb = () => {};
     if (!session || !me || me.socketId !== socket.id || session.players[me.studentId] !== me) return cb({ error: 'Não identificado' });
-    if (session.phase !== 'exam' || Date.now() > session.deadline) return cb({ error: 'O tempo terminou.' });
-    if ((session.submitted || {})[me.studentId]) return cb({ error: 'Já entregaste.' });
-    const i = parseInt(data && data.q, 10), qq = session.questions[i];
+    if (!data || typeof data !== 'object') return cb({ error: 'Pedido inválido.' });
+    const late = !examOpen() && lateOk(data, me.studentId);
+    // closed: 'wait' = o tempo acabou neste instante e a avaliação está a fechar (o telemóvel volta a tentar daqui a pouco,
+    // já como resposta dada antes do fim); true = já não dá para guardar
+    if (!examOpen() && !late) return cb({ error: 'O tempo terminou.', closed: session.phase === 'exam' ? 'wait' : true });
+    const i = parseInt(data.q, 10), qq = session.questions[i];
     if (!qq) return cb({ error: 'Pedido inválido.' });
     const g = Q.grade(qq, data.value !== undefined ? data.value : data.option);
     if (g.error) return cb({ error: g.error });
-    const prevA = answersFor(i)[me.studentId];
-    answersFor(i)[me.studentId] = { ...g.entry, timeMs: Date.now() - session.examStart, points: pointsFor(qq, g.entry, 0, false), at: Date.now() };
+    const prevA = answersFor(i)[me.studentId], at = late ? Math.round(data.t) : Date.now();
+    answersFor(i)[me.studentId] = { ...g.entry, timeMs: Math.max(0, at - session.examStart), points: pointsFor(qq, g.entry, 0, false), at: Date.now(), ...(late ? { late: true } : {}) };
     if (Q.typeOf(qq) === 'open') { const mm = cleanMeta(data.meta, prevA && prevA.meta) || {}; mm.invisible = Math.max(invisibleCount(data.value), (prevA && prevA.meta && prevA.meta.invisible) || 0); answersFor(i)[me.studentId].meta = mm; }
+    if (!late && session.submitted) delete session.submitted[me.studentId];
     examRecompute(me);
-    persistSession(); cb({ ok: true }); notifyAnswer(me);
+    persistSession(); cb({ ok: true, late });
+    if (late) broadcast(); else notifyAnswer(me);
+  });
+  // fim da avaliação: este telemóvel já não tem respostas por enviar → recebe a nota e as respostas certas
+  // (a partir daqui já não entram respostas atrasadas deste formando)
+  socket.on('player:examDone', cb => {
+    if (typeof cb !== 'function') cb = () => {};
+    if (!session || !me || me.socketId !== socket.id || session.players[me.studentId] !== me) return cb({ error: 'Não identificado' });
+    if (!isExam() || session.phase !== 'end') return cb({ ok: true });
+    if (!(session.lateDone || {})[me.studentId]) { (session.lateDone ||= {})[me.studentId] = true; persistSession(); }
+    cb({ ok: true });
+    io.to(socket.id).emit('state', playerView(me));
   });
   // avaliação final: recomeçar uma palavra falhada (adivinha a palavra, forca) — tentativas novas, a mesma palavra.
   // A resposta falhada fica guardada até a nova tentativa acabar (se o tempo acabar a meio, fica a falhada).
   socket.on('player:retryWord', (data, cb) => {
     if (typeof cb !== 'function') cb = () => {};
     if (!session || !me || me.socketId !== socket.id || session.players[me.studentId] !== me) return cb({ error: 'Não identificado' });
-    if (session.phase !== 'exam' || Date.now() > session.deadline) return cb({ error: 'O tempo terminou.' });
-    if ((session.submitted || {})[me.studentId]) return cb({ error: 'Já entregaste.' });
+    if (!examOpen()) return cb({ error: 'O tempo terminou.' });
     const i = parseInt(data && data.q, 10), q = session.questions[i], t = q && Q.typeOf(q), sid = me.studentId;
     if (t !== 'guess' && t !== 'hangman') return cb({ error: 'Pedido inválido.' });
     if (t === 'guess') {
@@ -2088,24 +2131,25 @@ io.on('connection', socket => {
     }
     const n = wordRetries(i, sid) + 1;
     ((session.retries ||= {})[i] ||= {})[sid] = n;
+    if (session.submitted) delete session.submitted[sid];
     persistSession(); cb({ ok: true, retry: n, hint: t === 'guess' && q.hint ? q.hint : undefined }); notifyAnswer(me);
   });
   // avaliação final: quem entregou pode voltar às respostas enquanto houver tempo
   socket.on('player:unsubmit', (cb) => {
     if (typeof cb !== 'function') cb = () => {};
     if (!session || !me || me.socketId !== socket.id || session.players[me.studentId] !== me) return cb({ error: 'Não identificado' });
-    if (session.phase !== 'exam' || Date.now() > session.deadline) return cb({ error: 'O tempo terminou.' });
+    if (!examOpen()) return cb({ error: 'O tempo terminou.' });
     if (session.submitted) delete session.submitted[me.studentId];
     persistSession(); cb({ ok: true }); broadcast();
   });
+  // entregar só avisa o formador de que acabou: a avaliação continua aberta até ao fim do tempo (mesmo que todos
+  // entreguem), e quem entregou pode voltar a qualquer pergunta
   socket.on('player:submit', (cb) => {
     if (typeof cb !== 'function') cb = () => {};
-    if (!session || !me || me.socketId !== socket.id || session.phase !== 'exam') return cb({ error: 'Pedido inválido.' });
+    if (!session || !me || me.socketId !== socket.id || session.players[me.studentId] !== me || session.phase !== 'exam') return cb({ error: 'Pedido inválido.' });
+    if (!examOpen()) return cb({ error: 'O tempo terminou.' });
     (session.submitted ||= {})[me.studentId] = Date.now();
-    persistSession(); cb({ ok: true });
-    // todos os formandos entregaram: termina
-    if (Object.values(session.players).every(p => session.submitted[p.studentId])) return endExam();
-    broadcast();
+    persistSession(); cb({ ok: true }); broadcast();
   });
 
   socket.on('player:potato', (word, cb) => {
@@ -2179,7 +2223,7 @@ try {
   if (r && !r.closedAt && (!r.endedAt || r.phase === 'end') && r.code && r.phase) {
     session = { ...r, rejoinFails: 0, autoAt: null, players: Object.fromEntries(r.players.map(p => [p.studentId, { ...p, socketId: null }])) };
     if (session.phase === 'ready' || session.phase === 'question') { finalizeGuesses(session.qIndex); session.phase = 'closed'; session.deadline = null; }
-    if (session.phase === 'exam') timer = setTimeout(endExam, Math.max(0, session.deadline - Date.now()) + 300);
+    if (session.phase === 'exam') armExamTimer();   // o tempo continua a contar (se já passou, fecha já)
     scheduleAuto();
     console.log(`↺ Sessão ${session.code} retomada (${session.quizTitle}) — os formandos voltam a entrar sozinhos.`);
   }

@@ -92,8 +92,22 @@
   .rv-item { background: #fff; color: var(--ink); border-radius: 14px; padding: 12px 14px; border-left: 6px solid #bbb; }
   .rv-item.ok { border-left-color: var(--ok); } .rv-item.bad { border-left-color: var(--bad); }
   .rv-q { font-weight: 600; } .rv-a { color: #166534; font-weight: 600; margin-top: 4px; } .rv-m { color: var(--muted); font-size: .92em; margin-top: 2px; }
-  .ex-top { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 8px; font-weight: 600; }
-  .ex-clock { font-size: 1.5em; font-weight: 700; font-variant-numeric: tabular-nums; }
+  /* avaliação final: o relógio fica sempre à vista — barra fixa no topo (por baixo do botão do som, que fica à direita) */
+  .ex-top { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px;
+    margin: 10px -16px 8px; padding: 8px 68px 8px 16px; font-weight: 600;
+    background: rgba(31, 14, 66, .94); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 6px 16px rgba(0,0,0,.28); }
+  .ex-clock { font-size: 1.5em; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ex-done { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  @media (max-width: 374px) { .ex-done-l { display: none; } }
+  .ex-sync-box { flex-basis: 100%; } .ex-sync-box:empty { display: none; }
+  .ex-sync { background: #ffd93d; color: #2b1700; border-radius: 10px; padding: 6px 10px; font-size: .86em; font-weight: 600; line-height: 1.3; }
+  .ex-sync.off { background: #fecaca; color: #7f1d1d; }
+  /* fim do tempo: por cima de tudo até chegar o ecrã do fim */
+  #exOver { position: fixed; inset: 0; z-index: 9500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 24px; background: rgba(20, 10, 40, .93); color: #fff; }
+  #exOver h1 { margin: 0; } #exOver p { margin: 0; max-width: 420px; line-height: 1.4; }
+  /* durante a avaliação os avisos aparecem em baixo (não tapam o relógio) */
+  body.exam-on .toast { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .zoom-top .ex-clock { font-size: 1.2em; }
   .ex-clock.hurry { color: #ffd93d; animation: pulse 1s infinite; }
   .ex-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; justify-content: center; }
   .ex-chip { width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,.18); color: #fff; font-weight: 700; }
@@ -120,6 +134,10 @@
   .ex-ico { display: inline-block; width: .9em; height: .9em; margin-right: 6px; vertical-align: -.12em; border: 2px solid currentColor; border-radius: 50%; box-sizing: border-box; }
   .st-full .ex-ico { background: currentColor; } .st-part .ex-ico { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
   .ex-tip { margin: 0; text-align: center; opacity: .85; font-size: .92em; }
+  .ex-row.ro { cursor: default; } .ex-row.ro:active { background: rgba(255,255,255,.12); }
+  .ex-sent-h { display: flex; align-items: center; justify-content: center; gap: 10px; } .ex-sent-h .big-emoji { font-size: 52px; } .ex-sent-h h1 { margin: 0; }
+  /* no fim: a lista ocupa a largura toda */
+  .ex-final { width: 100%; text-align: left; } .ex-final h2 { margin: 6px 0 0; text-align: center; }
   .on-screen { background: rgba(255,255,255,.95); color: var(--ink); border-radius: 16px; padding: 14px 16px; text-align: center; font-size: 1.05em; line-height: 1.4; }
   .letters-only .ans { font-size: 3.2em; }
   .letters-only .ans .letter { background: transparent; width: auto; height: auto; }

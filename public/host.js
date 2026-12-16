@@ -91,7 +91,8 @@ let tab = 'game';
 
 const api = async (method, url, body) => {
   const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'x-host-token': PW }, body: body ? JSON.stringify(body) : undefined });
-  if (r.status === 401) { TOK.removeItem('aq_tok'); location.reload(); }
+  // chave que já não vale (ex.: o servidor reiniciou): volta ao ecrã da palavra-passe, sem erros pelo caminho
+  if (r.status === 401) { TOK.removeItem('aq_tok'); location.reload(); return new Promise(() => {}); }
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
   return r.json();
 };
@@ -128,7 +129,7 @@ async function start() {
   socket.on('auth_error', () => { TOK.removeItem('aq_tok'); location.reload(); });
   socket.on('disconnect', () => document.body.classList.add('offline'));
   socket.on('connect', () => { document.body.classList.remove('offline'); if (isScreen()) socket.emit('host:screen', true); });
-  socket.on('state', st => { const prev = S; S = st.session; onState(prev); });
+  socket.on('state', st => { const prev = S; S = st.session; if (S) S.__at = Date.now(); onState(prev); });
   socket.on('toast', m => toast(m));
   socket.on('music', musicUpdate);   // músicas escolhidas pelo formador (🎵): tocam onde sai o som do quiz
   socket.on('music:ctl', m => Sound.remote(m));   // recados dos outros ecrãs do formador: o que está a tocar, ⏭
@@ -347,7 +348,9 @@ function examHtml() {
 }
 function examStatsHtml() {
   const pr = Object.values(S.examProgress || {}), done = pr.filter(x => x.submitted).length;
-  return `<span>👥 ${S.players.length} a responder</span><span>📨 ${done} entregaram</span>`;
+  // entregar não fecha a avaliação: até o tempo acabar todos podem voltar e mudar respostas
+  const all = S.players.length > 0 && done >= S.players.length;
+  return `<span>👥 ${S.players.length} a responder</span><span>📨 ${done} entregaram</span>${all ? '<span class="exam-all">✅ Todos entregaram — podem mudar respostas até o tempo acabar</span>' : ''}`;
 }
 function examGridHtml() {
   const byId = new Map(S.roster.map(r => [r.id, r]));
@@ -362,7 +365,8 @@ function examGridHtml() {
 let examClockTimer, examWarned = false;
 function runExamClock() {
   clearInterval(examClockTimer);
-  const end = Date.now() + S.remainingMs;
+  // o tempo que faltava quando o estado chegou, menos o que já passou desde então (redesenhar não atrasa o relógio)
+  const end = Date.now() + S.remainingMs - Math.max(0, Date.now() - (S.__at || Date.now()));
   const f = () => {
     const el = $('#examClock'); if (!el) return clearInterval(examClockTimer);
     const r = Math.max(0, end - Date.now()), m = Math.floor(r / 60000), sec = Math.floor(r / 1000) % 60;
@@ -1312,7 +1316,7 @@ function qfHtml(P) {
           <label class="mode"><input type="radio" name="${P}sMode" value="manual" checked><span><b>🎮 Manual</b><small>Tu abres cada pergunta e decides quando fechar. Depois mostras a sondagem, a resposta correta e o ranking ao teu ritmo.</small></span></label>
           <label class="mode"><input type="radio" name="${P}sMode" value="timed"><span><b>⏱ Por tempo</b><small>Cada pergunta tem tempo limite. Quando chega a 0 (ou todos respondem) deixa de aceitar respostas e passa sozinha para a sondagem. Depois avanças tu para a resposta correta.</small></span></label>
           <label class="mode"><input type="radio" name="${P}sMode" value="auto"><span><b>🤖 Totalmente automático</b><small>Tudo por tempo: respostas, sondagem, resposta correta, ranking e passagem para a pergunta seguinte, até ao pódio final. Só carregas em "Começar". Podes pausar ou avançar quando quiseres.</small></span></label>
-          <label class="mode"><input type="radio" name="${P}sMode" value="exam"><span><b>⏳ Tempo total (cada um ao seu ritmo)</b><small>Cada formando recebe todas as perguntas no telemóvel e responde ao seu ritmo: pode andar para a frente e para trás e mudar respostas até entregar. Quando o tempo total acaba, tudo é entregue automaticamente.</small></span></label>
+          <label class="mode"><input type="radio" name="${P}sMode" value="exam"><span><b>⏳ Tempo total (cada um ao seu ritmo)</b><small>Cada formando recebe todas as perguntas no telemóvel e responde ao seu ritmo: pode andar para a frente e para trás e mudar respostas até o tempo acabar, mesmo depois de entregar. Quando o tempo total acaba, tudo é entregue automaticamente.</small></span></label>
         </div>
         <div class="times" id="${P}examRow" hidden>
           <label>⏳ Tempo total para responder a todas as perguntas <span class="num-in"><input type="number" id="${P}tTotal" min="1" max="300" value="10"> min</span></label>

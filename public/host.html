@@ -293,11 +293,13 @@
   .al-q { font-weight: 600; font-size: 1.15em; margin-bottom: 8px; }
   .al-a { font-weight: 700; font-size: 1.15em; display: flex; flex-direction: column; gap: 6px; }
   .al-a .letter { color: #fff; margin-right: 6px; }
-  .exam-top { text-align: center; margin: 10px 0 6px; }
+  /* o relógio fica sempre à vista, mesmo com a lista dos formandos comprida */
+  .exam-top { text-align: center; margin: 10px 0 6px; position: sticky; top: 0; z-index: 30; padding: 4px 0 8px; background: rgba(43, 16, 85, .92); border-radius: 0 0 22px 22px; }
   .exam-clock { font-size: clamp(4em, 11vw, 8em); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   .exam-clock.hurry { color: #ffd93d; animation: pulse 1s infinite; }
   .exam-sub { font-size: 1.3em; opacity: .9; }
-  .exam-stats { display: flex; justify-content: center; gap: 24px; font-size: 1.3em; font-weight: 600; margin: 8px 0 18px; }
+  .exam-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; font-size: 1.3em; font-weight: 600; margin: 8px 0 18px; }
+  .exam-all { flex-basis: 100%; text-align: center; color: #86efac; font-size: .85em; }
   .exam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
   .ex-card { display: flex; gap: 12px; align-items: center; background: rgba(255,255,255,.14); border-radius: 16px; padding: 10px 12px; }
   .ex-card.done { background: rgba(34,197,94,.35); }
