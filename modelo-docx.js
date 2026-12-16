@@ -222,7 +222,7 @@ async function render(template, uploads, { questions, mode, answerOf, fields, ti
   if (tall) {
     // margem de cima maior; o que está preso a um sítio fixo da página (a tabela «Data / Rubrica / Nota») desce o mesmo
     let delta = 0;
-    xml = xml.replace(/<w:pgMar ([^>]*)\/>/g, (m, a) => '<w:pgMar ' + a.replace(/w:top="(\d+)"/, (x, v) => { const nv = Math.max(+v, 2268); delta = Math.max(delta, nv - v); return `w:top="${nv}"`; }).replace(/w:bottom="(\d+)"/, (x, v) => `w:bottom="${Math.max(+v, 1985)}"`) + '/>');
+    xml = xml.replace(/<w:pgMar ([^>]*)\/>/g, (m, a) => '<w:pgMar ' + a.replace(/w:top="(\d+)"/, (x, v) => { const nv = Math.max(+v, 2495); delta = Math.max(delta, nv - v); return `w:top="${nv}"`; }).replace(/w:bottom="(\d+)"/, (x, v) => `w:bottom="${Math.max(+v, 1985)}"`) + '/>');
     if (delta) xml = xml.replace(/<w:tblpPr [^>]*>/g, m => /w:vertAnchor="page"/.test(m) ? m.replace(/w:tblpY="(-?\d+)"/, (x, v) => `w:tblpY="${+v + delta}"`) : m);
   }
   zip.file('word/document.xml', xml);
