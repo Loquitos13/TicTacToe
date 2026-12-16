@@ -1005,6 +1005,7 @@ function prepRun(quiz, settings) {
   settings.openJoin = settings.openJoin !== false;
   settings.phoneSound = settings.phoneSound !== false;
   settings.showGrade = !!settings.showGrade;
+  settings.final = !!settings.final;   // 🎓 avaliação final (o painel mostra o interruptor «🎓 Mostrar notas»)
   settings.gradeScale = settings.gradeScale === 'q' ? 'q' : Number(settings.gradeScale) === 100 ? 100 : 20;   // 0 a 20 valores, 0 a 100 % ou qualitativa   // avaliação final: nota de 0 a 20 no telemóvel, no fim   // sons nos telemóveis dos formandos   // quem não está na lista pode entrar com o nome que escreve
   if (settings.anonymous) { settings.noRanking = true; settings.rankEach = false; settings.finalPodium = false; settings.showWho = false; }
   // jogos em grupo: 2 a 6 equipas (não há equipas no anónimo nem sem ranking)
@@ -1758,6 +1759,9 @@ io.on('connection', socket => {
       if ('phoneSound' in s) s.phoneSound = !!s.phoneSound;
       if ('screenSound' in s) s.screenSound = !!s.screenSound;   // som nos ecrãs de projeção
       if ('endList' in s) s.endList = !!s.endList;   // no fim: lista das respostas certas em vez do pódio (em todos os ecrãs)
+      // 🎓 o formador decide se cada telemóvel mostra a nota no fim: antes de começar, durante a avaliação ou já no fim
+      if ('showGrade' in s) s.showGrade = !!s.showGrade;
+      delete s.final; delete s.gradeScale;
       Object.assign(session.settings, s);
       persistSession();
       if ('paused' in s || 'rankEach' in s) scheduleAuto();

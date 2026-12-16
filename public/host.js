@@ -168,6 +168,8 @@ function next() { Sound.init(); if (!socket.connected) return toast('Sem ligaç�
 const timed = () => S && S.settings.mode !== 'manual'; // por tempo ou automático
 const isAuto = () => S && S.settings.mode === 'auto';
 const isExamMode = () => S && S.settings.mode === 'exam';
+// 🎓 avaliação final (tempo geral ou por pergunta): o formador decide se cada telemóvel mostra a nota no fim
+const isFinalEval = () => S && (S.settings.final || isExamMode() || S.settings.showGrade);
 const pollOn = () => S && S.settings.showPoll !== false;
 const isPotatoQ = () => S && S.phase === 'question' && S.question && qType(S.question) === 'potato';
 const canPause = () => S && ((S.phase === 'question' && (timed() || isPotatoQ())) || (isAuto() && !['end', 'lobby', 'exam'].includes(S.phase)));
@@ -847,6 +849,7 @@ function controlsHtml() {
     <div class="info"><b id="autoInfo" style="color:#ffd93d"></b> <span id="ctlInfo">${ph === 'end' ? 'Sessão terminada — as respostas estão guardadas.' : `${connectedN()} ligados · espaço/→ avança`}</span></div>
     ${hiddenReveal() && !isExamMode() ? `<label class="switch" title="Só neste dispositivo. Deixa desligado no ecrã projetado."><input type="checkbox" id="setSee" ${seeAnswers ? 'checked' : ''}> 👁 Ver respostas corretas</label>` : ''}
     ${ph === 'end' && S.settings.revealEnd ? `<button class="btn small ${showAnswersList ? 'primary' : 'ghost'}" id="btnAnswers">${showAnswersList ? '🏆 Voltar ao pódio' : '📋 Mostrar respostas corretas'}</button>` : ''}
+    ${isFinalEval() ? `<label class="switch" id="gradeSw" title="A nota de cada formando no telemóvel dele, quando a avaliação acabar. Ligas ou desligas quando quiseres: antes, durante ou já no fim. Tu vês sempre as notas na grelha de resultados."><input type="checkbox" id="setGrade" ${S.settings.showGrade ? 'checked' : ''}> 🎓 Mostrar notas</label>` : ''}
     ${isExamMode() ? '' : `<label class="switch" title="Mostrar quantos escolheram cada opção"><input type="checkbox" id="setPoll" ${pollOn() ? 'checked' : ''}> Sondagem</label>`}
     ${pollOn() && !S.settings.anonymous ? `<label class="switch" title="Mostrar no ecrã as fotos de quem escolheu cada opção"><input type="checkbox" id="setWho" ${S.settings.showWho ? 'checked' : ''}> Quem respondeu</label>` : ''}
     ${S.settings.noRanking || hiddenReveal() ? '' : `<label class="switch" title="Mostrar o pódio Top 5 depois de cada pergunta"><input type="checkbox" id="setRank" ${S.settings.rankEach ? 'checked' : ''}> Ranking por pergunta</label>`}
@@ -908,6 +911,11 @@ function bindGame() {
   const sw = $('#setWho'); if (sw) sw.onchange = e => socket.emit('host:settings', { showWho: e.target.checked });
   const sp = $('#setPoll'); if (sp) sp.onchange = e => socket.emit('host:settings', { showPoll: e.target.checked });
   const sr = $('#setRank'); if (sr) sr.onchange = e => socket.emit('host:settings', { rankEach: e.target.checked });
+  const sg = $('#setGrade'); if (sg) sg.onchange = e => {
+    const on = e.target.checked; socket.emit('host:settings', { showGrade: on });
+    toast(S.phase === 'end' ? (on ? '🎓 Cada formando já vê a sua nota no telemóvel' : '🎓 Os telemóveis deixaram de mostrar a nota')
+      : (on ? '🎓 No fim, cada formando vê a sua nota no telemóvel' : '🎓 No fim, os telemóveis não mostram a nota'), 4000);
+  };
   on('btnPause', () => socket.emit('host:pause', !isPaused()));
   const sel = $('#urlSel');
   if (sel) {
@@ -1309,7 +1317,7 @@ function qfHtml(P) {
             <label class="switch"><input type="checkbox" id="${P}sFinAns" checked> Mostrar as respostas certas no fim</label>
             <label class="switch"><input type="checkbox" id="${P}sGrade" checked> Mostrar a nota a cada formando no fim, em
               <select id="${P}sGradeScale"><option value="20">0 a 20 valores</option><option value="100">0 a 100 %</option><option value="q">Qualitativa (Insuficiente · Suficiente · Elevado · Excelente)</option></select></label>
-            <p class="muted" style="margin:2px 0 0">Durante a avaliação os telemóveis não mostram certo/errado. A nota é a média das perguntas com resposta certa (as meio certas contam a parte certa); opiniões, votações e jogos ao vivo não contam. Os jogos ao vivo (batata quente) só funcionam com tempo por pergunta. No tempo geral, quem falhar a palavra secreta ou a forca pode recomeçá-la (acertar depois de recomeçar vale metade) e quem entregou pode voltar às respostas enquanto houver tempo.</p>
+            <p class="muted" style="margin:2px 0 0">Durante a avaliação os telemóveis não mostram certo/errado. A nota é a média das perguntas com resposta certa (as meio certas contam a parte certa); opiniões, votações e jogos ao vivo não contam. Os jogos ao vivo (batata quente) só funcionam com tempo por pergunta. No tempo geral, quem falhar a palavra secreta ou a forca pode recomeçá-la (acertar depois de recomeçar vale metade) e quem entregou pode voltar às respostas enquanto houver tempo. A nota também se liga e desliga durante a avaliação ou já no fim, no interruptor «🎓 Mostrar notas» do painel.</p>
           </div></div>
         <label>Como avançam as perguntas? <small class="muted">(aplica-se a todo o quiz)</small></label>
         <div class="modes">
@@ -1417,7 +1425,7 @@ function mountQuizForm(root, P, quiz) {
     settings: () => ({ mode: $('[name=sMode]:checked').value, fixedTime: +$('#sTime').value, revealMode: $('#sRevEach').checked ? 'each' : ($('#sRevEnd').checked ? 'end' : 'never'), revealEnd: $('#sRevEnd').checked,
       rankEach: $('#sRanking').value === 'each', finalPodium: $('#sRanking').value !== 'none', noRanking: $('#sRanking').value === 'none',
       autoTimes: { poll: +$('#tPoll').value, reveal: +$('#tReveal').value, board: +$('#tBoard').value }, showPoll: $('#sPoll').checked, hideOnPhones: $('#sHide').checked, examMinutes: +$('#tTotal').value,
-      showGrade: $('#sFinal').checked && $('#sGrade').checked, gradeScale: $('#sGradeScale').value === 'q' ? 'q' : +$('#sGradeScale').value, showWho: $('#sWho').checked, speedPoints: $('#sSpeed').checked, shuffle: $('#sShuffle').checked,
+      showGrade: $('#sFinal').checked && $('#sGrade').checked, final: $('#sFinal').checked, gradeScale: $('#sGradeScale').value === 'q' ? 'q' : +$('#sGradeScale').value, showWho: $('#sWho').checked, speedPoints: $('#sSpeed').checked, shuffle: $('#sShuffle').checked,
       teams: $('#sTeams').checked ? +$('#sTeamsN').value : 0 }),
   };
 }
