@@ -406,16 +406,40 @@ function renderGameInner() {
       ${m.team && m.teamPosition ? teamCard(true) : ''}
       ${state.exam ? exEndHtml() : ''}
       ${(state.board || []).length && m.position != null ? `<h2 style="margin:10px 0 0">🏆 Classificação final</h2>${boardHtml(false)}` : ''}
-      ${state.review ? `<h2 style="margin:10px 0 0">As respostas corretas</h2><div class="review">${state.review.map((r, i) => `
-        <div class="rv-item ${r.mine == null ? 'none' : r.ok === true ? 'ok' : r.ok === false ? 'bad' : 'none'}"><div class="rv-q">${r.text ? `${i + 1}. ${esc(r.text)}` : `Pergunta ${i + 1}`}</div>
-          <div class="rv-a">${r.type === 'scale' ? '⭐ Escala de opinião' : r.type === 'cloud' ? '☁️ Nuvem de palavras' : r.type === 'number' ? '✅ ' + esc(String(r.solution.answer)) : r.type === 'match' ? '✅ ' + (r.solution.pairs || []).map(p => `${esc(p.left)} → ${esc(p.right)}`).join(' · ') : r.type === 'spot' ? '🎯 ' + ((r.solution.zones || []).length > 1 ? `${r.solution.zones.length} zonas marcadas na imagem` : 'Zona marcada na imagem') : r.type === 'scramble' || r.type === 'guess' || r.type === 'hangman' ? '✅ ' + esc(String(r.solution.answer || '').toUpperCase()) : r.type === 'cross' ? '✅ ' + (r.solution.words || []).map(w => `${w.n}${w.dir === 'a' ? '→' : '↓'} ${esc(w.display.toUpperCase())}`).join(' · ') : r.type === 'rank' ? ((r.solution.order || []).length ? '✅ ' + r.solution.order.map((o, k) => `${k + 1}. ${esc(o)}`).join(' · ') : '🔢 Ranking de opinião') : r.type === 'fill' ? '✅ ' + (r.solution.blanks || []).map(esc).join(' · ') : r.type === 'open' ? '📝 Validada pelo formador' + ((r.solution.accepted || []).length ? ' · modelo: ' + r.solution.accepted.map(esc).join(' · ') : '') : '✅ ' + r.correct.map(k => optLabel(r.options, k)).join(' | ')}</div>
-          <div class="rv-m">${r.mine == null ? 'Não respondeste' : `A tua: ${r.type === 'mc' || r.type === 'tf' || !r.type ? optLabel(r.options, r.mine) : esc(r.mineText || '')} ${r.ok === true ? (r.credit != null && r.credit < 1 ? '✓ (½)' : '✓') : r.ok === false ? '✗' : ''}`}</div></div>`).join('')}</div>` : ''}
+      ${state.review ? rvHtml() : ''}
       ${held ? '<p class="muted">⏳ A confirmar as tuas respostas…</p>' : (!state.review || !state.review.some(r => r.graded || r.ok != null)) && m.score == null ? `<div class="result none" style="margin-top:6px"><div class="big-emoji">📨</div><h2>Respostas enviadas!</h2>
         <p>Respondeste a ${state.answeredCount ?? 0} de ${s.total} perguntas. As tuas respostas foram registadas.</p></div>` : ''}
       <p>Obrigado por participares!</p></div>`);
     if (isNew) { Sound.play('fanfare'); Confetti.burst(200); }
   }
 }
+// 🎓 fim com as respostas certas: os números das perguntas com a cor do resultado (verde certa, laranja em parte,
+// vermelho errada ou sem resposta); tocar num número mostra essa pergunta com a resposta certa e a que se deu (só ver)
+let rvIdx = 0;
+const rvCls = r => r.ok === true ? (r.credit != null && r.credit < 1 ? 'part' : 'ok') : r.ok === false || r.mine == null ? (r.mine != null && (r.right > 0 || r.credit > 0) ? 'part' : 'bad') : 'na';
+const RV_TXT = { ok: '✅ Certa', part: '🟠 Em parte certa', bad: '❌ Errada', na: '📝 Sem resposta certa' };
+const rvSolTxt = r => r.type === 'scale' ? '⭐ Escala de opinião' : r.type === 'cloud' ? '☁️ Nuvem de palavras' : r.type === 'number' ? '✅ ' + esc(String(r.solution.answer)) : r.type === 'match' ? '✅ ' + (r.solution.pairs || []).map(p => `${esc(p.left)} → ${esc(p.right)}`).join(' · ') : r.type === 'spot' ? '🎯 ' + ((r.solution.zones || []).length > 1 ? `${r.solution.zones.length} zonas marcadas na imagem` : 'Zona marcada na imagem') : r.type === 'scramble' || r.type === 'guess' || r.type === 'hangman' ? '✅ ' + esc(String(r.solution.answer || '').toUpperCase()) : r.type === 'cross' ? '✅ ' + (r.solution.words || []).map(w => `${w.n}${w.dir === 'a' ? '→' : '↓'} ${esc(w.display.toUpperCase())}`).join(' · ') : r.type === 'rank' ? ((r.solution.order || []).length ? '✅ ' + r.solution.order.map((o, k) => `${k + 1}. ${esc(o)}`).join(' · ') : '🔢 Ranking de opinião') : r.type === 'fill' ? '✅ ' + (r.solution.blanks || []).map(esc).join(' · ') : r.type === 'open' ? '📝 Validada pelo formador' + ((r.solution.accepted || []).length ? ' · modelo: ' + r.solution.accepted.map(esc).join(' · ') : '') : '✅ ' + r.correct.map(k => optLabel(r.options, k)).join(' | ');
+function rvHtml() {
+  const R = state.review, n = R.length; rvIdx = Math.max(0, Math.min(n - 1, rvIdx));
+  const r = R[rvIdx], c = rvCls(r), cnt = k => R.filter(x => rvCls(x) === k).length;
+  const mc = !r.type || r.type === 'mc' || r.type === 'tf';
+  const opts = mc ? `<div class="rv-opts">${(r.options || []).map((o, k) => { const good = (r.correct || []).includes(k), mine = r.mine === k;
+    return `<div class="rv-opt ${good ? 'good' : mine ? 'wrong' : ''}"><span class="letter">${LETTERS[k]}</span><span class="t">${esc(o)}</span>${good ? '<b>✓ certa</b>' : ''}${mine ? `<i>${good ? '· a tua' : '✗ a tua'}</i>` : ''}</div>`; }).join('')}</div>` : '';
+  const img = r.image && r.type !== 'spot' ? qimgHtml(r.image) : r.type === 'spot' && r.image ? spotHtml({ image: r.image, spots: (r.solution.zones || []).length }, Array.isArray(r.mine) ? r.mine : [], r.solution.zones) : '';
+  return `<div id="rvBox" style="width:100%"><h2 style="margin:12px 0 2px">As respostas corretas</h2>
+    <p class="rv-tip">Toca num número para ver a pergunta.</p>
+    <div class="ex-chips rv-chips">${R.map((x, i) => `<button class="ex-chip rv-${rvCls(x)} ${i === rvIdx ? 'cur' : ''}" data-rv="${i}">${i + 1}</button>`).join('')}</div>
+    <div class="rv-legend">${['ok', 'part', 'bad', 'na'].filter(k => cnt(k)).map(k => `<span class="rv-${k}"><i></i>${cnt(k)} ${{ ok: cnt(k) === 1 ? 'certa' : 'certas', part: 'em parte', bad: cnt(k) === 1 ? 'errada' : 'erradas', na: 'sem resposta certa' }[k]}</span>`).join('')}</div>
+    <div class="rv-card rv-${c}">
+      <div class="qmeta"><span>Pergunta ${rvIdx + 1} de ${n}</span><span class="rv-badge">${r.mine == null && c !== 'na' ? '❌ Não respondeste' : RV_TXT[c]}</span></div>
+      ${r.text ? `<div class="qtext">${esc(r.text)}</div>` : ''}${img}
+      ${mc ? opts + (r.mine == null ? '<p class="rv-m">Não respondeste a esta pergunta.</p>' : '')
+        : `<div class="rv-box good"><small>Resposta certa</small><div>${rvSolTxt(r)}</div></div>
+           <div class="rv-box ${c}"><small>A tua resposta</small><div>${r.mine == null ? 'Não respondeste' : esc(r.mineText || '')} ${c === 'ok' ? '✓' : c === 'na' ? '' : c === 'part' ? '' : '✗'}</div></div>`}
+      ${r.solution && r.solution.explain ? `<p class="explain">💡 ${esc(r.solution.explain)}</p>` : ''}
+    </div></div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rv]'); if (!b || !state || !state.review) return; rvIdx = +b.dataset.rv; const box = $('#rvBox'); if (box) box.outerHTML = rvHtml(); });
 const ordinal = n => n + '.º';
 // lista da classificação; dance = o formando aparece como boneco a dançar na sua linha
 function boardHtml(dance) {
@@ -597,9 +621,9 @@ function exAdopt(s) {
 // só dá para guardar quando está completa (as outras ficam no telemóvel até lá)
 function exSendable(q, v) {
   if (v == null) return false;
-  if (q.type === 'fill') return Array.isArray(v) && v.length === q.blanks && v.every(Boolean);
+  if (q.type === 'fill') return Array.isArray(v) && v.length === q.blanks && v.some(Boolean);   // a meio também se guarda
   if (q.type === 'rank') return Array.isArray(v) && v.length === (q.items || []).length;
-  if (q.type === 'match') return Array.isArray(v) && v.length === (q.lefts || []).length && v.every(x => x != null);
+  if (q.type === 'match') return Array.isArray(v) && v.length === (q.lefts || []).length && v.some(x => x != null);
   return true;
 }
 // rascunho da pergunta i (o que está no ecrã); igual ao que está guardado ou vazio = não há rascunho
@@ -753,6 +777,7 @@ function exStatus(i, final) {
   if (v == null) return null;
   if (q.type === 'cross') return q.cross.words.every((wd, k) => String((Array.isArray(v) && v[k]) || '').length >= wd.len) ? 'full' : 'part';
   if (q.type === 'spot') return Array.isArray(v) && v.length / 2 >= (q.spots || 1) ? 'full' : 'part';
+  if (q.type === 'fill' || q.type === 'match') return Array.isArray(v) && v.every(x => x != null && x !== '') ? 'full' : 'part';
   return 'full';
 }
 // o ícone (.ex-ico) é um círculo cheio, meio cheio ou vazio, desenhado no CSS (não depende da letra do telemóvel)
@@ -776,7 +801,7 @@ function exListHtml(st, go) {
 // no fim (ecrã «Terminou»): a lista com o estado de cada pergunta, como ficou guardada
 function exEndHtml() {
   const st = state.exam.questions.map((_, i) => exStatus(i, true) || 'none');
-  return `<div class="ex-review ex-final"><h2>📋 As tuas respostas</h2>${exListHtml(st, false)}
+  return `<div class="ex-review ex-final">${state.review ? '' : `<h2>📋 As tuas respostas</h2>${exListHtml(st, false)}`}
     <div id="exEndSync">${exNetHtml()}</div>${exLost ? `<p class="ex-tip">⚠️ ${exLost === 1 ? 'Uma resposta dada sem rede não chegou' : exLost + ' respostas dadas sem rede não chegaram'} a tempo de ser guardada${exLost === 1 ? '' : 's'}.</p>` : ''}</div>`;
 }
 const exEndKey = () => state.exam ? state.exam.questions.map((_, i) => exStatus(i, true) || 'none').join(',') + '|' + exPending() + '|' + exLost + '|' + socket.connected : '';
@@ -863,9 +888,7 @@ function renderExam() {
     <div class="qmeta"><span>Pergunta ${exIdx + 1} de ${n}</span><span id="exMetaSt"></span></div>
     ${(q.type === 'fill' && q.parts) ? '' : `<div class="qtext">${esc(q.text)}</div>`}${q.image && q.type !== 'spot' && q.type !== 'hangman' ? qimgHtml(q.image) : ''}
     ${exW.html}
-    <div class="ex-nav"><button class="btn ghost" id="exPrev" ${exIdx === 0 ? 'disabled' : ''}>← Anterior</button>
-      ${exIdx < n - 1 ? `<button class="btn ghost" id="exNext">Seguinte →</button>` : `<button class="btn primary" id="exEnd">Rever e entregar ✅</button>`}</div>
-    ${exIdx < n - 1 ? `<button class="btn ghost ex-submit-link" id="exEnd">Entregar</button>` : ''}`, () => {
+    ${exIdx < n - 1 ? `<button class="btn ghost ex-submit-link" id="exEnd">Entregar</button>` : `<div class="ex-nav"><button class="btn primary" id="exEnd">Rever e entregar ✅</button></div>`}`, () => {
     const at = exIdx, root = $('.ex-chips');
     // guarda o que está no ecrã, se mudou e já dá para guardar (senão fica só no telemóvel, como rascunho)
     const flush = examFlush = () => {
@@ -876,8 +899,6 @@ function renderExam() {
     };
     const go = i => { flush(); exIdx = i; render(); };
     $$('[data-go]').forEach(b => b.onclick = () => go(+b.dataset.go));
-    $('#exPrev').onclick = () => go(exIdx - 1);
-    const nx = $('#exNext'); if (nx) nx.onclick = () => go(exIdx + 1);
     // entregar: primeiro guarda a pergunta aberta, para o resumo já mostrar o estado certo dela
     $$('#exEnd').forEach(b => b.onclick = () => { flush(); exConfirm = true; render(); });
     exW.bind((opt, btn, meta) => exCommit(at, opt, meta, true));
@@ -970,9 +991,10 @@ function answerWidget(q, cur, exam) {
     const msg = () => done ? (solved ? (rn ? '🎉 Acertaste depois de recomeçar (vale metade)' : `🎉 Acertaste à ${tries.length}ª tentativa!`) : exam ? '😵 Não acertaste esta palavra' : '😵 Acabaram as tentativas')
       : `Tentativa ${tries.length + 1} de ${q.maxTries}${rn ? ' · recomeçada' : ''}`;
     const kb = () => { const st = keyState();
-      return ['QWERTYUIOP', 'ASDFGHJKL', '⏎ZXCVBNM⌫'].map(row => `<div class="kb-row">${[...row].map(k => {
+      return ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM⌫'].map(row => `<div class="kb-row">${[...row].map(k => {
         const label = k === '⏎' ? 'OK' : k, cls = k === '⏎' ? 'wide go' : k === '⌫' ? 'wide' : (st[k] || '');
-        return `<button class="kb-k ${cls}" data-k="${k}" ${done ? 'disabled' : ''}>${label}</button>`; }).join('')}</div>`).join(''); };
+        return `<button class="kb-k ${cls}" data-k="${k}" ${done ? 'disabled' : ''}>${label}</button>`; }).join('')}</div>`).join('')
+        + (done ? '' : `<button class="btn primary kb-ok ${typed.length === L ? '' : 'wait'}" data-k="⏎">${typed.length === L ? '✅ OK — experimentar esta palavra' : `✅ OK · faltam ${L - typed.length} letra${L - typed.length > 1 ? 's' : ''}`}</button>`); };
     return {
       html: `<div id="gwHint" class="gw-hint" ${g0.hint ? '' : 'hidden'}>💡 Dica: ${esc(g0.hint || '')}</div><div id="gw">${guessBoardHtml(q, tries, typed, !done)}</div><p class="gw-msg" id="gwMsg">${msg()}</p><div id="wRetryBox">${retryHtml(exam, done, solved, rn)}</div><div class="kb" id="kb">${kb()}</div>`,
       bind: () => {
@@ -1002,7 +1024,7 @@ function answerWidget(q, cur, exam) {
           });
         };
         const press = k => { if (done || busy) return; if (k === '⌫') typed = typed.slice(0, -1); else if (k === '⏎') return tryWord(); else if (typed.length < L) typed += k; paint(); };
-        const bindKeys = () => $$('#kb .kb-k').forEach(b => b.onclick = () => press(b.dataset.k));
+        const bindKeys = () => $$('#kb .kb-k, #kb .kb-ok').forEach(b => b.onclick = () => press(b.dataset.k));
         bindKeys(); bindRetry(at);
         // teclado físico (computador / teclado bluetooth)
         if (window._gwKey) document.removeEventListener('keydown', window._gwKey);
@@ -1404,6 +1426,7 @@ function guessBoardHtml(q, tries, typed, live, flipRow = -1) {
   for (let r = 0; r < q.maxTries; r++) {
     const tr = tries[r], cur = live && r === tries.length;
     if (!live && !tr) continue;
+    if (!tr && !cur && q.maxTries > 6) continue;   // muitas tentativas (avaliação final): sem as linhas vazias, para caber no ecrã
     rows.push(`<div class="gw-row ${cur ? 'cur' : ''}">${Array.from({ length: L }, (_, i) => {
       const ch = tr ? tr.word[i] : cur ? (typed[i] || '') : '';
       const flip = tr && r === flipRow;

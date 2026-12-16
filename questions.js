@@ -196,7 +196,8 @@ function cleanQuestion(x, uid, savePhoto) {
 // Devolve { error } ou { entry: { option?, value?, correct, frac } } (frac = fração certa, 0..1).
 // o que vem do telemóvel só pode ser texto, número, ou uma lista deles (um objeto forjado rebentava as conversões)
 const plain = v => v == null || ['string', 'number', 'boolean'].includes(typeof v);
-function grade(q, raw) {
+// partial: avaliação final — também se guarda uma resposta a meio (completar espaços, correspondência)
+function grade(q, raw, partial) {
   if (!(plain(raw) || (Array.isArray(raw) && raw.length <= 50 && raw.every(plain)))) return { error: 'Resposta inválida.' };
   const t = typeOf(q);
   if (t === 'mc' || t === 'tf') {
@@ -215,7 +216,8 @@ function grade(q, raw) {
     if (!Array.isArray(raw) || raw.length !== q.blanks.length) return { error: 'Preenche todos os espaços.' };
     const bank = new Set(wordBank(q).map(wordKey));
     const value = raw.map(w => String(w ?? '').slice(0, 60));
-    if (value.some(w => !bank.has(wordKey(w)))) return { error: 'Resposta inválida.' };
+    if (partial ? !value.some(Boolean) : value.some(w => !w)) return { error: 'Preenche todos os espaços.' };
+    if (value.some(w => w && !bank.has(wordKey(w)))) return { error: 'Resposta inválida.' };
     const right = value.filter((w, i) => wordKey(w) === wordKey(q.blanks[i])).length;
     return { entry: { value, correct: right === q.blanks.length, frac: right / q.blanks.length, right } };
   }
@@ -254,9 +256,10 @@ function grade(q, raw) {
   if (t === 'match') {
     const n = q.pairs.length;
     if (!Array.isArray(raw) || raw.length !== n) return { error: 'Liga todos os itens.' };
-    const shown = raw.map(v => parseInt(v, 10));
-    if (shown.some(v => !(v >= 0 && v < n))) return { error: 'Resposta inválida.' };
-    const order = matchOrder(q), value = shown.map(k => order[k]);   // posição em que o telemóvel via → par original
+    const shown = raw.map(v => v == null && partial ? null : parseInt(v, 10));
+    if (!shown.some(v => v != null)) return { error: 'Liga todos os itens.' };
+    if (shown.some(v => v != null && !(v >= 0 && v < n))) return { error: 'Resposta inválida.' };
+    const order = matchOrder(q), value = shown.map(k => k == null ? null : order[k]);   // posição em que o telemóvel via → par original
     const right = value.filter((v, i) => v === i).length;
     return { entry: { value, correct: right === n, frac: right / n, right } };
   }
@@ -301,7 +304,7 @@ function answerText(q, a) {
   if (t === 'match') return q.pairs.map((p, i) => `${p.left} → ${(q.pairs[(a.value || [])[i]] || {}).right || '—'}`).join(' | ');
   if (t === 'spot') return spotCount(q) > 1 ? `${a.right || 0} de ${spotCount(q)} encontrados` : a.correct ? 'Na zona certa' : 'Fora da zona';
   if (t === 'mc' || t === 'tf') return `${LETTERS[a.option]}) ${q.options[a.option]}`;
-  if (t === 'fill') return (a.value || []).join(' | ');
+  if (t === 'fill') return (a.value || []).map(w => w || '—').join(' | ');
   if (t === 'cloud') return (a.value || []).join(', ');
   if (t === 'rank') return (a.value || []).map((k, pos) => `${pos + 1}. ${q.options[k]}`).join(' | ');
   if (t === 'cross') return q.cross.words.map((w, k) => `${w.n}${w.dir === 'a' ? '→' : '↓'} ${(a.value || [])[k] || '—'}`).join(' | ');
@@ -447,7 +450,7 @@ function plainAnswer(q, a) {
 // resposta guardada → como o telemóvel a conhece (o ranking volta à ordem em que ele vê as opções)
 function forPhone(q, v) {
   if (typeOf(q) === 'rank' && Array.isArray(v)) return v.map(i => rankOrder(q).indexOf(i));
-  if (typeOf(q) === 'match' && Array.isArray(v)) return v.map(i => matchOrder(q).indexOf(i));
+  if (typeOf(q) === 'match' && Array.isArray(v)) return v.map(i => i == null ? null : matchOrder(q).indexOf(i));
   return v;
 }
 // correspondência: ordem (sempre igual) em que as opções da direita aparecem no telemóvel e no projetor

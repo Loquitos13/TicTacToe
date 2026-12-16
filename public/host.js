@@ -1588,8 +1588,10 @@ function showAnswerKey(quiz) {
       <button class="btn small" id="keyDocx">⬇ Word</button><button class="btn small primary js-print">🖨 Imprimir / guardar PDF</button></div>
     <h2 style="margin:14px 0 2px">📋 Lista de soluções</h2>
     <p class="muted" style="margin-top:0">🎓 ${esc(courseName(quiz.courseId))} · 📝 ${esc(quiz.title)} · ${quiz.questions.length} perguntas · a resposta correta está destacada a verde</p>
+    ${modeloBoxHtml(`<button class="btn small primary md-need" id="mdKey">📄 Corrigenda no modelo (com as soluções)</button>`)}
     ${quiz.questions.map(answerKeyItemHtml).join('')}</div>`;
   $('#keyBack').onclick = renderQuizzes;
+  bindModeloBox(quiz.courseId).then(save => { const b = $('#mdKey'); if (b) b.onclick = async () => { if (save) await save(); downloadFile(`/api/quizzes/${encodeURIComponent(quiz.id)}/modelo`, 'corrigenda.docx'); }; });
   $('#keyDocx').onclick = () => downloadFile(`/api/quizzes/${encodeURIComponent(quiz.id)}/docx`, 'solucoes.docx');
   window.scrollTo(0, 0);
 }
@@ -1895,9 +1897,50 @@ function sheetHtml(p) {
     <table class="sheet-tbl"><thead><tr><th>Nº</th><th>Pergunta</th><th>Resposta correta</th><th>Resposta do formando</th><th>Resultado</th><th>Pontos</th></tr></thead><tbody>${rows}</tbody></table>
   </div>`;
 }
+// 📄 Teste no modelo Word do formador: carregar o modelo (.docx), os dados do cabeçalho (por curso) e os botões
+function modeloBoxHtml(btns) {
+  return `<details class="modelo-box noprint"><summary>📄 <b>Teste no modelo Word</b> <span class="muted" id="mdState">…</span></summary>
+    <div class="modelo-in">
+      <div class="row" style="flex-wrap:wrap;gap:8px"><span id="mdFile" class="grow"></span>
+        <label class="btn small">⬆ Carregar modelo (.docx)<input type="file" id="mdUp" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>
+        <button class="btn small" id="mdDel" hidden>Tirar o modelo</button></div>
+      <div class="modelo-f">
+        <label>UFCD/Módulo<input id="mdUfcd" placeholder="ex.: UC00294"></label>
+        <label>Ação<input id="mdAcao" placeholder="ex.: 2"></label>
+        <label>Formador(a)<input id="mdForm" placeholder="(fica como no modelo)"></label>
+        <label>Data<input id="mdData" placeholder="vazio = dia da sessão"></label>
+      </div>
+      <p class="muted" style="margin:4px 0 8px">O resto do cabeçalho (entidade, programa, prioridade, tipologias) fica como está no modelo. A rubrica do formador fica em branco, para assinares. Estes dados ficam guardados para este curso.</p>
+      <div class="row" style="flex-wrap:wrap;gap:8px">${btns}</div></div></details>`;
+}
+async function bindModeloBox(courseId) {
+  const st = await api('GET', '/api/modelo?course=' + encodeURIComponent(courseId || '')).catch(() => null); if (!st || !$('#mdState')) return null;
+  const show = (has, name) => {
+    $('#mdState').textContent = has ? '· modelo carregado ✓' : '· carrega primeiro o teu modelo (.docx)';
+    $('#mdFile').innerHTML = has ? `✅ ${esc(name || 'modelo.docx')}` : '<span class="muted">Ainda não há modelo. No Word, guarda o teu modelo como <b>.docx</b> e carrega-o aqui.</span>';
+    $('#mdDel').hidden = !has; $$('.md-need').forEach(b => b.disabled = !has);
+  };
+  show(st.has, st.name);
+  if (!st.has) $('.modelo-box').open = true;
+  const f = { mdUfcd: 'ufcd', mdAcao: 'acao', mdForm: 'formador', mdData: 'data' };
+  Object.entries(f).forEach(([id, k]) => { $('#' + id).value = st.fields[k] || ''; });
+  const save = () => api('PUT', '/api/modelo/fields', { course: courseId, ...Object.fromEntries(Object.entries(f).map(([id, k]) => [k, $('#' + id).value])) }).catch(e => toast(e.message));
+  Object.keys(f).forEach(id => { $('#' + id).onchange = save; });
+  $('#mdUp').onchange = e => {
+    const file = e.target.files[0]; if (!file) return;
+    if (!/\.docx$/i.test(file.name)) return toast('O modelo tem de ser .docx (no Word: Ficheiro → Guardar como → Documento do Word).', 5000);
+    const rd = new FileReader();
+    rd.onload = async () => { try { const r = await api('POST', '/api/modelo', { name: file.name, data: String(rd.result).split(',')[1] }); show(true, r.name); toast('📄 Modelo carregado');
+        const st2 = await api('GET', '/api/modelo?course=' + encodeURIComponent(courseId || '')).catch(() => null);
+        if (st2) Object.entries(f).forEach(([id, k]) => { if (!$('#' + id).value) $('#' + id).value = st2.fields[k] || ''; }); } catch (err) { toast(err.message, 5000); } };
+    rd.readAsDataURL(file);
+  };
+  $('#mdDel').onclick = async () => { if (!confirm('Tirar o modelo do teste da app?')) return; await api('DELETE', '/api/modelo'); show(false); };
+  return save;
+}
 async function downloadFile(url, fallback) {
   const res = await fetch(url, { headers: { 'x-host-token': PW } });
-  if (!res.ok) return toast('Não foi possível descarregar');
+  if (!res.ok) return toast((await res.json().catch(() => ({}))).error || 'Não foi possível descarregar', 4000);
   const name = (/filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '') || [])[1] || fallback;
   const a = document.createElement('a'); a.href = URL.createObjectURL(await res.blob()); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -1906,9 +1949,11 @@ function showSheets(people) {
   const el = $('#tab-results');
   el.innerHTML = `<div class="card"><div class="row noprint"><button class="btn small" id="backRes">← Voltar aos resultados</button><span class="grow"></span>
     <button class="btn small" id="sheetDocx">⬇ Word${people.length === 1 ? '' : ' (todas)'}</button>
+    <button class="btn small" id="sheetModelo" title="No teu modelo Word, só com as respostas dadas">📄 ${people.length === 1 ? 'Teste no modelo' : 'Testes no modelo (.zip)'}</button>
     <button class="btn small primary js-print">🖨 Imprimir / guardar PDF</button></div>
     ${people.map(sheetHtml).join('<div class="page-break"></div>')}</div>`;
   $('#backRes').onclick = () => openResult(lastResult.r.id);
+  $('#sheetModelo').onclick = () => downloadFile(`/api/results/${encodeURIComponent(lastResult.r.id)}/modelo${people.length === 1 ? '?student=' + encodeURIComponent(people[0].id) : ''}`, 'teste.docx');
   $('#sheetDocx').onclick = () => downloadFile(`/api/results/${encodeURIComponent(lastResult.r.id)}/docx${people.length === 1 ? '?student=' + encodeURIComponent(people[0].id) : ''}`, 'fichas.docx');
   window.scrollTo(0, 0);
 }
@@ -2078,6 +2123,7 @@ async function openResult(id) {
     ${openTotal ? `<div class="pend-note row"><span class="grow">${pending ? `❔ Há <b>${pending}</b> resposta(s) livre(s) por validar.` : `✅ Todas as ${openTotal} respostas livres estão validadas.`}</span>
       <button class="btn small primary noprint" id="btnValidate">✍️ ${pending ? 'Validar respostas livres' : 'Rever validações'}</button></div>` : ''}
     <div class="row noprint" style="margin:8px 0"><span class="muted grow">📄 Ficha individual: carrega no nome de um formando.</span><button class="btn small" id="btnAllDocx">⬇ Word: fichas de todos</button><button class="btn small" id="btnAllSheets">🖨 Fichas de todos (uma por página)</button></div>
+    ${modeloBoxHtml(`<button class="btn small primary md-need" id="mdAll">📄 Testes de todos no modelo (um ficheiro por formando, .zip)</button><span class="muted">Cada teste só tem as respostas que o formando deu, e a nota. Para um só formando: carrega no nome e depois em «📄 Teste no modelo».</span>`)}
     ${r.teams && r.teams.length ? `<h3>👥 Equipas</h3><div class="res-teams">${r.teams.map((t, k) => `<div class="res-team" style="--tc:${t.color}"><b>${k + 1}º ${t.emoji} Equipa ${esc(t.name)}</b> · ${t.score} pts (média)<br><small>${t.members.map(m => esc(m.name)).join(', ')}</small></div>`).join('')}</div>` : ''}
     <h3>Grelha: quem respondeu o quê</h3>
     <div class="tbl-wrap"><table class="res"><thead>
@@ -2106,6 +2152,7 @@ async function openResult(id) {
   const bv = $('#btnValidate'); if (bv) bv.onclick = () => openValidator(r.id, !pending);
   $('#btnAllSheets').onclick = () => showSheets(list.filter(p => joined.has(p.id)));
   $('#btnAllDocx').onclick = () => downloadFile(`/api/results/${encodeURIComponent(r.id)}/docx`, 'fichas.docx');
+  bindModeloBox(r.courseId).then(save => { const b = $('#mdAll'); if (b) b.onclick = async () => { if (save) await save(); downloadFile(`/api/results/${encodeURIComponent(r.id)}/modelo`, 'testes.zip'); }; });
   $$('[data-sheet]').forEach(a => a.onclick = e => { e.preventDefault(); showSheets([list.find(p => p.id === a.dataset.sheet)]); });
   // avaliar respostas livres (clicar outra vez no mesmo botão volta a "por avaliar")
   $$('[data-mark]').forEach(b => b.onclick = async () => {

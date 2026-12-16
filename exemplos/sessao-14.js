@@ -1,7 +1,7 @@
 // Sessão 14 · três questionários para a mesma sessão (mesmo código, os formandos não voltam a entrar):
 //   1.ª parte — RGPD e proteção de dados: as perguntas da apresentação (diagnóstico, quizzes, mito ou facto) e os jogos do RGPD
 //   2.ª parte — Revisão de todos os temas da UC 00294 (38 perguntas, duas por tema), antes da avaliação final
-//   3.ª parte — Avaliação final (23 perguntas, 5 com imagem): tempo geral, cada um ao seu ritmo, pode voltar atrás e mudar
+//   3.ª parte — Avaliação final (29 perguntas, 6 com imagem): tempo geral, cada um ao seu ritmo, pode voltar atrás e mudar
 // node exemplos/sessao-14.js  → cria exemplos/sessao-14.json, sessao-14-revisao.json e sessao-14-avaliacao.json (prontos a importar)
 // Na sessão: abre a 1.ª parte e, no intervalo, «📚 Questionário» → Revisão, e depois «📚 Questionário» → Avaliação final.
 const fs = require('fs'), path = require('path');
@@ -303,7 +303,7 @@ for (const q of [...rgpd, ...revisao]) {
 }
 
 // =====================================================================================================
-// 3.ª parte · Avaliação final (23 perguntas; as 5 de «encontrar o erro» têm a imagem na pergunta)
+// 3.ª parte · Avaliação final (29 perguntas; as 6 de «encontrar o erro» têm a imagem na pergunta)
 // Tudo automático: cada formando recebe as perguntas no telemóvel e responde ao seu ritmo, com tempo geral;
 // pode voltar atrás e mudar as respostas até entregar. No fim vê a nota (0 a 20) e as respostas certas.
 // =====================================================================================================
@@ -380,15 +380,33 @@ const avaliacao = [
     ['24', '5', '7', 'ano']),
   // 23
   tf('Antes de publicar uma fotografia, deve verificar se no fundo aparecem documentos, moradas ou outras pessoas.', V),
+  // 24 (n.º 25 da lista)
+  erro('avaliacao-acesso.png', 'Esta fatura vai ser partilhada só com a contabilista, que vai ser adicionada pelo email. Em «Acesso geral», que opção deve ficar escolhida?',
+    ['Restrito', 'Qualquer pessoa com o link', 'Adicionar pessoas, grupos…', 'Concluído'], 'A'),
+  // 25 (n.º 27)
+  mc('O que é a verificação em dois passos (autenticação de dois fatores)?',
+    ['Usar duas palavras-passe iguais em dois sites', 'Além da palavra-passe, confirmar a entrada com um segundo passo, como um código no telemóvel', 'Mudar a palavra-passe duas vezes por ano', 'Escrever a palavra-passe duas vezes ao criar a conta'], 1, null, 45),
+  // 26 (n.º 29)
+  mc('Numa folha de cálculo do Google partilhada, quer impedir que os colegas alterem a coluna dos preços. O que usa?',
+    ['Formatar › Cor de fundo', 'Dados › Proteger páginas e intervalos', 'Inserir › Gráfico', 'Ver › Zoom'], 1, null, 45),
+  // 27 (n.º 31)
+  mc('No Google, quer procurar «violação de dados» só nas páginas do site da CNPD. O que escreve?',
+    ['violação de dados cnpd', 'site:cnpd.pt violação de dados', '"cnpd" + violação', 'violação de dados -cnpd.pt'], 1, null, 45),
+  // 28 (n.º 32)
+  mc('Qual destes nomes de ficheiro é o mais bem organizado para arquivar uma fatura?',
+    ['fatura final final2.pdf', 'scan0042.pdf', '2027-01-12_Fatura_PneuSul_118.pdf', 'documento novo.pdf'], 2, null, 45),
+  // 29 (n.º 35)
+  mc('Numa mensagem de trabalho ou num diapositivo, escrever frases inteiras em MAIÚSCULAS:',
+    ['Torna o texto mais fácil de ler', 'É lido como se estivesse a gritar e cansa quem lê', 'É obrigatório nos títulos', 'Não faz diferença nenhuma'], 1, null, 45),
 ];
 // confere com a lista da avaliação: as respostas, os tipos, as palavras dos espaços e o número de letras
 const keyA = avaliacao.map(answerOf).join(' ');
-const expectedA = 'V PLÁGIO B MATCH FILL PHISHING D A MATCH RESTRITO MATCH V RANK A B FILL B D PSEUDONIMIZAR A RANK FILL V';
+const expectedA = 'V PLÁGIO B MATCH FILL PHISHING D A MATCH RESTRITO MATCH V RANK A B FILL B D PSEUDONIMIZAR A RANK FILL V A B B B C B';
 if (keyA !== expectedA) throw new Error('Avaliação: respostas trocadas:\n' + keyA + '\n' + expectedA);
 const countA = t => avaliacao.filter(q => q.type === t).length;
-const wantA = { tf: 3, guess: 4, mc: 8, match: 3, fill: 3, rank: 2 };
+const wantA = { tf: 3, guess: 4, mc: 14, match: 3, fill: 3, rank: 2 };
 for (const [t, n] of Object.entries(wantA)) if (countA(t) !== n) throw new Error(`Avaliação: ${t} = ${countA(t)} (devia ser ${n})`);
-if (avaliacao.filter(q => q.image).length !== 5) throw new Error('Avaliação: faltam imagens');
+if (avaliacao.filter(q => q.image).length !== 6) throw new Error('Avaliação: faltam imagens');
 const blanks = q => [...q.text.matchAll(/\[\[([^\]]+?)\]\]/g)].map(m => m[1]).join(' · ');
 const fills = avaliacao.filter(q => q.type === 'fill').map(blanks).join(' | ');
 if (fills !== 'assunto · Bcc · anexo | Z · PDF · = · validação | 3 · 30 · 72 · mês') throw new Error('Avaliação: espaços trocados: ' + fills);
@@ -414,4 +432,4 @@ const exame = { sFinal: true, sFinT: 'exam', sFinMin: 30, sFinAns: true, sGrade:
 fs.writeFileSync(path.join(__dirname, 'sessao-14-avaliacao.json'), JSON.stringify({ title: 'Sessão 14 · Avaliação final (UC 00294)', setup: exame, questions: avaliacao }, null, 2));
 console.log('ok · RGPD', rgpd.length, 'atividades:', Object.keys(wantR).map(t => `${t} ${nR(t)}`).join(', '), `(votação 1, quizzes 4, mitos 3; cruzadas ${cwR.rows}×${cwR.cols})`,
   '· Revisão', revisao.length, 'perguntas:', Object.keys(want).map(t => `${t} ${count(t)}`).join(', '),
-  '· Avaliação', avaliacao.length, 'perguntas:', Object.keys(wantA).map(t => `${t} ${countA(t)}`).join(', '), '(5 com imagem)');
+  '· Avaliação', avaliacao.length, 'perguntas:', Object.keys(wantA).map(t => `${t} ${countA(t)}`).join(', '), '(6 com imagem)');

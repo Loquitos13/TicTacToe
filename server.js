@@ -10,6 +10,8 @@ const QRCode = require('qrcode');
 const { Server } = require('socket.io');
 const Q = require('./questions'); // tipos de pergunta
 const { buildDocx, buildKeyDocx } = require('./fichas-docx'); // fichas de respostas e lista de soluções em Word
+const { buildKeyFromTemplate, buildStudentFromTemplate, templateFields } = require('./modelo-docx'); // teste no modelo Word do formador
+const JSZip = require('jszip');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const DATA_DIR = path.join(__dirname, 'data');
@@ -458,7 +460,7 @@ function hostView() {
     extra.guessDist = Array.from({ length: q.maxTries || 6 }, (_, k) => Object.values(ans).filter(a => a.correct && a.tries === k + 1).length);
     extra.guessSolved = Object.values(ans).filter(a => a.correct).length;
     if (q.hint) {
-      const n = q.hintAfter || 3, playing = Object.values(session.players).filter(pl => (pl.socketId && !repBlock(pl)) || (g[pl.studentId] || []).length);
+      const n = q.hintAfter ?? 3, playing = Object.values(session.players).filter(pl => (pl.socketId && !repBlock(pl)) || (g[pl.studentId] || []).length);
       const tried = playing.length > 0 && playing.every(pl => (g[pl.studentId] || []).length >= n || ans[pl.studentId]);
       extra.guessHint = { text: q.hint, after: n, shown: !extra.guessSolved && tried };
     }
@@ -580,7 +582,7 @@ function playerView(p) {
     const hit = tries.some(t => t.colors.every(c => c === 'g')), n = exPh ? wordRetries(i, sid) : 0;
     const solved = exPh ? hit : !!(a && a.correct) || hit;
     return { tries: tries.map(t => ({ word: t.word, colors: t.colors })), done: exPh ? hit || tries.length >= (qq.maxTries || 6) : !!a, solved: exPh ? hit : !!(a && a.correct), retry: n,
-      hint: qq.hint && !solved && (n > 0 || tries.length >= (qq.hintAfter || 3)) ? qq.hint : null }; };
+      hint: qq.hint && !solved && (n > 0 || tries.length >= (qq.hintAfter ?? 3)) ? qq.hint : null }; };
   if (q && Q.typeOf(q) === 'guess') v.guess = myGuess(session.qIndex, viewSid);
   const myHang = (i, sid = p.studentId) => { const qq = session.questions[i], st = ((session.hangs || {})[i] || {})[sid] || { letters: [], wrong: 0 }, a = (session.answers[i] || {})[p.studentId];
     const mask = Q.hangMask(qq, st.letters), hit = !mask.includes('_');
@@ -623,7 +625,7 @@ function playerView(p) {
     v.review = session.asked.map(i => {
       const qq = session.questions[i], a = (session.answers[i] || {})[p.studentId];
       const hide = !!session.settings.hideOnPhones, t = Q.typeOf(qq);
-      return { type: t, text: hide ? '' : Q.displayText(qq), options: hide ? qq.options.map(() => '') : qq.options, correct: qq.correct, solution: Q.solutionOf(qq), graded: Q.isGraded(qq),
+      return { type: t, text: hide ? '' : Q.displayText(qq), image: hide && t !== 'spot' ? null : qq.image || null, options: hide ? qq.options.map(() => '') : qq.options, correct: qq.correct, solution: Q.solutionOf(qq), graded: Q.isGraded(qq),
         mine: a ? (a.option ?? a.value) : null, ok: a ? a.correct : false, right: a ? a.right : null, mineText: a ? Q.answerText(qq, a) : null,
         credit: a && typeof a.credit === 'number' ? a.credit : null };
     });
@@ -981,6 +983,8 @@ function prepRun(quiz, settings) {
   if (settings.final) Object.assign(settings, { mode: 'exam', noRanking: true, rankEach: false, finalPodium: false, teams: 0, showWho: false, showPoll: false, speedPoints: false, shuffle: false, hideOnPhones: false, fixedTime: 0 });
   let qs = JSON.parse(JSON.stringify(quiz.questions));
   if (settings.mode === 'exam') qs = qs.filter(q => Q.typeOf(q) !== 'potato');
+  // avaliação final: a palavra secreta tem 10 tentativas e a dica aparece logo, antes da 1.ª tentativa
+  if (settings.mode === 'exam') qs.forEach(q => { if (Q.typeOf(q) === 'guess') { q.maxTries = Math.max(10, q.maxTries || 6); if (q.hint) q.hintAfter = 0; } });
   if (!qs.length) return { error: 'Este questionário só tem jogos ao vivo (batata quente): não dá para "tempo total".' };
   if (settings.shuffle) for (let i = qs.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [qs[i], qs[j]] = [qs[j], qs[i]]; }
   // tempo igual para todas as perguntas (opcional, escolhido ao abrir a sala)
@@ -1167,7 +1171,7 @@ app.use('/api', (req, res, next) => tokenOk(req.get('x-host-token')) || allow('h
   : res.status(429).json({ error: 'Demasiados pedidos. Espera um pouco.' }));
 // Corpo dos pedidos: pequeno para todos; grande (fotografias) só depois de confirmar que é o formador
 const bigJson = express.json({ limit: '15mb' }), smallJson = express.json({ limit: '100kb' });
-app.use((req, res, next) => /^\/api\/(students|quizzes)(\/|$)/.test(req.path) ? next() : smallJson(req, res, next));
+app.use((req, res, next) => /^\/api\/(students|quizzes|modelo)(\/|$)/.test(req.path) ? next() : smallJson(req, res, next));
 // Versão dos ficheiros: os .js/.css são pedidos com "?v=…" (muda quando o código muda). Assim nem a cache da
 // Cloudflare (que os guarda horas) nem a do PowerPoint ou dos telemóveis ficam com uma versão antiga.
 const PUB = path.join(__dirname, 'public');
@@ -1502,6 +1506,65 @@ app.get('/api/results/:id/docx', auth, safe(async (req, res) => {
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   res.setHeader('Content-Disposition', `attachment; filename="${file}"`);
   res.send(buffer);
+}));
+
+// 📄 Modelo do teste (Word): o formador carrega o seu modelo (.docx) uma vez; por curso guarda a UFCD, a ação,
+// o nome do formador e (se quiser) a data. A app faz a corrigenda e o teste de cada formando nesse modelo.
+const MODELO = path.join(DATA_DIR, 'modelo-teste.docx');
+const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const cleanName = (t, n = 50) => String(t).normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\w\-]+/g, '_').slice(0, n);
+async function modeloFields(courseId) {
+  const c = db.courses.find(x => x.id === courseId), m = (c && c.modelo) || {};
+  let tf = {}; if (fs.existsSync(MODELO)) try { tf = await templateFields(fs.readFileSync(MODELO)); } catch {}
+  return { ufcd: m.ufcd ?? (c && c.name) ?? tf.ufcd ?? '', acao: m.acao ?? tf.acao ?? '', formador: m.formador ?? tf.formador ?? '', data: m.data ?? '' };
+}
+app.get('/api/modelo', auth, safe(async (req, res) => res.json({ has: fs.existsSync(MODELO), name: db.modeloName || '', fields: await modeloFields(String(req.query.course || '')) })));
+app.post('/api/modelo', auth, bigJson, safe(async (req, res) => {
+  const buf = Buffer.from(String((req.body && req.body.data) || ''), 'base64');
+  try { await templateFields(buf); } catch { return res.status(400).json({ error: 'O modelo tem de ser um documento Word .docx (no Word: Ficheiro → Guardar como → Documento do Word).' }); }
+  fs.writeFileSync(MODELO, buf); db.modeloName = String((req.body && req.body.name) || 'modelo.docx').slice(0, 120); saveDb();
+  res.json({ ok: true, name: db.modeloName });
+}));
+app.delete('/api/modelo', auth, (req, res) => { try { fs.unlinkSync(MODELO); } catch {} delete db.modeloName; saveDb(); res.json({ ok: true }); });
+app.put('/api/modelo/fields', auth, smallJson, (req, res) => {
+  const c = db.courses.find(x => x.id === String((req.body && req.body.course) || ''));
+  if (!c) return res.status(404).json({ error: 'Curso não encontrado' });
+  const v = k => String((req.body && req.body[k]) ?? '').trim().slice(0, 200);
+  c.modelo = { ufcd: v('ufcd'), acao: v('acao'), formador: v('formador'), data: v('data') }; saveDb(); res.json({ ok: true });
+});
+// corrigenda: o questionário com as soluções, no modelo
+app.get('/api/quizzes/:id/modelo', auth, safe(async (req, res) => {
+  const quiz = db.quizzes.find(q => q.id === req.params.id);
+  if (!quiz) return res.status(404).end();
+  if (!fs.existsSync(MODELO)) return res.status(409).json({ error: 'Carrega primeiro o modelo do teste (.docx).' });
+  const f = await modeloFields(quiz.courseId);
+  const buf = await buildKeyFromTemplate(fs.readFileSync(MODELO), UPLOADS, quiz, { ...f, data: f.data || new Date().toLocaleDateString('pt-PT') });
+  res.setHeader('Content-Type', DOCX_TYPE);
+  res.setHeader('Content-Disposition', `attachment; filename="Corrigenda_${cleanName(quiz.title, 60)}.docx"`);
+  res.send(buf);
+}));
+// o teste de cada formando (só as respostas que deu): um .docx, ou todos num .zip (um ficheiro por formando)
+app.get('/api/results/:id/modelo', auth, safe(async (req, res) => {
+  const file = resultFile(path.basename(req.params.id));
+  if (!fs.existsSync(file)) return res.status(404).end();
+  if (!fs.existsSync(MODELO)) return res.status(409).json({ error: 'Carrega primeiro o modelo do teste (.docx).' });
+  const r = JSON.parse(fs.readFileSync(file, 'utf8')), tpl = fs.readFileSync(MODELO), f = await modeloFields(r.courseId);
+  const fields = f.data ? f : { ...f, data: undefined };
+  const day = new Date(r.startedAt).toISOString().slice(0, 10);
+  let people = r.players.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt'));
+  if (req.query.student) people = people.filter(p => p.studentId === String(req.query.student));
+  if (!people.length) return res.status(404).json({ error: 'Sem formandos' });
+  const one = async p => { const b = await buildStudentFromTemplate(tpl, UPLOADS, r, p.studentId, fields); return b; };
+  if (req.query.student) {
+    res.setHeader('Content-Type', DOCX_TYPE);
+    res.setHeader('Content-Disposition', `attachment; filename="Teste_${cleanName(people[0].name)}_${day}.docx"`);
+    return res.send(await one(people[0]));
+  }
+  const zip = new JSZip(), used = new Set();
+  for (const p of people) { let n = `Teste_${cleanName(p.name)}_${day}`; while (used.has(n)) n += '_'; used.add(n); zip.file(n + '.docx', await one(p)); }
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="Testes_${cleanName(r.quizTitle)}_${day}.zip"`);
+  res.send(await zip.generateAsync({ type: 'nodebuffer' }));
 }));
 
 // O formador marca uma resposta livre como certa / errada (ou volta a "por avaliar")
@@ -2051,7 +2114,7 @@ io.on('connection', socket => {
       if (exam) examRecompute(me); else { me.score += points; shareTeamAnswer(i, me); }
     }
     persistSession();
-    cb({ ok: true, colors, solved, done: !!ans[me.studentId], hint: q.hint && !solved && tries.length >= (q.hintAfter || 3) ? q.hint : undefined });
+    cb({ ok: true, colors, solved, done: !!ans[me.studentId], hint: q.hint && !solved && tries.length >= (q.hintAfter ?? 3) ? q.hint : undefined });
     if (!exam && timedMode() && allAnswered()) closeQuestion(); else if (!exam && repMode()) broadcast(); else notifyAnswer(me);
   });
 
@@ -2101,7 +2164,7 @@ io.on('connection', socket => {
     if (!examOpen() && !late) return cb({ error: 'O tempo terminou.', closed: session.phase === 'exam' ? 'wait' : true });
     const i = parseInt(data.q, 10), qq = session.questions[i];
     if (!qq) return cb({ error: 'Pedido inválido.' });
-    const g = Q.grade(qq, data.value !== undefined ? data.value : data.option);
+    const g = Q.grade(qq, data.value !== undefined ? data.value : data.option, true);
     if (g.error) return cb({ error: g.error });
     const prevA = answersFor(i)[me.studentId], at = late ? Math.round(data.t) : Date.now();
     answersFor(i)[me.studentId] = { ...g.entry, timeMs: Math.max(0, at - session.examStart), points: pointsFor(qq, g.entry, 0, false), at: Date.now(), ...(late ? { late: true } : {}) };

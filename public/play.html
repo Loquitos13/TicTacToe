@@ -44,6 +44,7 @@
   .kb-row { display: flex; gap: 4px; justify-content: center; }
   .kb-k { flex: 1; max-width: 42px; height: 50px; border-radius: 8px; background: rgba(255,255,255,.85); color: var(--ink); font-weight: 800; font-size: 1.05em; padding: 0; }
   .kb-k.wide { max-width: 64px; flex: 1.5; font-size: .95em; } .kb-k.go { background: #ffd93d; }
+  .kb-ok { display: block; width: 100%; max-width: 440px; margin: 8px auto 0; font-size: 1.1em; padding: 14px; } .kb-ok.wait { opacity: .55; }
   .kb-k.g { background: #22c55e; color: #fff; } .kb-k.y { background: #f59e0b; color: #fff; } .kb-k.r { background: #ef4444; color: #fff; opacity: .8; }
   @media (max-width: 360px) { .kb-k { height: 44px; font-size: .95em; } .kb-row { gap: 3px; } }
   .scr-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 8px 0 14px; }
@@ -91,6 +92,20 @@
   .review { display: flex; flex-direction: column; gap: 10px; width: 100%; text-align: left; }
   .rv-item { background: #fff; color: var(--ink); border-radius: 14px; padding: 12px 14px; border-left: 6px solid #bbb; }
   .rv-item.ok { border-left-color: var(--ok); } .rv-item.bad { border-left-color: var(--bad); }
+  .rv-tip { margin: 0 0 6px; opacity: .85; font-size: .92em; }
+  .rv-chips .ex-chip.rv-ok { background: #22c55e; } .rv-chips .ex-chip.rv-part { background: #f59e0b; color: #2b1700; } .rv-chips .ex-chip.rv-bad { background: #ef4444; } .rv-chips .ex-chip.rv-na { background: rgba(255,255,255,.3); }
+  .rv-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: .9em; margin: 2px 0 10px; }
+  .rv-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 5px; vertical-align: -1px; }
+  .rv-legend .rv-ok i { background: #22c55e; } .rv-legend .rv-part i { background: #f59e0b; } .rv-legend .rv-bad i { background: #ef4444; } .rv-legend .rv-na i { background: rgba(255,255,255,.5); }
+  .rv-card { width: 100%; text-align: left; } .rv-card .qtext { margin: 6px 0 10px; }
+  .rv-badge { font-weight: 700; }
+  .rv-opts { display: flex; flex-direction: column; gap: 8px; }
+  .rv-opt { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.14); border: 3px solid transparent; border-radius: 14px; padding: 10px 12px; font-weight: 600; }
+  .rv-opt .letter { flex: none; width: 30px; height: 30px; border-radius: 8px; background: rgba(255,255,255,.25); display: grid; place-items: center; font-weight: 800; }
+  .rv-opt .t { flex: 1; min-width: 0; overflow-wrap: anywhere; } .rv-opt b, .rv-opt i { flex: none; font-style: normal; font-size: .9em; }
+  .rv-opt.good { background: #22c55e; border-color: #fff; } .rv-opt.wrong { background: #ef4444; border-color: #fff; }
+  .rv-box { background: #fff; color: var(--ink); border-radius: 14px; padding: 10px 14px; margin-top: 8px; border-left: 6px solid #bbb; font-weight: 600; overflow-wrap: anywhere; }
+  .rv-box small { display: block; color: var(--muted); font-weight: 600; } .rv-box.good, .rv-box.ok { border-left-color: var(--ok); } .rv-box.bad { border-left-color: var(--bad); } .rv-box.part { border-left-color: #f59e0b; }
   .rv-q { font-weight: 600; } .rv-a { color: #166534; font-weight: 600; margin-top: 4px; } .rv-m { color: var(--muted); font-size: .92em; margin-top: 2px; }
   /* avaliação final: o relógio fica sempre à vista — barra fixa no topo (por baixo do botão do som, que fica à direita) */
   .ex-top { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px;
@@ -110,7 +125,7 @@
   .zoom-top .ex-clock { font-size: 1.2em; }
   .ex-clock.hurry { color: #ffd93d; animation: pulse 1s infinite; }
   .ex-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; justify-content: center; }
-  .ex-chip { width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,.18); color: #fff; font-weight: 700; }
+  .ex-chip { width: 42px; height: 42px; border-radius: 10px; font-size: 1.05em; background: rgba(255,255,255,.18); color: #fff; font-weight: 700; }
   .ex-chip.done { background: #22c55e; } .ex-chip.cur { outline: 3px solid #ffd93d; }
   .ex-answers { flex: none; margin-top: 12px; }
   .ex-answers .ans { min-height: 90px; }
