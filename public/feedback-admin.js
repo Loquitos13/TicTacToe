@@ -19,7 +19,8 @@ function fbTemplate() {
       'O ritmo das sessões foi adequado para mim.',
       'As sessões no Zoom correram sem grandes problemas técnicos.',
       'Sinto-me mais à vontade a usar aplicações digitais depois desta formação.',
-    ].map(t => s(t, 'Discordo totalmente', 'Concordo totalmente')),
+    ].map(t => s(t, 'Discordo totalmente', 'Concordo totalmente'))
+      .concat([{ id: fbUid(), type: 'open', text: 'Comentários ou sugestões', required: false }]),
   };
 }
 
