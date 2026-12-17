@@ -6,6 +6,9 @@
 // Armazenamento (KV «FB»): form:CÓDIGO → questionário · ans:CÓDIGO:… → uma resposta cada
 const PAGE = __PAGE__;
 const TYPES = ['scale', 'tf', 'choice', 'multi', 'open'];
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const KINDS = { grelha: { type: 'text/csv; charset=utf-8', suffix: 'grelha.csv', label: '⬇ Grelha de notas (Excel)' }, detalhado: { type: 'text/csv; charset=utf-8', suffix: 'detalhado.csv', label: '⬇ Todas as respostas (Excel)' },
+  fichas: { type: DOCX, suffix: 'fichas.docx', label: '⬇ Fichas dos formandos (Word)' }, modelo: { type: DOCX, suffix: 'modelo.docx', label: '⬇ Modelo do teste (Word)' } };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const html = (s, status = 200) => new Response(s, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -90,13 +93,35 @@ async function admin(req, env, url) {
     if (!questions.length) return json({ error: 'O questionário não tem perguntas.' }, 400);
     if (b.addComment && !questions.some(q => q.type === 'open')) questions.push({ id: 'coment', type: 'open', text: 'Comentários ou sugestões', required: false });
     const old = await getForm(env, code);
-    const f = { code, title: str(src.title, 150) || 'Feedback da formação', intro: str(src.intro, 1000), course: str(src.course, 150), askName: !!src.askName, questions, open: true, importedAt: new Date().toISOString() };
+    const f = { code, title: str(src.title, 150) || 'Feedback da formação', intro: str(src.intro, 1000), course: str(src.course, 150), askName: !!src.askName, questions, open: old ? !!old.open : src.open !== false, importedAt: new Date().toISOString() };
     await env.FB.put('form:' + code, JSON.stringify(f));
     let n = 0;
     if (!old && Array.isArray(b.answers)) {   // as respostas antigas só entram na primeira importação (não duplicar)
       for (const a of b.answers.slice(0, 5000)) { if (a && typeof a === 'object') { await env.FB.put('ans:' + code + ':0old-' + String(n).padStart(5, '0'), JSON.stringify(a)); n++; } }
     }
     return json({ ok: true, code, imported: n, already: !!old });
+  }
+  // resultados das sessões (avaliações, quizzes): ficheiros gerados pela app, guardados como estão
+  const rs = p.match(/^\/f-admin\/res\/([\w-]{1,80})\/(meta|grelha|detalhado|fichas|modelo)$/);
+  if (rs) {
+    const [, id, kind] = rs;
+    if (req.method === 'POST' && kind === 'meta') {
+      let b; try { b = await req.json(); } catch { return json({ error: 'JSON inválido.' }, 400); }
+      const meta = { id, quizTitle: str(b.quizTitle, 200), courseName: str(b.courseName, 200), startedAt: Number(b.startedAt) || 0, players: Number(b.players) || 0, questions: Number(b.questions) || 0,
+        files: (Array.isArray(b.files) ? b.files : []).filter(k => KINDS[k]), savedAt: Date.now() };
+      await env.FB.put('res:' + id, JSON.stringify(meta)); return json({ ok: true });
+    }
+    if (req.method === 'PUT' && kind !== 'meta') {
+      const buf = await req.arrayBuffer();
+      if (!buf.byteLength || buf.byteLength > 20e6) return json({ error: 'Ficheiro vazio ou grande demais.' }, 400);
+      await env.FB.put('rf:' + id + ':' + kind, buf); return json({ ok: true, bytes: buf.byteLength });
+    }
+    if (req.method === 'GET' && kind !== 'meta') {
+      const meta = await env.FB.get('res:' + id, 'json'), buf = await env.FB.get('rf:' + id + ':' + kind, 'arrayBuffer');
+      if (!meta || !buf) return html(shell('Não existe', '<p>Não existe.</p>'), 404);
+      const base = ((meta.courseName ? meta.courseName + '_' : '') + meta.quizTitle).normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\w\-]+/g, '_').slice(0, 60) + '_' + new Date(meta.startedAt || 0).toISOString().slice(0, 10);
+      return new Response(buf, { headers: { 'content-type': KINDS[kind].type, 'cache-control': 'no-store', 'content-disposition': `attachment; filename="${base}_${KINDS[kind].suffix}"` } });
+    }
   }
   const m = p.match(/^\/f-admin\/(open|close)\/([A-Z0-9]+)$/i);
   if (req.method === 'POST' && m) {
@@ -140,6 +165,13 @@ async function admin(req, env, url) {
     const forms = (await Promise.all(keys.map(k => env.FB.get(k.name, 'json')))).filter(Boolean);
     const counts = await Promise.all(forms.map(f => answersOf(env, f.code).then(l => l.length)));
     const origin = url.origin;
+    const rkeys = (await env.FB.list({ prefix: 'res:' })).keys;
+    const results = (await Promise.all(rkeys.map(k => env.FB.get(k.name, 'json')))).filter(Boolean).sort((a, b) => b.startedAt - a.startedAt);
+    const resHtml = `<div class="card"><h2 style="margin-top:0">📚 Resultados das sessões (${results.length})</h2>
+      <p class="muted">Avaliações finais e quizzes, copiados da app: grelha de notas, todas as respostas e fichas Word.</p>
+      ${results.map(r => `<div class="c" style="white-space:normal"><b>${esc(r.quizTitle)}</b>${r.courseName ? ' · ' + esc(r.courseName) : ''}<br>
+        <span class="muted">${new Date(r.startedAt).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' })} · ${r.players} formandos · ${r.questions} perguntas</span>
+        <div class="row" style="margin-top:6px">${r.files.map(k => `<a class="btn g" href="/f-admin/res/${esc(r.id)}/${k}">${KINDS[k].label}</a>`).join('')}</div></div>`).join('') || '<p class="muted">Ainda nenhum. Usa «Importar tudo» acima.</p>'}</div>`;
     return html(shell('Feedback · formador', `<h1>💬 Feedback no Cloudflare</h1>
       <p class="muted">Estes questionários respondem-se sempre, mesmo com o computador desligado. Os outros endereços /f/… continuam a ir para a app.</p>
       ${forms.map((f, i) => `<div class="card row"><div style="flex:1;min-width:200px"><b>${esc(f.title)}</b> <span class="tag ${f.open ? '' : 'off'}">${f.open ? '🟢 aberto' : 'fechado'}</span><br>
@@ -148,7 +180,8 @@ async function admin(req, env, url) {
       <div class="card"><h2 style="margin-top:0">⚡ Importar direto da app</h2>
         <p>Com a app ligada no computador (túnel aberto): escreve a palavra-passe da app (a mesma do painel do formador) e carrega em «Ver questionários».</p>
         <p class="row"><label>Palavra-passe da app: <input type="password" id="qp" autocomplete="off"></label> <button id="ql">🔎 Ver questionários</button></p>
-        <p class="row"><label>Questionário: <select id="qs"></select></label> <button id="qi">⚡ Importar com as respostas</button></p>
+        <p class="row"><button id="qa">⚡ Importar tudo</button> <span class="muted">todos os questionários de feedback com as respostas + os resultados de todas as sessões (avaliação final incluída)</span></p>
+        <p class="row"><label>Ou só um questionário: <select id="qs"></select></label> <button id="qi" class="g btn">Importar só este</button></p>
         <p><label><input type="checkbox" id="qc" checked> Acrescentar no fim «Comentários ou sugestões» (resposta livre), se não houver</label></p>
         <span id="qm" class="muted"></span></div>
       <div class="card"><h2 style="margin-top:0">📥 Importar de ficheiros</h2>
@@ -158,6 +191,7 @@ async function admin(req, env, url) {
         <p class="row"><label>Respostas já dadas (data/feedback/….json): <input type="file" id="fa" accept=".json"></label></p>
         <p><label><input type="checkbox" id="fc" checked> Acrescentar no fim «Comentários ou sugestões» (resposta livre), se não houver</label></p>
         <button id="fi">📥 Importar</button> <span id="fm" class="muted"></span></div>
+      ${resHtml}
       <script>
         let forms = [];
         const $ = s => document.querySelector(s);
@@ -173,25 +207,52 @@ async function admin(req, env, url) {
           $('#fm').textContent = r.ok ? ('✅ Importado ' + j.code + (j.already ? ' (já existia: atualizei as perguntas; as respostas ficaram como estavam)' : ' com ' + j.imported + ' respostas antigas')) : ('❌ ' + (j.error || 'Erro'));
           if (r.ok) setTimeout(() => location.reload(), 1500);
         };
-        let qforms = [];
+        let qforms = [], qres = [];
         const qh = () => ({ 'x-host-password': $('#qp').value });
         $('#ql').onclick = async () => {
           $('#qm').textContent = 'A ligar à app…';
           const r = await fetch('/api/feedback', { headers: qh() }).catch(() => null);
           if (!r || !r.ok) return $('#qm').textContent = r && (r.status === 401 || r.status === 403) ? '❌ Palavra-passe errada.' : '❌ A app não respondeu. Está ligada com o túnel aberto?';
           qforms = await r.json();
+          const rr = await fetch('/api/results', { headers: qh() }).catch(() => null);
+          qres = rr && rr.ok ? (await rr.json()).filter(x => !x.left || x.players) : [];
           $('#qs').innerHTML = qforms.map((f, i) => '<option value="' + i + '"' + (f.code === 'U7DZY' ? ' selected' : '') + '>' + (f.title || '').replace(/</g, '&lt;') + ' · ' + f.code + ' · ' + (f.responses || 0) + ' respostas</option>').join('');
-          $('#qm').textContent = '✅ ' + qforms.length + ' questionários na app. Escolhe e carrega em «Importar».';
+          $('#qm').textContent = '✅ ' + qforms.length + ' questionários de feedback e ' + qres.length + ' sessões com resultados na app. Carrega em «Importar tudo».';
         };
-        $('#qi').onclick = async () => {
-          const f = qforms[+$('#qs').value]; if (!f) return $('#qm').textContent = 'Carrega primeiro em «Ver questionários».';
+        async function importOne(f) {
           const r = await fetch('/api/feedback/' + encodeURIComponent(f.id) + '/results', { headers: qh() }).catch(() => null);
-          if (!r || !r.ok) return $('#qm').textContent = '❌ Não consegui ler as respostas na app.';
+          if (!r || !r.ok) return { ok: false, msg: '❌ ' + f.code + ': não consegui ler as respostas na app.' };
           const answers = (await r.json()).answers || [];
           const r2 = await fetch('/f-admin/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ form: f, answers, addComment: $('#qc').checked }) });
           const j = await r2.json().catch(() => ({}));
-          $('#qm').textContent = r2.ok ? ('✅ Importado ' + j.code + (j.already ? ' (já existia: atualizei as perguntas; as respostas ficaram como estavam)' : ' com ' + j.imported + ' respostas')) : ('❌ ' + (j.error || 'Erro'));
-          if (r2.ok) setTimeout(() => location.reload(), 2000);
+          return { ok: r2.ok, msg: r2.ok ? ('✅ ' + j.code + (j.already ? ' (já existia: as respostas ficaram como estavam)' : ' com ' + j.imported + ' respostas')) : ('❌ ' + f.code + ': ' + (j.error || 'Erro')) };
+        }
+        async function importResult(r) {
+          const files = [];
+          for (const [k, path] of [['grelha', '/csv?type=grelha'], ['detalhado', '/csv'], ['fichas', '/docx'], ['modelo', '/modelo']]) {
+            const x = await fetch('/api/results/' + encodeURIComponent(r.id) + path, { headers: qh() }).catch(() => null);
+            if (!x || !x.ok) continue;
+            const y = await fetch('/f-admin/res/' + encodeURIComponent(r.id) + '/' + k, { method: 'PUT', body: await x.blob() });
+            if (y.ok) files.push(k);
+          }
+          if (!files.length) return false;
+          await fetch('/f-admin/res/' + encodeURIComponent(r.id) + '/meta', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...r, files }) });
+          return true;
+        }
+        $('#qi').onclick = async () => {
+          const f = qforms[+$('#qs').value]; if (!f) return $('#qm').textContent = 'Carrega primeiro em «Ver questionários».';
+          const o = await importOne(f); $('#qm').textContent = o.msg;
+          if (o.ok) setTimeout(() => location.reload(), 2000);
+        };
+        $('#qa').onclick = async () => {
+          if (!qforms.length && !qres.length) return $('#qm').textContent = 'Carrega primeiro em «Ver questionários».';
+          $('#qa').disabled = true; const log = [];
+          for (const f of qforms) { $('#qm').textContent = 'A importar o questionário ' + f.code + '…'; log.push((await importOne(f)).msg); }
+          let ok = 0, i = 0;
+          for (const r of qres) { $('#qm').textContent = 'A copiar os resultados ' + (++i) + ' de ' + qres.length + '…'; if (await importResult(r)) ok++; }
+          log.push('📚 ' + ok + ' de ' + qres.length + ' sessões copiadas');
+          $('#qm').innerHTML = log.map(t => t.replace(/</g, '&lt;')).join('<br>') + '<br><b>Feito.</b> <a href="/f-admin">Atualizar a página</a>';
+          $('#qa').disabled = false;
         };
         document.querySelectorAll('[data-t]').forEach(b => b.onclick = async () => { await fetch('/f-admin/' + b.dataset.t + '/' + b.dataset.c, { method: 'POST' }); location.reload(); });
       </script>`));
